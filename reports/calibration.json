@@ -1,0 +1,10 @@
+{
+  "intfloat/multilingual-e5-small": {
+    "threshold": 0.836,
+    "dense_weight": 0.95
+  },
+  "hashing-char-ngrams": {
+    "threshold": 0.548,
+    "dense_weight": 0.5
+  }
+}

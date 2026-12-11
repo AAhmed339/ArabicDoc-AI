@@ -1,0 +1,122 @@
+"""Arabic/English text utilities: normalisation, language detection, sentence splitting, tokens."""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+
+ARABIC_CHARS = re.compile(r"[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]")
+LATIN_CHARS = re.compile(r"[A-Za-z]")
+TASHKEEL = re.compile(r"[ؐ-ًؚ-ٰٟۖ-ۭ]")
+TATWEEL = "ـ"
+TOKEN_RE = re.compile(r"[\w؀-ۿ]+", re.UNICODE)
+# Sentence ends: Latin/Arabic full stop, question marks (incl. Arabic ؟), exclamation, Arabic semicolon, newlines.
+SENT_SPLIT = re.compile(r"(?<=[.!?؟。])\s+|(?<=[؛])\s+|\n{2,}|\n(?=[-•*\d])")
+
+AR_STOPWORDS = set(
+    """
+    في من على إلى الى عن مع هذا هذه ذلك تلك التي الذي الذين اللذين اللتين اللواتي هو هي هم هن انا أنا نحن انت أنت
+    كان كانت يكون تكون كانوا ما ماذا لماذا كيف متى أين اين هل لا لم لن إن ان أن إنه انه قد قد كل بعض غير بين حتى
+    ثم او أو أم بل لكن لكنه عند عندما منذ خلال حول ضد دون فوق تحت قبل بعد أي اي أيضا ايضا كما وقد وكان وهو وهي وفي
+    ومن وعلى والتي والذي وأن وان فى الى إلي ليس ليست به بها له لها لهم فيه فيها منه منها عليه عليها إليه اليه هناك
+    هنا وهذا وهذه تم يتم حيث إذ اذا إذا كذلك سوف كي لدى لدي ب ل و ف ك يا مثل جدا عام اول أول ذات وذلك ولا وما
+    بالإضافة بالاضافة إضافة اضافة أكثر اكثر أكبر اكبر أقل اقل بدأ بدأت أصبح أصبحت اصبح يعد تعد يعتبر تعتبر وكانت
+    كانوا ولم ولن وقد فقد لقد حوالي نحو أحد احد إحدى احدى بعض جميع عدة عدد خاصة خاصه أما اما إلا الا أنها انها أنه
+    فيما بينما حين حيثما التي اللذان وهي وهو وهم كما ومع ومنذ عليها عليه لديها لديه هذه هذا ذلك تلك أيضاً ايضاً منها منه عنها عنه بشكل
+    """.split()
+)
+EN_STOPWORDS = set(
+    """
+    a an the and or but if then else of to in on at by for with from as is are was were be been being this that these
+    those it its it's he she they them his her their we our you your i me my not no nor so than too very can could
+    should would will shall may might must do does did done have has had having which who whom whose what when where
+    why how all any both each few more most other some such only own same into over under again further once here there
+    about above below up down out off between through during before after also just
+    """.split()
+)
+STOPWORDS = AR_STOPWORDS | EN_STOPWORDS
+
+
+def normalize_arabic(text: str) -> str:
+    """Normalise Arabic orthography for matching (not for display).
+
+    Removes diacritics and tatweel, unifies alef variants, alef maqsura -> yaa,
+    taa marbuta -> haa, and hamza carriers on waw/yaa.
+    """
+    text = unicodedata.normalize("NFKC", text)
+    text = TASHKEEL.sub("", text).replace(TATWEEL, "")
+    text = re.sub("[إأآٱ]", "ا", text)
+    text = text.replace("ى", "ي").replace("ة", "ه").replace("ؤ", "و").replace("ئ", "ي")
+    return text
+
+
+def clean_text(text: str) -> str:
+    """Display-safe cleaning: unicode NFC, drop control chars, collapse whitespace, re-join hyphenated breaks."""
+    text = unicodedata.normalize("NFC", text)
+    text = text.replace("­", "")
+    text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)
+    text = "".join(ch for ch in text if ch in "\n\t" or unicodedata.category(ch)[0] != "C" or ch in "‏‎")
+    text = text.replace("‏", "").replace("‎", "")
+    text = re.sub(r"[ \t ]+", " ", text)
+    text = re.sub(r" *\n *", "\n", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
+def detect_language(text: str) -> str:
+    """Return 'ar', 'en', 'mixed' or 'unknown' from the share of Arabic vs Latin letters."""
+    ar = len(ARABIC_CHARS.findall(text))
+    en = len(LATIN_CHARS.findall(text))
+    total = ar + en
+    if total < 10:
+        return "unknown"
+    share = ar / total
+    if share >= 0.7:
+        return "ar"
+    if share <= 0.3:
+        return "en"
+    return "mixed"
+
+
+def split_sentences(text: str) -> list[str]:
+    parts = [p.strip() for p in SENT_SPLIT.split(text) if p and p.strip()]
+    out: list[str] = []
+    for p in parts:
+        # Very long "sentences" (tables, OCR without punctuation) are cut at ~400 chars on a space.
+        while len(p) > 400:
+            cut = p.rfind(" ", 0, 400)
+            cut = cut if cut > 100 else 400
+            out.append(p[:cut].strip())
+            p = p[cut:].strip()
+        if p:
+            out.append(p)
+    return out
+
+
+def strip_prefix(tok: str) -> str:
+    """Light Arabic prefix stripping (definite article and common conjunction/preposition clitics)."""
+    for pre in ("وال", "بال", "كال", "فال", "لل", "ال"):
+        if tok.startswith(pre) and len(tok) - len(pre) >= 2:
+            return tok[len(pre):]
+    return tok
+
+
+def tokenize(text: str, normalize: bool = True, remove_stopwords: bool = True) -> list[str]:
+    if normalize:
+        text = normalize_arabic(text.lower())
+    else:
+        text = text.lower()
+    toks = TOKEN_RE.findall(text)
+    stop = _NORM_STOPWORDS if normalize else STOPWORDS
+    out = []
+    for t in toks:
+        if remove_stopwords and t in stop:
+            continue
+        if normalize:
+            t = strip_prefix(t)
+        if len(t) > 1 or t.isdigit():
+            out.append(t)
+    return out
+
+
+_NORM_STOPWORDS = {normalize_arabic(w) for w in STOPWORDS}
