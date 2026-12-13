@@ -96,4 +96,8 @@ Per project: real EN/AR screenshots (1920 px) in `assets/screenshots/{en,ar}/`, 
 | GameScope-Analytics | done | done | yes |
 | ArabicDoc-AI | done | done | yes |
 
-Tools (scratchpad): tools/capture.js, tools/media.sh, tools/readme_media.py, cap/*.json.
+Fresh-clone smoke run (AppTest, default page): all five apps start with 0 exceptions.
+
+## Resume point (publishing)
+
+Everything is committed locally on `main`. Next step: run `/home/user/publish.sh` in a session where the Claude GitHub App has **Administration: Read and write** and **Contents: Read and write** on all repositories (or after the owner creates the five empty public repos). The script creates the repos, pushes without force, sets descriptions/topics and makes them public. Then deploy each app on share.streamlit.io (owner login) and replace the "Live app: not deployed yet" line in both READMEs with the real link.

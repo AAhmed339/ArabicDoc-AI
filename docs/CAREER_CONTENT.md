@@ -54,7 +54,7 @@ Skills: Python · NLP · RAG · LLM · Sentence Transformers · Hugging Face · 
 - تطبيق ثنائي اللغة، و33 اختباراً آلياً، وتكامل مستمر CI.
 
 ## LinkedIn: Featured
-- Link: the GitHub repository, with screenshot `assets/screenshots/01_chat_ar.png` as the thumbnail.
+- Link: the GitHub repository, with screenshot `assets/screenshots/ar/01_chat.png` as the thumbnail.
 - Caption EN: "Ask your Arabic documents and get answers with page citations. Local, free and open-source."
 - Caption AR: "اسأل مستنداتك العربية واحصل على إجابات بذكر الصفحة. محلي ومجاني ومفتوح المصدر."
 
