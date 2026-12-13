@@ -9,7 +9,15 @@
 ويلخص المستندات ويستخرج الكلمات المفتاحية ويصنفها. كل شيء يعمل محلياً على المعالج بنماذج مفتوحة
 ومجانية: لا خدمات مدفوعة ولا يغادر أي مستند جهازك.
 
-![محادثة عربية مع المصادر](assets/screenshots/01_chat_ar.png)
+<!-- media:start -->
+**التوثيق:** [English](README.md) · العربية
+
+![عرض توضيحي للتطبيق](assets/demo/arabicdoc-demo.gif)
+
+فيديو العرض الكامل بدقة 1080p (‏MP4): [assets/demo/arabicdoc-demo.mp4](assets/demo/arabicdoc-demo.mp4)
+
+**التطبيق المباشر:** لم يُنشر بعد. ملفات النشر على Streamlit Community Cloud جاهزة (انظر قسم النشر).
+<!-- media:end -->
 
 ## الإمكانات
 
@@ -57,6 +65,47 @@ pytest
 
 <div dir="rtl">
 
+## النشر
+
+يعمل التطبيق على Streamlit Community Cloud مجانًا:
+- الملف الرئيسي `app/streamlit_app.py`، وإصدار Python ‏3.12.
+- الملف `packages.txt` يثبّت Tesseract للعربية والإنجليزية.
+- عند أول تشغيل يُحمَّل نموذج التضمين من Hugging Face.
+
+لم يُجرَّب النشر بعد، وقد يقترب استهلاك الذاكرة من حد الخطة المجانية.
+
+## القيود
+
+- الإجابات مقتبسة من نص المستندات ولا تُعاد صياغتها، إلا عند تشغيل نموذج لغوي محلي اختياري.
+- الاسترجاع بالعربية أضعف منه بالإنجليزية: قيمة MRR ‏0.778 مقابل 0.867.
+- كاشف حقن التعليمات لا يلتقط الهجمات غير المباشرة.
+- جودة التعرف الضوئي على النصوص (OCR) تنخفض في المسح منخفض الدقة.
+
+<!-- gallery:start -->
+## صور التطبيق
+
+صور حقيقية من التطبيق بعرض 1920 بكسل، مأخوذة بأداة Playwright.
+
+### الواجهة العربية
+
+<table>
+<tr><td width="50%"><img src="assets/screenshots/ar/01_chat.png" alt="الإجابة عن الأسئلة مع الاستشهاد برقم الصفحة"><br><sub>الإجابة عن الأسئلة مع الاستشهاد برقم الصفحة</sub></td><td width="50%"><img src="assets/screenshots/ar/01_chat_abstain.png" alt="الامتناع عن سؤال لا تجيب عنه المستندات"><br><sub>الامتناع عن سؤال لا تجيب عنه المستندات</sub></td></tr>
+<tr><td width="50%"><img src="assets/screenshots/ar/02_document_insights.png" alt="تحليل مستند: الملخص والكلمات المفتاحية والتصنيف"><br><sub>تحليل مستند: الملخص والكلمات المفتاحية والتصنيف</sub></td><td width="50%"><img src="assets/screenshots/ar/03_evaluation.png" alt="لوحة التقييم (الاسترجاع والإجابة والتصنيف)"><br><sub>لوحة التقييم (الاسترجاع والإجابة والتصنيف)</sub></td></tr>
+<tr><td width="50%"><img src="assets/screenshots/ar/04_privacy.png" alt="ملاحظات الخصوصية والأمان"><br><sub>ملاحظات الخصوصية والأمان</sub></td><td></td></tr>
+</table>
+
+### الواجهة الإنجليزية
+
+<table>
+<tr><td width="50%"><img src="assets/screenshots/en/01_chat.png" alt="الإجابة عن الأسئلة مع الاستشهاد برقم الصفحة"><br><sub>الإجابة عن الأسئلة مع الاستشهاد برقم الصفحة</sub></td><td width="50%"><img src="assets/screenshots/en/01_chat_abstain.png" alt="الامتناع عن سؤال لا تجيب عنه المستندات"><br><sub>الامتناع عن سؤال لا تجيب عنه المستندات</sub></td></tr>
+<tr><td width="50%"><img src="assets/screenshots/en/02_document_insights.png" alt="تحليل مستند: الملخص والكلمات المفتاحية والتصنيف"><br><sub>تحليل مستند: الملخص والكلمات المفتاحية والتصنيف</sub></td><td width="50%"><img src="assets/screenshots/en/03_evaluation.png" alt="لوحة التقييم (الاسترجاع والإجابة والتصنيف)"><br><sub>لوحة التقييم (الاسترجاع والإجابة والتصنيف)</sub></td></tr>
+<tr><td width="50%"><img src="assets/screenshots/en/04_privacy.png" alt="ملاحظات الخصوصية والأمان"><br><sub>ملاحظات الخصوصية والأمان</sub></td><td></td></tr>
+</table>
+
+<p><img src="assets/screenshots/ar/mobile_home.png" width="260" alt="الجوال"><br><sub>العرض على الجوال</sub></p>
+
+<!-- gallery:end -->
+
 ## البيانات والتراخيص
 بيانات التقييم: ARCD (MIT)، SQuAD (CC BY-SA 4.0)، SANAD (CC BY 4.0). نموذج التضمين multilingual-e5-small (MIT).
 لا تُستخدم أي بيانات لجهة عمل أو بيانات شخصية.
@@ -66,3 +115,4 @@ pytest
 [الموقع الشخصي](https://aahmed339.github.io) · [GitHub](https://github.com/AAhmed339)
 
 </div>
+

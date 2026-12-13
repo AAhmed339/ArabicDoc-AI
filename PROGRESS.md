@@ -81,3 +81,19 @@ Last updated: 2026-12-11. A copy of this file is placed in every project reposit
 ## Resume point
 
 All five projects are built and tested locally and delivered as zips. Remaining work needs the owner: GitHub repo creation (Administration: Read and write for the Claude GitHub App, or create the empty repos), public visibility, Streamlit Cloud deploys and building the PBIX files from the kits. When the repos exist: `git remote add origin https://github.com/AAhmed339/<repo>.git && git push -u origin main` in each project folder.
+
+## Publishing phase (2026-12-13)
+
+GitHub repo creation is still refused (`403 Resource not accessible by integration`; the session may only create private repos and even that returns 403). Do not retry until access changes.
+
+Per project: real EN/AR screenshots (1920 px) in `assets/screenshots/{en,ar}/`, a demo MP4 + GIF in `assets/demo/`, and README updates.
+
+| Project | Media | README | Committed |
+|---|---|---|---|
+| Smart-Maintenance-AI | done | done | yes |
+| Saudi-Job-Insights | done | done | yes |
+| CreditIQ-Risk-Analytics | done | done | yes |
+| GameScope-Analytics | done | done | yes |
+| ArabicDoc-AI | done | done | yes |
+
+Tools (scratchpad): tools/capture.js, tools/media.sh, tools/readme_media.py, cap/*.json.

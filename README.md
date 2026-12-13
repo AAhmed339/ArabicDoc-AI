@@ -8,7 +8,19 @@ the files with file and page citations**. When the files do not contain the answ
 says so instead of guessing. It also summarises, extracts keywords and classifies documents.
 Everything runs locally on CPU with free, open models: no paid API, and no document leaves the machine.
 
-![Arabic chat with citations](assets/screenshots/01_chat_ar.png)
+<!-- media:start -->
+**Documentation:** English · [العربية](README.ar.md)
+
+![Demo of the app](assets/demo/arabicdoc-demo.gif)
+
+Full 1080p walkthrough (MP4): [assets/demo/arabicdoc-demo.mp4](assets/demo/arabicdoc-demo.mp4)
+
+**Live app:** not deployed yet. The Streamlit Community Cloud setup is in this repo (see Deployment).
+<!-- media:end -->
+
+## Problem
+
+Teams keep policies, contracts and reports as PDF and Word files in Arabic and English. Finding a specific answer means reading the files by hand, and general chatbots answer confidently from outside the documents. This project answers only from the uploaded files, shows the exact page each answer came from, and declines when the files do not contain the answer.
 
 ## What it does
 
@@ -82,6 +94,47 @@ python scripts/evaluate.py            # ~5 min on 4 CPU cores → reports/
 
 Set `ARABICDOC_API_KEY` to require an `X-API-Key` header.
 
+## Deployment
+
+Streamlit Community Cloud (free): choose New app, then this repository, branch `main`, main file `app/streamlit_app.py`, and Python 3.12. `packages.txt` installs Tesseract (Arabic + English) for OCR. On first start the app downloads `intfloat/multilingual-e5-small` (about 470 MB) from Hugging Face. The CPU build of PyTorch and the embedding model are close to the free tier's memory limit, so the first start is slow. Deployment has not been tested yet. The evaluation parquet files are not needed to run the app.
+
+## Limitations
+
+- Answers are extractive by default: they quote sentences and do not paraphrase. The optional local LLM mode needs an OpenAI-compatible endpoint such as Ollama.
+- Arabic retrieval is weaker than English (MRR 0.778 vs 0.867), and BM25 adds little for Arabic.
+- The injection scanner misses indirect attacks. Extractive answering is the main safeguard.
+- OCR quality drops on low-resolution scans (14.2% character error at 200 dpi).
+- Documents are held in memory per session. There is no user management or persistent store.
+
+## Tech stack
+
+Python 3.12 · sentence-transformers (multilingual-e5-small) · FAISS · BM25 · scikit-learn · PyMuPDF · python-docx · Tesseract OCR · FastAPI · Streamlit · Plotly · pytest · GitHub Actions
+
+<!-- gallery:start -->
+## Screenshots
+
+Real captures of the running app at 1920 px width, taken with Playwright.
+
+### English interface
+
+<table>
+<tr><td width="50%"><img src="assets/screenshots/en/01_chat.png" alt="Question answering with page citations"><br><sub>Question answering with page citations</sub></td><td width="50%"><img src="assets/screenshots/en/01_chat_abstain.png" alt="Declining a question the documents do not answer"><br><sub>Declining a question the documents do not answer</sub></td></tr>
+<tr><td width="50%"><img src="assets/screenshots/en/02_document_insights.png" alt="Document insights: summary, keywords, classification"><br><sub>Document insights: summary, keywords, classification</sub></td><td width="50%"><img src="assets/screenshots/en/03_evaluation.png" alt="Evaluation dashboard (retrieval, QA and classification)"><br><sub>Evaluation dashboard (retrieval, QA and classification)</sub></td></tr>
+<tr><td width="50%"><img src="assets/screenshots/en/04_privacy.png" alt="Privacy and security notes"><br><sub>Privacy and security notes</sub></td><td></td></tr>
+</table>
+
+### Arabic interface (RTL)
+
+<table>
+<tr><td width="50%"><img src="assets/screenshots/ar/01_chat.png" alt="Question answering with page citations"><br><sub>Question answering with page citations</sub></td><td width="50%"><img src="assets/screenshots/ar/01_chat_abstain.png" alt="Declining a question the documents do not answer"><br><sub>Declining a question the documents do not answer</sub></td></tr>
+<tr><td width="50%"><img src="assets/screenshots/ar/02_document_insights.png" alt="Document insights: summary, keywords, classification"><br><sub>Document insights: summary, keywords, classification</sub></td><td width="50%"><img src="assets/screenshots/ar/03_evaluation.png" alt="Evaluation dashboard (retrieval, QA and classification)"><br><sub>Evaluation dashboard (retrieval, QA and classification)</sub></td></tr>
+<tr><td width="50%"><img src="assets/screenshots/ar/04_privacy.png" alt="Privacy and security notes"><br><sub>Privacy and security notes</sub></td><td></td></tr>
+</table>
+
+<p><img src="assets/screenshots/ar/mobile_home.png" width="260" alt="Mobile"><br><sub>Mobile view (Arabic)</sub></p>
+
+<!-- gallery:end -->
+
 ## Project structure
 
 ```
@@ -101,16 +154,10 @@ Evaluation data: ARCD (MIT), SQuAD v1.1 (CC BY-SA 4.0), SANAD (CC BY 4.0); see [
 Sample documents are built from Wikipedia text in those datasets ([data/samples/README.md](data/samples/README.md)).
 Embedding model: `intfloat/multilingual-e5-small` (MIT). No employer or personal data is used.
 
-## Screenshots
-
-| | |
-|---|---|
-| ![](assets/screenshots/02_abstain_ar.png) Declining an out-of-scope question | ![](assets/screenshots/03_insights_ar.png) Summary, keywords, topic |
-| ![](assets/screenshots/04_evaluation_ar.png) Evaluation dashboard | ![](assets/screenshots/05_chat_en.png) English mode |
-
 ## Author
 
 **Ahmed Mesfer Aljabri**, Data Analyst · BI · AI. Personal portfolio project.
 [Portfolio](https://aahmed339.github.io) · [GitHub](https://github.com/AAhmed339)
 
 MIT licence.
+
