@@ -100,4 +100,11 @@ Fresh-clone smoke run (AppTest, default page): all five apps start with 0 except
 
 ## Resume point (publishing)
 
-Everything is committed locally on `main`. Next step: run `/home/user/publish.sh` in a session where the Claude GitHub App has **Administration: Read and write** and **Contents: Read and write** on all repositories (or after the owner creates the five empty public repos). The script creates the repos, pushes without force, sets descriptions/topics and makes them public. Then deploy each app on share.streamlit.io (owner login) and replace the "Live app: not deployed yet" line in both READMEs with the real link.
+2026-12-13: all five repositories were created under github.com/AAhmed339 and `main` was pushed (normal push, full history). CI passes on all five (GameScope needed a lint fix for the pinned ruff 0.8.1).
+
+The session could create **private** repositories only. Changing repository settings (visibility, description, topics) is blocked from the session (`Repository settings writes are not permitted through this proxy`).
+
+Remaining steps for the owner:
+1. In each repo, go to Settings → General → Danger Zone → Change visibility → Public.
+2. Add the description and topics from `publish.sh` (About → gear icon).
+3. Deploy on share.streamlit.io (main file `app/streamlit_app.py`, Python 3.12), then replace the "Live app: not deployed yet" line in both READMEs.
