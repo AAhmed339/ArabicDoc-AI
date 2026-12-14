@@ -1,17 +1,25 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
+# Exact versions used for the reported results on Python 3.12; on Python 3.13+ (e.g. a newer
+# Streamlit Community Cloud default) the second pin of a pair is used, because the 3.12 pins have no wheels there.
 # Core RAG stack (CPU only, no paid services)
-numpy==2.1.3
-pandas==2.2.3
-scikit-learn==1.5.2
+numpy==2.1.3; python_version < "3.13"
+numpy==2.3.5; python_version >= "3.13"
+pandas==2.2.3; python_version < "3.13"
+pandas==2.3.3; python_version >= "3.13"
+scikit-learn==1.5.2; python_version < "3.13"
+scikit-learn==1.7.2; python_version >= "3.13"
 joblib==1.4.2
-pyarrow==18.1.0
+pyarrow==18.1.0; python_version < "3.13"
+pyarrow==22.0.0; python_version >= "3.13"
 # torch is a dependency of sentence-transformers. The extra index above serves the CPU-only build (no CUDA wheels).
 torch==2.15.0
 sentence-transformers==3.3.1
 transformers==4.57.6
-faiss-cpu==1.9.0.post1
+faiss-cpu==1.9.0.post1; python_version < "3.13"
+faiss-cpu==1.12.0; python_version >= "3.13"
 # Ingestion and OCR (OCR also needs the system package tesseract-ocr + tesseract-ocr-ara)
-pymupdf==1.25.1
+pymupdf==1.25.1; python_version < "3.13"
+pymupdf==1.28.2; python_version >= "3.13"
 python-docx==1.1.2
 pytesseract==0.3.13
 pillow==11.3.0
@@ -19,7 +27,8 @@ pillow==11.3.0
 fastapi==0.115.6
 uvicorn==0.32.1
 python-multipart==0.0.19
-pydantic==2.13.5
+pydantic==2.13.5; python_version < "3.13"
+pydantic==2.14.4; python_version >= "3.13"
 httpx==0.28.1
 streamlit==1.40.2
 plotly==5.24.1

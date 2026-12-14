@@ -1,10 +1,11 @@
 name: Cloud install check
-# Mimics Streamlit Community Cloud: a clean Python 3.12 environment, dependencies installed with uv
-# from requirements.txt or pyproject.toml (whichever the platform picks), then one real app run.
+# Mimics Streamlit Community Cloud: a clean environment for each Python version the platform offers,
+# dependencies installed with uv from requirements.txt or pyproject.toml, then the app and the committed
+# models are exercised without re-running the pipeline.
 on:
   push:
     branches: [main]
-    paths: ["requirements.txt", "pyproject.toml", "packages.txt", "app/**", "src/**", ".github/workflows/cloud-install.yml"]
+    paths: ["requirements.txt", "pyproject.toml", "packages.txt", "app/**", "src/**", "models/**", ".github/workflows/cloud-install.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,14 +15,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        python: ["3.12", "3.13", "3.14"]
         source: [requirements.txt, pyproject.toml]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - name: Install from ${{ matrix.source }} into a clean Python 3.12 venv
+      - name: Install from ${{ matrix.source }} (Python ${{ matrix.python }}, wheels only)
         run: |
-          uv venv --python 3.12 .cloudenv
-          uv pip install --python .cloudenv/bin/python -r ${{ matrix.source }}
+          uv venv --python ${{ matrix.python }} .cloudenv
+          uv pip install --python .cloudenv/bin/python --only-binary :all: -r ${{ matrix.source }}
+          uv pip install --python .cloudenv/bin/python pytest==8.3.3
       - name: Run the app once (Streamlit AppTest)
         run: |
           .cloudenv/bin/python - <<'PY'
@@ -31,3 +34,5 @@ jobs:
           print("exceptions:", errors)
           raise SystemExit(1 if errors else 0)
           PY
+      - name: App and model tests against the committed models
+        run: .cloudenv/bin/python -m pytest -q tests/test_app.py tests/test_index_qa.py
