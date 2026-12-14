@@ -168,3 +168,13 @@ Update 2026-12-14 (later):
 - Lint (ruff 0.8.1) clean; 66 tests pass locally.
 - Evaluation script extended (12 sections, v1 vs v2 table). v1 numbers kept in reports/v1/.
 Next: full evaluation run, commit/push, CI, live check, docs, media, final report.
+
+Update 2026-12-14 (evening):
+- Abstention: a quick run showed that two separate thresholds (cosine and cross-encoder) traded too much
+  recall for Arabic (abstain 0.633). Replaced by a logistic model of both signals, fitted on the calibration
+  half and measured on the held-out half; stored in reports/calibration.json. Follow-ups use the cosine threshold.
+- UI fixes after the 390 px browser check: duration shown as "12 شهراً" in Arabic, KPI cards two per row on phones,
+  knowledge map labels only on document nodes and shared entities.
+- Only one translation direction is kept in memory at a time.
+- Docs: RESEARCH, ARCHITECTURE (diagram updated for the logistic model), TESTING, PRIVACY, GUIDE_AR section 12–13.
+- WIP branch `claude/v2-platform` pushed (normal push). Full evaluation started 19:09 UTC.

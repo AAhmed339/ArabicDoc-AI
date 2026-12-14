@@ -235,14 +235,15 @@ def eval_abstention(embedder, arcd_val, arcd_train, squad, n_q, log, w: float = 
     res = {"threshold": thr, "selection": "max balanced accuracy on the calibration half (AR+EN pooled)",
            "n_per_side": n_q}
     if with_ce:
+        # v2: logistic regression on (cosine, cross-encoder logit), fitted on the calibration half only;
+        # the probability cut-off is chosen there by balanced accuracy.
         e_cal = np.concatenate([data[k][2][data[k][3]] for k in data])
-        best = (-1.0, thr, -99.0)
-        for t in np.unique(np.round(c_cal, 2)):
-            for u in np.round(np.arange(-6, 4.01, 0.25), 2):
-                b = bal((c_cal >= t) & (e_cal >= u), y_cal)
-                if b > best[0] + 1e-9:
-                    best = (b, float(t), float(u))
-        res["v2_threshold"], res["rerank_abstain"] = best[1], best[2]
+        lr = LogisticRegression(class_weight="balanced").fit(np.c_[c_cal, e_cal], y_cal)
+        p_cal = lr.predict_proba(np.c_[c_cal, e_cal])[:, 1]
+        grid_p = np.unique(np.round(p_cal, 3))
+        p_thr = float(grid_p[int(np.argmax([bal(p_cal >= t, y_cal) for t in grid_p]))])
+        res["v2_model"] = {"w_cosine": float(lr.coef_[0][0]), "w_rerank": float(lr.coef_[0][1]),
+                           "bias": float(lr.intercept_[0]), "threshold": p_thr}
     for lang, (y, c, ce, _cal, test) in data.items():
         yt, ct = y[test], c[test]
         res[lang] = {"n_answerable_test": int(yt.sum()), "n_unanswerable_test": int((1 - yt).sum()),
@@ -251,8 +252,9 @@ def eval_abstention(embedder, arcd_val, arcd_train, squad, n_q, log, w: float = 
                      "abstain_rate_on_unanswerable": float((ct[yt == 0] < thr).mean())}
         if with_ce:
             et_ = ce[test]
-            ok = (ct >= res["v2_threshold"]) & (et_ >= res["rerank_abstain"])
-            res[lang]["v2"] = {"auroc_ce": float(roc_auc_score(yt, et_)),
+            pt = lr.predict_proba(np.c_[ct, et_])[:, 1]
+            ok = pt >= p_thr
+            res[lang]["v2"] = {"auroc_ce": float(roc_auc_score(yt, et_)), "auroc_combined": float(roc_auc_score(yt, pt)),
                                "answer_rate_on_answerable": float(ok[yt == 1].mean()),
                                "abstain_rate_on_unanswerable": float((~ok[yt == 0]).mean())}
         log(f"  abstain {lang}: AUROC={res[lang]['auroc']:.3f} answer-rate={res[lang]['answer_rate_on_answerable']:.3f}"
@@ -478,8 +480,9 @@ def write_markdown(m: dict) -> None:
           "Thresholds are chosen on a calibration half (max balanced accuracy, AR+EN pooled) and reported on the "
           f"other half ({ab['n_per_side']} answerable + {ab['n_per_side']} unanswerable questions per language before the split).", "",
           f"- v1: answer only if the best passage cosine ≥ **{ab['threshold']:.3f}**.",
-          f"- v2: answer only if cosine ≥ **{ab['v2_threshold']:.3f}** and the best cross-encoder logit ≥ "
-          f"**{ab['rerank_abstain']:.2f}**.", "",
+          f"- v2: answer only if a logistic model of the two signals gives p ≥ **{ab['v2_model']['threshold']:.3f}** "
+          f"(weights: cosine {ab['v2_model']['w_cosine']:.2f}, cross-encoder logit {ab['v2_model']['w_rerank']:.2f}, "
+          f"bias {ab['v2_model']['bias']:.2f}; fitted on the calibration half).", "",
           "| Language | Rule | AUROC | Answers when answerable | Abstains when unanswerable | n test (ans / unans) |",
           "|---|---|---|---|---|---|"]
     for lang in ("ar", "en"):
@@ -487,7 +490,7 @@ def write_markdown(m: dict) -> None:
         L.append(f"| {lang.upper()} | v1 cosine | {x['auroc']:.3f} | {x['answer_rate_on_answerable']:.3f} | "
                  f"{x['abstain_rate_on_unanswerable']:.3f} | {x['n_answerable_test']} / {x['n_unanswerable_test']} |")
         v = x["v2"]
-        L.append(f"| {lang.upper()} | v2 cosine + cross-encoder | {v['auroc_ce']:.3f} (logit alone) | "
+        L.append(f"| {lang.upper()} | v2 cosine + cross-encoder | {v['auroc_combined']:.3f} (cross-encoder alone {v['auroc_ce']:.3f}) | "
                  f"{v['answer_rate_on_answerable']:.3f} | {v['abstain_rate_on_unanswerable']:.3f} | same |")
     if "abstention_hashing" in m:
         h = m["abstention_hashing"]
@@ -592,7 +595,7 @@ def main() -> int:
     log("[2/12] answers: v1 settings (no rerank, cosine sentence choice) vs v2 (rerank + cross-encoder choice)")
     # answer everything; abstention is evaluated separately
     s_v1 = Settings(abstain_threshold=0.0, dense_weight=w, rerank="0", answer_selector="bi")
-    s_v2 = Settings(abstain_threshold=0.0, dense_weight=w, rerank="1", answer_selector="ce", rerank_abstain=-99.0)
+    s_v2 = Settings(abstain_threshold=0.0, dense_weight=w, rerank="1", answer_selector="ce")
     m["answers"] = {}
     for tag, st_ in (("v1", s_v1), ("v2", s_v2)):
         m["answers"][tag] = {"arcd": eval_answers(f"ARCD {tag}", idx_ar, q_ar, st_, n_ans, log),
@@ -615,9 +618,8 @@ def main() -> int:
     log("[10/12] tables and routing")
     m["tables"] = et.eval_tables(log)
     m["router"] = et.eval_router(log)
-    cal = {emb.name: {"threshold": m["abstention"]["v2_threshold"], "dense_weight": w,
-                      "rerank_abstain": m["abstention"]["rerank_abstain"],
-                      "threshold_without_rerank": m["abstention"]["threshold"]},
+    cal = {emb.name: {"threshold": m["abstention"]["threshold"], "dense_weight": w,
+                      "abstain_model": m["abstention"]["v2_model"]},
            hashing.name: {"threshold": ab_h["threshold"], "dense_weight": w_h}}
     (REPORTS / "calibration.json").write_text(json.dumps(cal, indent=2), encoding="utf-8")
     log("[11/12] business documents (uses the calibration just written)")

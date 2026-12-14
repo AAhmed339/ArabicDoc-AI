@@ -71,6 +71,10 @@ def neighbours(g: nx.Graph, node: str, top: int = 15) -> list[tuple[str, str, in
     return [(g.nodes[n]["kind"], g.nodes[n]["label"], d.get("weight", 1)) for n, d in nb]
 
 
+def _doc_links(g: nx.Graph, n: str) -> int:
+    return sum(1 for m in g.neighbors(n) if g.nodes[m]["kind"] == "DOC")
+
+
 def figure(g: nx.Graph, max_nodes: int = 80, seed: int = 7):
     """Plotly figure (spring layout). Larger nodes = more mentions."""
     import plotly.graph_objects as go
@@ -88,7 +92,7 @@ def figure(g: nx.Graph, max_nodes: int = 80, seed: int = 7):
         ns = [n for n in sub if sub.nodes[n]["kind"] == kind]
         traces.append(go.Scatter(
             x=[pos[n][0] for n in ns], y=[pos[n][1] for n in ns], mode="markers+text", name=kind,
-            text=[str(sub.nodes[n]["label"])[:24] if kind == "DOC" or sub.degree(n) >= 2 else "" for n in ns],
+            text=[str(sub.nodes[n]["label"])[:24] if kind == "DOC" or _doc_links(sub, n) >= 2 else "" for n in ns],
             textposition="top center", textfont={"size": 10},
             hovertext=[f"{sub.nodes[n]['label']} ({kind}) · {sub.degree(n)} links" for n in ns], hoverinfo="text",
             marker={"size": [22 if kind == "DOC" else 8 + 2 * min(8, sub.nodes[n].get("mentions", 1)) for n in ns],

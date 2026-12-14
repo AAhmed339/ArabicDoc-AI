@@ -29,6 +29,7 @@ from ui import (  # noqa: E402
     L,
     cite_html,
     css,
+    duration_label,
     esc,
     highlight,
     kpi,
@@ -596,7 +597,7 @@ def page_contract() -> None:
         r = lib().contract(did)
     cols = st.columns(4)
     kpi(cols[0], r.total_value or "—", L("قيمة العقد", "Contract value"))
-    kpi(cols[1], r.duration or "—", L("المدة", "Term"))
+    kpi(cols[1], duration_label(r.duration), L("المدة", "Term"))
     kpi(cols[2], f"{r.start or '—'} → {r.end or '—'}", L("البداية والنهاية", "Start → end"))
     kpi(cols[3], sum(f.severity == "high" for f in r.flags), L("تنبيهات عالية الخطورة", "High-severity flags"))
     st.markdown(f"**{L('الأطراف', 'Parties')}:** " + (" · ".join(esc(p) for p in r.parties) or "—"), unsafe_allow_html=True)
@@ -629,7 +630,7 @@ def page_contract() -> None:
         for c in r.contradictions:
             st.warning(json.dumps(c, ensure_ascii=False))
     rep = Report(L("مراجعة عقد", "Contract review") + f" — {names[did]}", lang(),
-                 {L("القيمة", "value"): r.total_value or "—", L("المدة", "term"): r.duration or "—",
+                 {L("القيمة", "value"): r.total_value or "—", L("المدة", "term"): duration_label(r.duration),
                   L("الأطراف", "parties"): "، ".join(r.parties) if lang() == "ar" else ", ".join(r.parties)})
     rep.add(L("تنبيه", "Disclaimer"), [DISCLAIMER[lang()]])
     rep.add(L("التنبيهات", "Flags"), table=[[L("الخطورة", "severity"), L("التنبيه", "flag"), L("الدليل", "evidence"), L("صفحة", "page")]]
@@ -795,12 +796,12 @@ def page_graph() -> None:
     if not names:
         st.info(L("أضف مستنداً أولاً.", "Add a document first."))
         return
-    ids = st.multiselect(L("المستندات", "Documents"), list(names), default=list(names)[:6], format_func=names.get)
+    ids = st.multiselect(L("المستندات", "Documents"), list(names), default=list(names)[:3], format_func=names.get)
     if not ids:
         return
     g = lib().graph(ids)
-    st.caption(L("للوضوح تظهر أسماء المستندات والكيانات المرتبطة بأكثر من عقدة فقط؛ مرّر المؤشر لرؤية البقية.",
-                 "For clarity only documents and entities with two or more links are labelled; hover for the rest."))
+    st.caption(L("للوضوح تظهر أسماء المستندات والكيانات المشتركة بين مستندين أو أكثر فقط؛ مرّر المؤشر أو المس العقدة لرؤية البقية.",
+                 "For clarity only documents and entities shared by two or more documents are labelled; hover or tap for the rest."))
     c = st.columns(3)
     kpi(c[0], len(ids), L("مستندات", "documents"))
     kpi(c[1], g.number_of_nodes() - len(ids), L("كيانات", "entities"))

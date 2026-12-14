@@ -79,15 +79,17 @@ flowchart LR
     FU -->|no| H
     SC --> H[Hybrid retrieval top 20:<br/>E5 cosine + BM25, weighted RRF]
     H --> CE[Cross-encoder reranks the 20]
-    CE --> AB{cosine ≥ threshold and<br/>cross-encoder ≥ threshold?}
+    CE --> AB{P(answerable) from a logistic model<br/>of cosine + cross-encoder ≥ threshold?}
     AB -->|no| NO[Decline: not in the documents]
     AB -->|yes| SEL[Pick sentences from passages within 4 logits of the best:<br/>cross-encoder score + answer-type cue]
     SEL --> ANS[Quoted answer + S-tags → file, page]
     ANS --> VF[Verify: each quote found in its source;<br/>conflicting values across sources flagged]
 ```
 
-Both thresholds are calibrated by `scripts/evaluate.py` on held-out questions and stored in
-`reports/calibration.json`; the app reads them at runtime.
+The logistic model (two weights, a bias and a probability threshold) is fitted by `scripts/evaluate.py`
+on the calibration half of the questions, measured on the other half, and stored in
+`reports/calibration.json`; the app reads it at runtime. For follow-up questions, and when the
+reranker is off, the cosine threshold alone is used.
 
 ## 4. Modules
 

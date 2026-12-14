@@ -46,11 +46,17 @@ def threshold_for(embedder_name: str, settings: Settings) -> float:
     return cal if cal is not None else DEFAULT_THRESHOLDS.get(embedder_name, 0.5)
 
 
-def rerank_abstain_for(embedder_name: str, settings: Settings) -> float:
-    if settings.rerank_abstain is not None:
-        return settings.rerank_abstain
-    cal = _calibrated(embedder_name, "rerank_abstain")
-    return cal if cal is not None else -2.0
+def abstain_model_for(embedder_name: str) -> dict | None:
+    """Logistic model over (best cosine, best cross-encoder logit), fitted by scripts/evaluate.py."""
+    path = REPORTS_DIR / "calibration.json"
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8")).get(embedder_name, {}).get("abstain_model")
+    return None
+
+
+def answer_probability(model: dict, cosine: float, rerank_logit: float) -> float:
+    z = model["bias"] + model["w_cosine"] * cosine + model["w_rerank"] * rerank_logit
+    return float(1.0 / (1.0 + np.exp(-z)))
 
 
 def dense_weight_for(embedder_name: str, settings: Settings) -> float:
@@ -187,14 +193,19 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
         warnings.append(
             f"{len(flagged)} retrieved passage(s) look like prompt-injection attempts and were excluded from answers."
         )
-    if conf < thr or not usable:
+    if not usable:
         return Answer(question, NOT_FOUND[lang], False, "abstain", conf, evidence=hits, warnings=warnings)
-    if reranked:
-        top = max(h.score for h in usable)
-        if top < rerank_abstain_for(index.embedder.name, settings) and ceq == rq:  # a bare follow-up has no subject to judge
-            # Topically close but no passage reads as an answer (e.g. a rugby question over football text).
+    top = max(h.score for h in usable) if reranked else None
+    model = abstain_model_for(index.embedder.name) if reranked and settings.abstain_threshold is None else None
+    if model is not None and ceq == rq:
+        # Both signals: is it on topic (cosine) and does a passage read as an answer (cross-encoder)?
+        # A bare follow-up has no subject for the cross-encoder to judge, so it uses the cosine rule.
+        if answer_probability(model, conf, top) < model["threshold"]:
             return Answer(question, NOT_FOUND[lang], False, "abstain", conf, evidence=hits, warnings=warnings,
                           retrieval_query=rq, reranked=True)
+    elif conf < thr:
+        return Answer(question, NOT_FOUND[lang], False, "abstain", conf, evidence=hits, warnings=warnings)
+    if reranked:
         usable = [h for h in usable if h.score >= top - settings.rerank_keep_margin]
 
     # Rank candidate sentences from the usable chunks.

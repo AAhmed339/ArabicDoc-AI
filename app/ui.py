@@ -102,6 +102,10 @@ table.cmp del {{ background: var(--warn); text-decoration: line-through; }} tabl
 @media (max-width: 640px) {{
   .hero {{ padding: 18px; }} [data-testid="stMainBlockContainer"] {{ padding-left: .7rem; padding-right: .7rem; }}
   .grid {{ grid-template-columns: 1fr; }}
+  [data-testid="stHorizontalBlock"]:has(.kpi) {{ flex-wrap: wrap !important; gap: .5rem !important; }}
+  [data-testid="stHorizontalBlock"]:has(.kpi) > [data-testid="stColumn"] {{
+    min-width: calc(50% - .5rem) !important; flex: 1 1 calc(50% - .5rem) !important; }}
+  .kpi .v {{ font-size: 1.05rem; }}
 }}
 </style>""", unsafe_allow_html=True)
     _ = b
@@ -113,8 +117,25 @@ def page_header(icon: str, title: str, sub: str = "") -> None:
 
 
 def kpi(col, value, label: str) -> None:
-    col.markdown(f"<div class='kpi'><div class='v'>{esc(value)}</div><div class='l'>{esc(label)}</div></div>",
+    col.markdown(f"<div class='kpi'><div class='v' dir='auto'>{esc(value)}</div><div class='l'>{esc(label)}</div></div>",
                  unsafe_allow_html=True)
+
+
+_UNITS_AR = {"day": ("يوم", "يوماً"), "week": ("أسبوع", "أسابيع"), "month": ("شهر", "شهراً"),
+             "year": ("سنة", "سنوات")}
+
+
+def duration_label(text: str | None) -> str:
+    """'12 months' -> '12 شهراً' in the Arabic UI; unchanged in English."""
+    import re
+
+    if not text:
+        return "—"
+    m = re.fullmatch(r"(\d+)\s+(day|week|month|year)s?", text.strip())
+    if not m or lang() != "ar":
+        return text
+    n, (one, many) = int(m.group(1)), _UNITS_AR[m.group(2)]
+    return f"{n} {one if n == 1 else many}"
 
 
 def pill(text: str, cls: str = "") -> str:
