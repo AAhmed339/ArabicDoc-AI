@@ -704,7 +704,8 @@ def page_data() -> None:
     kpi(cols[3], prof["quality_score"], L("جودة البيانات /100", "data quality /100"))
     with st.expander(L("البيانات وملف الأعمدة", "Data and column profile")):
         st.dataframe(df.head(200), width="stretch")
-        st.dataframe(pd.DataFrame(prof["column_profiles"]), width="stretch", hide_index=True)
+        st.dataframe(pd.DataFrame(prof["column_profiles"]).astype(str).replace({"None": "", "nan": ""}),
+                     width="stretch", hide_index=True)
     sugg = tabular.suggested_questions(df, lang())
     if sugg:
         st.caption(L("أسئلة مقترحة:", "Suggested questions:"))
@@ -854,7 +855,10 @@ def page_research() -> None:
             for fname, (sent, page, _score) in per.items():
                 row[fname] = f"{sent} (p.{page})"
             rows.append(row)
-        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+        tbl = pd.DataFrame(rows).astype(str).replace({"None": "-", "nan": "-"})
+        if lang() == "ar":
+            tbl = tbl.rename(columns={"metric": "المقياس", "v1": "الإصدار 1", "v2": "الإصدار 2", "test set": "مجموعة الاختبار"})
+        st.dataframe(tbl, width="stretch", hide_index=True)
         st.caption(L("كل خلية اقتباس للتحقق، وليست حكماً آلياً على الورقة.", "Each cell is a quote to check, not an automatic judgement."))
         rep = Report(L("مصفوفة مقارنة الأوراق", "Paper comparison matrix"), lang())
         rep.add(L("المصفوفة", "Matrix"), table=frame_table(pd.DataFrame(rows)))
@@ -947,7 +951,10 @@ def page_eval() -> None:
         return
     rows = m.get("summary_table", [])
     if rows:
-        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+        tbl = pd.DataFrame(rows).astype(str).replace({"None": "-", "nan": "-"})
+        if lang() == "ar":
+            tbl = tbl.rename(columns={"metric": "المقياس", "v1": "الإصدار 1", "v2": "الإصدار 2", "test set": "مجموعة الاختبار"})
+        st.dataframe(tbl, width="stretch", hide_index=True)
     r = m.get("retrieval", {})
     if r:
         import plotly.graph_objects as go_

@@ -213,8 +213,12 @@ def analyse_contract(doc) -> ContractReport:
         for p in doc.pages:
             m = rx.search(p.text)
             if m:
-                ev = next((u for u in page_units(p.text, by_line(doc, p)) if m.group(0) in u),
-                          p.text[max(0, m.start() - 80):m.end() + 120]).replace("\n", " ")
+                # Quote a full sentence, not a clause heading such as "Clause 4: Delivery and penalties".
+                hits = [u for u in page_units(p.text, by_line(doc, p)) if rx.search(u)]
+                body = [u for u in hits if len(u.split()) >= 6]
+                ev = ((body or hits or [p.text[max(0, m.start() - 80):m.end() + 120]])[0]).replace("\n", " ")
+                if body:
+                    m = rx.search(body[0]) or m
                 flags.append(Flag(code, sev, t_ar, t_en, ev, p.number, _clause_of(clauses, p.number, m.group(0))))
                 break
     if re.search(r"عقد|اتفاقي|contract|agreement", full, re.I):
