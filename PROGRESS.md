@@ -108,3 +108,10 @@ Remaining steps for the owner:
 1. In each repo, go to Settings → General → Danger Zone → Change visibility → Public.
 2. Add the description and topics from `publish.sh` (About → gear icon).
 3. Deploy on share.streamlit.io (main file `app/streamlit_app.py`, Python 3.12), then replace the "Live app: not deployed yet" line in both READMEs.
+
+## 2026-12-14: Streamlit Cloud dependency fix
+
+- Cause of `ModuleNotFoundError: plotly` (CreditIQ): `pyproject.toml` had an empty `[project]` dependency list, and Streamlit Cloud can install from it. Pinned dependencies were added to `pyproject.toml` in all five repos. ArabicDoc now installs CPU-only PyTorch (extra index in requirements.txt and `[tool.uv.sources]`).
+- New workflow `Cloud install check` (uv, clean Python 3.12, installs from requirements.txt and from pyproject.toml, runs the app with AppTest): passes in all five repos. CI also passes.
+- Not verified from the session: the deployed apps. `*.streamlit.app` and `share.streamlit.io` are blocked by the session network, and the app URLs are not known yet.
+- Next: the owner reboots or deploys the apps and sends the five URLs. Then add the URLs to README.md / README.ar.md (replace "Live app: not deployed yet"). To check the apps from a session, allow those exact hosts in the environment network.
