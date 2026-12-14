@@ -17,6 +17,9 @@
 (اصطناعية أو من مجموعات بيانات عامة)، ولا ترفع ملفات شخصية أو سرية حقيقية.
 
 <!-- media:start -->
+![عرض: أسئلة مع الاستشهاد بالصفحات وسؤال متابعة وسؤال عربي وامتناع](assets/demo/arabicdoc-demo.gif)
+
+الجولة الكاملة بدقة 1080p ومدة 116 ثانية: [arabicdoc-demo.mp4](assets/demo/arabicdoc-demo.mp4) · مقطع قصير 36 ثانية: [arabicdoc-short.mp4](assets/demo/arabicdoc-short.mp4)
 <!-- media:end -->
 
 ## المشكلة
@@ -84,6 +87,36 @@
 
 الذاكرة في عملية جديدة: 483 ميغابايت بعد تحميل نموذج التضمين، و614 مع نموذج إعادة الترتيب، و795 بعد إدخال 13 مستنداً،
 و956 مع نموذج الترجمة. التفاصيل في [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
+<!-- gallery:start -->
+## لقطات الشاشة
+
+لُقطت بـ Playwright من التطبيق بالكود المنشور نفسه (1440 بكسل بدقة 1.5×، والجوال 390 بكسل).
+
+### الواجهة العربية
+
+<table>
+<tr><td width="50%"><a href="assets/screenshots/ar/02_chat.jpg"><img src="assets/screenshots/ar/02_chat.jpg" alt="إجابة مقتبسة مع الملف والصفحة، وسؤال متابعة"></a><br><sub>إجابة مقتبسة مع الملف والصفحة، وسؤال متابعة</sub></td><td width="50%"><a href="assets/screenshots/ar/03_chat_abstain.jpg"><img src="assets/screenshots/ar/03_chat_abstain.jpg" alt="امتناع حين لا تحتوي المستندات الإجابة"></a><br><sub>امتناع حين لا تحتوي المستندات الإجابة</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/ar/04_contract.jpg"><img src="assets/screenshots/ar/04_contract.jpg" alt="تحليل العقد: المدة والقيمة وتنبيهات المخاطر مع البند"></a><br><sub>تحليل العقد: المدة والقيمة وتنبيهات المخاطر مع البند</sub></td><td width="50%"><a href="assets/screenshots/ar/05_compare.jpg"><img src="assets/screenshots/ar/05_compare.jpg" alt="مقارنة نسختين من العقد مع إبراز القيم المتغيرة"></a><br><sub>مقارنة نسختين من العقد مع إبراز القيم المتغيرة</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/ar/06_extract.jpg"><img src="assets/screenshots/ar/06_extract.jpg" alt="استخراج الكيانات من فاتورة ممسوحة مع التحقق"></a><br><sub>استخراج الكيانات من فاتورة ممسوحة مع التحقق</sub></td><td width="50%"><a href="assets/screenshots/ar/07_tables.jpg"><img src="assets/screenshots/ar/07_tables.jpg" alt="سؤال عن جدول مع الخطة، والتحقق في pandas وDuckDB"></a><br><sub>سؤال عن جدول مع الخطة، والتحقق في pandas وDuckDB</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/ar/08_translate.jpg"><img src="assets/screenshots/ar/08_translate.jpg" alt="الترجمة من العربية إلى الإنجليزية"></a><br><sub>الترجمة من العربية إلى الإنجليزية</sub></td><td width="50%"><a href="assets/screenshots/ar/09_graph.jpg"><img src="assets/screenshots/ar/09_graph.jpg" alt="خريطة الكيانات المشتركة بين المستندات"></a><br><sub>خريطة الكيانات المشتركة بين المستندات</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/ar/10_evaluation.jpg"><img src="assets/screenshots/ar/10_evaluation.jpg" alt="صفحة التقييم: الإصدار الأول مقابل الثاني"></a><br><sub>صفحة التقييم: الإصدار الأول مقابل الثاني</sub></td><td width="50%"><a href="assets/screenshots/ar/01_home.jpg"><img src="assets/screenshots/ar/01_home.jpg" alt="الصفحة الرئيسية"></a><br><sub>الصفحة الرئيسية</sub></td></tr>
+</table>
+
+### الواجهة الإنجليزية
+
+<table>
+<tr><td width="50%"><a href="assets/screenshots/en/02_chat.jpg"><img src="assets/screenshots/en/02_chat.jpg" alt="إجابة مقتبسة مع الملف والصفحة، وسؤال متابعة"></a><br><sub>إجابة مقتبسة مع الملف والصفحة، وسؤال متابعة</sub></td><td width="50%"><a href="assets/screenshots/en/03_chat_abstain.jpg"><img src="assets/screenshots/en/03_chat_abstain.jpg" alt="امتناع حين لا تحتوي المستندات الإجابة"></a><br><sub>امتناع حين لا تحتوي المستندات الإجابة</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/en/04_contract.jpg"><img src="assets/screenshots/en/04_contract.jpg" alt="تحليل العقد: المدة والقيمة وتنبيهات المخاطر مع البند"></a><br><sub>تحليل العقد: المدة والقيمة وتنبيهات المخاطر مع البند</sub></td><td width="50%"><a href="assets/screenshots/en/05_compare.jpg"><img src="assets/screenshots/en/05_compare.jpg" alt="مقارنة نسختين من العقد مع إبراز القيم المتغيرة"></a><br><sub>مقارنة نسختين من العقد مع إبراز القيم المتغيرة</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/en/06_extract.jpg"><img src="assets/screenshots/en/06_extract.jpg" alt="استخراج الكيانات من فاتورة ممسوحة مع التحقق"></a><br><sub>استخراج الكيانات من فاتورة ممسوحة مع التحقق</sub></td><td width="50%"><a href="assets/screenshots/en/07_tables.jpg"><img src="assets/screenshots/en/07_tables.jpg" alt="سؤال عن جدول مع الخطة، والتحقق في pandas وDuckDB"></a><br><sub>سؤال عن جدول مع الخطة، والتحقق في pandas وDuckDB</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/en/08_translate.jpg"><img src="assets/screenshots/en/08_translate.jpg" alt="الترجمة من العربية إلى الإنجليزية"></a><br><sub>الترجمة من العربية إلى الإنجليزية</sub></td><td width="50%"><a href="assets/screenshots/en/09_graph.jpg"><img src="assets/screenshots/en/09_graph.jpg" alt="خريطة الكيانات المشتركة بين المستندات"></a><br><sub>خريطة الكيانات المشتركة بين المستندات</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/en/10_evaluation.jpg"><img src="assets/screenshots/en/10_evaluation.jpg" alt="صفحة التقييم: الإصدار الأول مقابل الثاني"></a><br><sub>صفحة التقييم: الإصدار الأول مقابل الثاني</sub></td><td width="50%"><a href="assets/screenshots/en/01_home.jpg"><img src="assets/screenshots/en/01_home.jpg" alt="الصفحة الرئيسية"></a><br><sub>الصفحة الرئيسية</sub></td></tr>
+</table>
+
+### الجوال (390 بكسل)
+
+<p><img src="assets/screenshots/ar/mobile_home.jpg" width="200" alt="mobile home ar"> <img src="assets/screenshots/ar/mobile_chat.jpg" width="200" alt="mobile chat ar"> <img src="assets/screenshots/ar/mobile_contract.jpg" width="200" alt="mobile contract ar"> <img src="assets/screenshots/en/mobile_chat.jpg" width="200" alt="mobile chat en"></p>
+<!-- gallery:end -->
 
 ## التشغيل
 

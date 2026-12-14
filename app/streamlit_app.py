@@ -345,6 +345,7 @@ def render_answer(res: dict) -> None:
         st.markdown(cite_html(c["tag"], f"{c['filename']} · {L('صفحة', 'page')} {c['page']}", c["quote"]), unsafe_allow_html=True)
         if st.button(L("اعرض في المستند", "Show in document"), key=f"show-{res['id']}-{i}"):
             st.session_state.focus = (c["doc_id"], c["page"], c["quote"])
+            st.session_state["viewer-doc"] = c["doc_id"]  # widget state would otherwise keep the old document
     chk = res.get("checks", {})
     with st.expander(L("كيف وصلت للإجابة؟", "How was this answered?")):
         if chk.get("citations"):
@@ -424,6 +425,7 @@ def page_chat() -> None:
             if payload["answer"]["citations"]:
                 c = payload["answer"]["citations"][0]
                 st.session_state.focus = (c["doc_id"], c["page"], c["quote"])
+                st.session_state["viewer-doc"] = c["doc_id"]  # widget state would otherwise keep the old document
         else:
             st.session_state.chat.append({"role": "assistant", "kind": "route", "goto": {
                 "summarize": "brief", "contract": "contract", "extract": "extract", "compare": "compare",

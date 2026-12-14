@@ -16,6 +16,9 @@ The app sleeps after a period without visits; waking it takes up to a minute. Us
 documents (all synthetic or from public datasets), not real personal or confidential files.
 
 <!-- media:start -->
+![Demo: questions with page citations, a follow-up, an Arabic question and a declined question](assets/demo/arabicdoc-demo.gif)
+
+Full walkthrough, 1080p, 116 s: [arabicdoc-demo.mp4](assets/demo/arabicdoc-demo.mp4) · 36-second cut: [arabicdoc-short.mp4](assets/demo/arabicdoc-short.mp4)
 <!-- media:end -->
 
 ## Problem
@@ -86,6 +89,36 @@ What the numbers do not say:
 
 Memory, measured in a fresh process: 483 MB after loading the embedder, 614 MB with the reranker,
 795 MB after ingesting the 13 samples, 956 MB with a translation model. Details in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
+<!-- gallery:start -->
+## Screenshots
+
+Captured with Playwright from the app running the released code (1440 px at 1.5×; phones at 390 px).
+
+### English interface
+
+<table>
+<tr><td width="50%"><a href="assets/screenshots/en/02_chat.jpg"><img src="assets/screenshots/en/02_chat.jpg" alt="Answers quoted with file and page; a follow-up question"></a><br><sub>Answers quoted with file and page; a follow-up question</sub></td><td width="50%"><a href="assets/screenshots/en/03_chat_abstain.jpg"><img src="assets/screenshots/en/03_chat_abstain.jpg" alt="Declining when the documents do not hold the answer"></a><br><sub>Declining when the documents do not hold the answer</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/en/04_contract.jpg"><img src="assets/screenshots/en/04_contract.jpg" alt="Contract review: term, value and risk flags with the clause"></a><br><sub>Contract review: term, value and risk flags with the clause</sub></td><td width="50%"><a href="assets/screenshots/en/05_compare.jpg"><img src="assets/screenshots/en/05_compare.jpg" alt="Two contract versions compared, changed values highlighted"></a><br><sub>Two contract versions compared, changed values highlighted</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/en/06_extract.jpg"><img src="assets/screenshots/en/06_extract.jpg" alt="Entities from a scanned invoice (OCR), with validation"></a><br><sub>Entities from a scanned invoice (OCR), with validation</sub></td><td width="50%"><a href="assets/screenshots/en/07_tables.jpg"><img src="assets/screenshots/en/07_tables.jpg" alt="Table question with the plan, checked in pandas and DuckDB"></a><br><sub>Table question with the plan, checked in pandas and DuckDB</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/en/08_translate.jpg"><img src="assets/screenshots/en/08_translate.jpg" alt="Arabic to English translation"></a><br><sub>Arabic to English translation</sub></td><td width="50%"><a href="assets/screenshots/en/09_graph.jpg"><img src="assets/screenshots/en/09_graph.jpg" alt="Knowledge map of entities shared across documents"></a><br><sub>Knowledge map of entities shared across documents</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/en/10_evaluation.jpg"><img src="assets/screenshots/en/10_evaluation.jpg" alt="Evaluation page: v1 vs v2"></a><br><sub>Evaluation page: v1 vs v2</sub></td><td width="50%"><a href="assets/screenshots/en/01_home.jpg"><img src="assets/screenshots/en/01_home.jpg" alt="Home"></a><br><sub>Home</sub></td></tr>
+</table>
+
+### Arabic interface (RTL)
+
+<table>
+<tr><td width="50%"><a href="assets/screenshots/ar/02_chat.jpg"><img src="assets/screenshots/ar/02_chat.jpg" alt="Answers quoted with file and page; a follow-up question"></a><br><sub>Answers quoted with file and page; a follow-up question</sub></td><td width="50%"><a href="assets/screenshots/ar/03_chat_abstain.jpg"><img src="assets/screenshots/ar/03_chat_abstain.jpg" alt="Declining when the documents do not hold the answer"></a><br><sub>Declining when the documents do not hold the answer</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/ar/04_contract.jpg"><img src="assets/screenshots/ar/04_contract.jpg" alt="Contract review: term, value and risk flags with the clause"></a><br><sub>Contract review: term, value and risk flags with the clause</sub></td><td width="50%"><a href="assets/screenshots/ar/05_compare.jpg"><img src="assets/screenshots/ar/05_compare.jpg" alt="Two contract versions compared, changed values highlighted"></a><br><sub>Two contract versions compared, changed values highlighted</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/ar/06_extract.jpg"><img src="assets/screenshots/ar/06_extract.jpg" alt="Entities from a scanned invoice (OCR), with validation"></a><br><sub>Entities from a scanned invoice (OCR), with validation</sub></td><td width="50%"><a href="assets/screenshots/ar/07_tables.jpg"><img src="assets/screenshots/ar/07_tables.jpg" alt="Table question with the plan, checked in pandas and DuckDB"></a><br><sub>Table question with the plan, checked in pandas and DuckDB</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/ar/08_translate.jpg"><img src="assets/screenshots/ar/08_translate.jpg" alt="Arabic to English translation"></a><br><sub>Arabic to English translation</sub></td><td width="50%"><a href="assets/screenshots/ar/09_graph.jpg"><img src="assets/screenshots/ar/09_graph.jpg" alt="Knowledge map of entities shared across documents"></a><br><sub>Knowledge map of entities shared across documents</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/ar/10_evaluation.jpg"><img src="assets/screenshots/ar/10_evaluation.jpg" alt="Evaluation page: v1 vs v2"></a><br><sub>Evaluation page: v1 vs v2</sub></td><td width="50%"><a href="assets/screenshots/ar/01_home.jpg"><img src="assets/screenshots/ar/01_home.jpg" alt="Home"></a><br><sub>Home</sub></td></tr>
+</table>
+
+### Phone (390 px)
+
+<p><img src="assets/screenshots/ar/mobile_home.jpg" width="200" alt="mobile home ar"> <img src="assets/screenshots/ar/mobile_chat.jpg" width="200" alt="mobile chat ar"> <img src="assets/screenshots/ar/mobile_contract.jpg" width="200" alt="mobile contract ar"> <img src="assets/screenshots/en/mobile_chat.jpg" width="200" alt="mobile chat en"></p>
+<!-- gallery:end -->
 
 ## Quick start
 

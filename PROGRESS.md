@@ -178,3 +178,12 @@ Update 2026-12-14 (evening):
 - Only one translation direction is kept in memory at a time.
 - Docs: RESEARCH, ARCHITECTURE (diagram updated for the logistic model), TESTING, PRIVACY, GUIDE_AR section 12–13.
 - WIP branch `claude/v2-platform` pushed (normal push). Full evaluation started 19:09 UTC.
+
+Update 2026-12-14 (night):
+- Full evaluation done (39 min): v1 vs v2 table in reports/evaluation.md; business QA 10/12.
+- Pushed to main (fast-forward, no force). CI passed after fixing one test import. Live app redeployed.
+- Live checks on https://arabicdoc-ai.streamlit.app: EN 1440 px and AR 390 px, all 14 pages, no page errors,
+  no horizontal overflow; 4/4 chat questions correct (value, follow-up, Arabic question, declined question).
+- Fixes from the checks: home KPI showed the v1 abstention rate; contract flags quoted clause headings;
+  chat viewer kept the previous document; Arabic headers on the evaluation table.
+- Media: 26 screenshots (EN/AR desktop, phones), 116 s 1080p MP4, 36 s cut, GIF, cover and thumbnail.
