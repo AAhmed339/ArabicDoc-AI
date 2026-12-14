@@ -1,86 +1,100 @@
-# Career content / محتوى مهني: ArabicDoc-AI
+# Career content / محتوى مهني: ArabicDoc-AI v2
 
-Framing: a **personal portfolio project**. It is not work experience and not part of SDAIA training.
-All numbers come from `reports/evaluation.md`.
+Texts for the CV, LinkedIn and the portfolio site. Every number is from `reports/evaluation.md`. Paste them
+yourself; nothing here has been posted.
 
----
+## CV bullet points (English)
 
-## CV bullet points
+- Built ArabicDoc-AI, an Arabic/English document-intelligence platform (Python, ONNX Runtime, Streamlit, FastAPI)
+  that answers questions from PDF, Word, PowerPoint, Excel and scanned files with file-and-page citations,
+  and declines when the documents do not hold the answer.
+- Added a cross-encoder reranker and a logistic abstention model: Arabic answer accuracy rose from 0.68 to 0.77
+  (ARCD), English from 0.85 to 0.90 (SQuAD), and Arabic out-of-scope questions declined rose from 73% to 84%.
+- Moved all models to int8 ONNX and removed PyTorch, so retrieval, reranking and translation fit the free cloud tier
+  (614 MB with both retrieval models loaded).
+- Built contract review, clause comparison, validated entity extraction (Luhn, IBAN mod-97; F1 0.99 on a test set),
+  and table Q&A that runs every plan in both pandas and a sandboxed DuckDB (14/14 exact).
+- Wrote a reproducible evaluation (12 sections, bootstrap confidence intervals, v1 vs v2) and CI on Python 3.12–3.14.
 
-**English (Projects section)**
-- **ArabicDoc-AI: Arabic/English document Q&A (personal project).** Built a local RAG system (Python, FAISS,
-  multilingual-E5, BM25, FastAPI, Streamlit) that answers questions over PDF, Word and text files with
-  file-and-page citations. Results: Recall@5 0.93 on Arabic (ARCD) and 0.97 on English (SQuAD); declines 88% of
-  out-of-scope Arabic questions using a threshold calibrated on held-out data.
-- Added OCR fallback for scanned and damaged Arabic PDFs (0.7% character error rate after re-reading a damaged
-  text layer), Arabic normalisation (+0.10 MRR for keyword search), prompt-injection isolation and PII redaction.
-  Also trained a 7-class topic classifier with 0.92 macro-F1.
+## نقاط السيرة الذاتية (عربي)
 
-**العربية (قسم المشاريع)**
-- **ArabicDoc-AI: نظام أسئلة وأجوبة للمستندات العربية والإنجليزية (مشروع شخصي).** بنيت نظام RAG محلياً
-  (Python وFAISS وE5 وBM25 وFastAPI وStreamlit) يجيب من ملفات PDF وWord والنصوص مع ذكر الملف والصفحة.
-  النتائج: Recall@5 بلغ 0.93 بالعربية و0.97 بالإنجليزية، ويمتنع عن 88% من الأسئلة العربية خارج المستندات
-  بعتبة معايرة على بيانات منفصلة.
-- أضفت تعرفاً ضوئياً للملفات الممسوحة وملفات PDF العربية التالفة (نسبة خطأ 0.7% على مستوى الحرف)،
-  وتطبيعاً عربياً حسّن البحث بالكلمات بمقدار 0.10 MRR، وعزلاً لحقن التعليمات وإخفاءً للبيانات الشخصية،
-  ومصنف مواضيع بسبع فئات بدقة Macro-F1 تبلغ 0.92.
-
----
+- بنيت ArabicDoc-AI، منصة لذكاء المستندات العربية والإنجليزية (Python وONNX Runtime وStreamlit وFastAPI) تجيب عن
+  الأسئلة من ملفات PDF وWord وPowerPoint وExcel والملفات الممسوحة مع ذكر الملف والصفحة، وتمتنع حين لا تحتوي المستندات الإجابة.
+- أضفت إعادة ترتيب بـ cross-encoder ونموذج امتناع لوجستي: ارتفعت دقة الإجابة العربية من 0.68 إلى 0.77 (ARCD)
+  والإنجليزية من 0.85 إلى 0.90 (SQuAD)، وارتفع امتناعه عن الأسئلة العربية خارج المستندات من 73% إلى 84%.
+- نقلت جميع النماذج إلى ONNX بدقة int8 وأزلت PyTorch، فأصبح الاسترجاع وإعادة الترتيب والترجمة ضمن حدود الاستضافة المجانية.
+- بنيت مراجعة العقود ومقارنة البنود واستخراج الكيانات مع التحقق (F1 ‏0.99 على مجموعة اختبار)، وتحليل جداول ينفذ كل خطة
+  في pandas وDuckDB معزول (14 من 14 مطابقة).
+- كتبت تقييماً قابلاً لإعادة الإنتاج (12 قسماً مع فترات ثقة ومقارنة بين الإصدارين) وتكاملاً مستمراً على Python 3.12–3.14.
 
 ## LinkedIn: Projects section
 
-**Title:** ArabicDoc-AI: Arabic/English Document Q&A with Page Citations
+**Title:** ArabicDoc-AI: Arabic/English document intelligence with page citations
 
-**Description (EN):**
-A personal project: a private assistant that reads Arabic and English PDF, Word and text files and
-answers questions by quoting the documents, citing file and page. It runs fully locally with free models.
-- Hybrid retrieval (multilingual-E5 + FAISS + BM25). Recall@5 is 0.93 on Arabic (ARCD) and 0.97 on English (SQuAD).
-- Hallucination control: the assistant declines when the documents lack an answer. This covers 88% of
-  out-of-scope Arabic questions and 98% of English ones, with the threshold calibrated on held-out data.
-- OCR for scanned PDFs, plus automatic detection of damaged Arabic PDF text layers.
-- Prompt-injection isolation, PII redaction and a documented FastAPI service.
-- A bilingual RTL/LTR Streamlit app, 33 automated tests and CI.
+**Description:**
+An open-source platform for asking questions about Arabic and English documents (contracts, invoices, reports,
+slides, spreadsheets and scans) and getting answers quoted from the files with the page they came from. When the
+files do not contain the answer, it says so.
 
-Skills: Python · NLP · RAG · LLM · Sentence Transformers · Hugging Face · FAISS · FastAPI · Streamlit · OCR · PyMuPDF
+What I built and measured:
+- Hybrid search (multilingual E5 + BM25) with a cross-encoder reranker. Answer accuracy: Arabic 0.68 → 0.77,
+  English 0.85 → 0.90 on public benchmarks.
+- An abstention model that combines two signals. Out-of-scope Arabic questions declined: 73% → 84%, while still
+  answering 85% of answerable ones.
+- Contract review, clause comparison, entity extraction with checksum validation, verifiable table Q&A,
+  Arabic ↔ English translation, exports in seven formats.
+- Everything runs on CPU with open int8 ONNX models: no paid API, no PyTorch, documents stay on the server.
 
-**الوصف (AR):**
-مشروع شخصي: مساعد خاص يقرأ ملفات PDF وWord والنصوص بالعربية والإنجليزية، ويجيب بالاقتباس من
-المستندات مع ذكر الملف والصفحة. يعمل محلياً بالكامل بنماذج مجانية.
-- استرجاع هجين (E5 وFAISS وBM25): بلغ Recall@5 نسبة 0.93 بالعربية و0.97 بالإنجليزية.
-- الحد من الهلوسة: يمتنع النظام عن الإجابة إذا لم تحتوِ المستندات عليها، في 88% من الأسئلة العربية
-  و98% من الإنجليزية الخارجة عن نطاقها.
-- تعرف ضوئي OCR للملفات الممسوحة، وكشف آلي لطبقات النص العربية التالفة.
-- حماية من حقن التعليمات، وإخفاء للبيانات الشخصية، وواجهة FastAPI موثقة.
-- تطبيق ثنائي اللغة، و33 اختباراً آلياً، وتكامل مستمر CI.
+Trade-off I measured and kept: the reranker adds about one second per question on CPU.
 
-## LinkedIn: Featured
-- Link: the GitHub repository, with screenshot `assets/screenshots/ar/01_chat.png` as the thumbnail.
-- Caption EN: "Ask your Arabic documents and get answers with page citations. Local, free and open-source."
-- Caption AR: "اسأل مستنداتك العربية واحصل على إجابات بذكر الصفحة. محلي ومجاني ومفتوح المصدر."
+Live demo: https://arabicdoc-ai.streamlit.app · Code and full evaluation: https://github.com/AAhmed339/ArabicDoc-AI
 
-## LinkedIn: Skills to add
-Retrieval-Augmented Generation (RAG) · Natural Language Processing (NLP) · Arabic NLP · FAISS ·
-Sentence Transformers · Hugging Face · FastAPI · Streamlit · Optical Character Recognition (OCR) · PyMuPDF · LLM Safety
+**Skills:** Natural Language Processing · Retrieval-Augmented Generation · Information Retrieval · ONNX ·
+Python · FastAPI · Streamlit · OCR · Model Evaluation
 
-## Website (aahmed339.github.io) project card
-> **ArabicDoc-AI** · Local Arabic/English document Q&A that cites the file and page, declines when unsure,
-> OCRs scanned pages and isolates prompt-injection text. Recall@5 is 0.93 on Arabic and 0.97 on English.
-> *Python · RAG · FAISS · E5 · FastAPI · Streamlit · OCR*
->
-> **ArabicDoc-AI** · نظام محلي للأسئلة والأجوبة على المستندات العربية والإنجليزية، يذكر الملف والصفحة،
-> ويمتنع عند عدم التأكد، ويقرأ الصفحات الممسوحة ضوئياً، ويعزل محاولات حقن التعليمات.
+## LinkedIn post (English, optional)
 
-(Text for you to paste yourself: the existing website was not modified.)
+I rebuilt my Arabic document Q&A project into a document-intelligence platform, and measured every change
+against the previous version on the same questions.
+
+Three results:
+1. A cross-encoder reranker raised Arabic answer accuracy from 0.68 to 0.77. It costs about a second per question on CPU.
+2. Combining two confidence signals in a small logistic model raised Arabic out-of-scope refusals from 73% to 84%.
+3. Moving the models to int8 ONNX removed PyTorch and left room for reranking and translation on a free cloud tier.
+
+What did not work: a 0.6B local language model answered only 25% of Arabic questions correctly even with the right
+paragraph, so answers stay quoted from the documents.
+
+The full evaluation, including the parts that fail, is in the repository.
+Demo: https://arabicdoc-ai.streamlit.app
+
+## Portfolio site project card
+
+**English:**
+> **ArabicDoc-AI** · Arabic/English document intelligence. Ask questions about contracts, invoices, reports and
+> scans; answers are quoted with file and page, and the assistant declines when the files do not hold the answer.
+> Also contract review, clause comparison, entity extraction, table Q&A and translation. Arabic answer accuracy
+> 0.68 → 0.77 over v1; runs on CPU with open ONNX models.
+> Python · ONNX Runtime · Streamlit · FastAPI · Tesseract
+> [Live demo](https://arabicdoc-ai.streamlit.app) · [Code](https://github.com/AAhmed339/ArabicDoc-AI)
+
+**العربية:**
+> **ArabicDoc-AI** · منصة ذكاء المستندات العربية والإنجليزية. اسأل عن العقود والفواتير والتقارير والملفات الممسوحة
+> لتحصل على إجابات مقتبسة مع الملف والصفحة، ويمتنع المساعد حين لا تحتوي الملفات الإجابة. يشمل أيضاً مراجعة العقود
+> ومقارنة البنود واستخراج البيانات وتحليل الجداول والترجمة. ارتفعت دقة الإجابة العربية من 0.68 إلى 0.77 مقارنة بالإصدار الأول،
+> ويعمل على المعالج المركزي بنماذج ONNX مفتوحة.
+> Python · ONNX Runtime · Streamlit · FastAPI · Tesseract
+> [التطبيق](https://arabicdoc-ai.streamlit.app) · [الكود](https://github.com/AAhmed339/ArabicDoc-AI)
 
 ## GitHub profile README line
-`📜 ArabicDoc-AI: Arabic/English document RAG with page citations, OCR and calibrated abstention (FAISS · E5 · FastAPI · Streamlit)`
+
+- [ArabicDoc-AI](https://github.com/AAhmed339/ArabicDoc-AI): Arabic/English document intelligence with page
+  citations, abstention, contract review and table Q&A; CPU-only ONNX models. [Demo](https://arabicdoc-ai.streamlit.app)
 
 ## 30-second pitch (interview)
-EN: "I built a private assistant for Arabic documents. The hard parts weren't the LLM; they were Arabic PDFs
-with broken text layers, which I detect and OCR, and knowing when *not* to answer. I calibrated an abstention
-threshold on held-out questions, so it declines 88% of out-of-scope Arabic questions while answering most
-in-scope ones. Every answer cites file and page."
 
-AR: "بنيت مساعداً خاصاً للمستندات العربية. التحدي الحقيقي لم يكن النموذج اللغوي، بل ملفات PDF العربية ذات
-طبقات النص التالفة، فبنيت كاشفاً يحولها إلى OCR، ومعرفة متى **لا** يجيب النظام؛ عايرت عتبة امتناع على أسئلة
-منفصلة فصار يمتنع عن 88% من الأسئلة العربية الخارجة عن المستندات، وكل إجابة تذكر الملف والصفحة."
+"ArabicDoc-AI answers questions about Arabic and English documents and always shows the page the answer came from.
+The hard part was not answering but knowing when not to: I combined the retrieval score and a cross-encoder score
+in a small logistic model, calibrated on one half of the questions and tested on the other, and Arabic
+out-of-scope refusals went from 73 to 84 percent. I also moved every model to ONNX so the whole platform runs on
+a free CPU server, and I measured each change against the old version before keeping it."

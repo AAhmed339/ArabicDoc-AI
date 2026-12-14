@@ -232,7 +232,7 @@ def to_html(rep: Report) -> str:
 
 
 def to_pdf(rep: Report) -> bytes:
-    import fitz
+    import pymupdf as fitz
 
     doc = fitz.open()
     body = to_html(rep)

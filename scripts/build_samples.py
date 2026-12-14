@@ -15,8 +15,8 @@ import tempfile
 from pathlib import Path
 
 import docx
-import fitz
 import pandas as pd
+import pymupdf as fitz
 from docx.enum.text import WD_BREAK
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn

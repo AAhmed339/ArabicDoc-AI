@@ -331,7 +331,7 @@ def _pdf_tables(page, number: int) -> list[Table]:
 
 
 def _read_pdf(data: bytes, settings: Settings, warnings: list[str], tables: list[Table]) -> list[Page]:
-    import fitz  # PyMuPDF
+    import pymupdf as fitz  # PyMuPDF
 
     try:
         pdf = fitz.open(stream=data, filetype="pdf")

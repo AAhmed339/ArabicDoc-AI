@@ -1,31 +1,32 @@
 {
   "meta": {
-    "date": "2026-12-11",
-    "embedder": "intfloat/multilingual-e5-small",
+    "date": "2026-12-14",
+    "embedder": "multilingual-e5-small-int8",
     "seed": 42,
     "python": "3.13.18",
     "quick": false,
-    "seconds": 296
+    "cpu_threads": 2,
+    "seconds": 2312
   },
   "retrieval": {
     "arcd": {
       "n_questions": 702,
       "n_contexts": 234,
       "n_chunks": 278,
-      "index_seconds": 7.3,
+      "index_seconds": 7.8,
       "dense": {
-        "recall@1": 0.6467236467236467,
-        "recall@3": 0.8988603988603988,
-        "recall@5": 0.9273504273504274,
-        "recall@10": 0.9501424501424501,
-        "mrr@10": 0.7717106453217563,
+        "recall@1": 0.6709401709401709,
+        "recall@3": 0.8945868945868946,
+        "recall@5": 0.9216524216524217,
+        "recall@10": 0.9487179487179487,
+        "mrr@10": 0.7838087324198435,
         "mrr@10_ci95": [
-          0.7475573757518202,
-          0.795734861845973
+          0.7600886497761499,
+          0.8071595752498532
         ],
         "recall@5_ci95": [
-          0.9088319088319088,
-          0.9458689458689459
+          0.9017094017094017,
+          0.9415954415954416
         ]
       },
       "bm25": {
@@ -44,47 +45,85 @@
         ]
       },
       "hybrid_equal": {
-        "recall@1": 0.6324786324786325,
-        "recall@3": 0.8504273504273504,
+        "recall@1": 0.6481481481481481,
+        "recall@3": 0.8490028490028491,
         "recall@5": 0.886039886039886,
-        "recall@10": 0.9230769230769231,
-        "mrr@10": 0.746455704789038,
+        "recall@10": 0.9259259259259259,
+        "mrr@10": 0.7548563062451951,
         "mrr@10_ci95": [
-          0.720092211029711,
-          0.7720803232261566
+          0.7280527432957987,
+          0.7810776607651607
         ],
         "recall@5_ci95": [
-          0.8632478632478633,
-          0.9088319088319088
+          0.8632122507122507,
+          0.9074074074074074
         ]
       },
       "hybrid": {
-        "recall@1": 0.6581196581196581,
-        "recall@3": 0.896011396011396,
-        "recall@5": 0.9330484330484331,
-        "recall@10": 0.9558404558404558,
-        "mrr@10": 0.7781734726179171,
+        "recall@1": 0.6752136752136753,
+        "recall@3": 0.8974358974358975,
+        "recall@5": 0.9245014245014245,
+        "recall@10": 0.9529914529914529,
+        "mrr@10": 0.7885141093474426,
         "mrr@10_ci95": [
-          0.7547709916112694,
-          0.8014703031022475
+          0.7671295024420025,
+          0.8121275663636774
         ],
         "recall@5_ci95": [
-          0.9145299145299145,
-          0.9501424501424501
+          0.905982905982906,
+          0.9444444444444444
         ]
       },
-      "hybrid_vs_dense": {
-        "mrr_diff": 0.00646282729616063,
+      "hybrid_subset": {
+        "recall@1": 0.6266666666666667,
+        "recall@3": 0.89,
+        "recall@5": 0.92,
+        "recall@10": 0.95,
+        "mrr@10": 0.7611891534391535,
+        "mrr@10_ci95": [
+          0.7271947751322752,
+          0.796605324074074
+        ],
+        "recall@5_ci95": [
+          0.89,
+          0.95
+        ]
+      },
+      "rerank": {
+        "recall@1": 0.7566666666666667,
+        "recall@3": 0.9133333333333333,
+        "recall@5": 0.9333333333333333,
+        "recall@10": 0.9566666666666667,
+        "mrr@10": 0.8384616402116402,
+        "mrr@10_ci95": [
+          0.8039146494708996,
+          0.8688158730158732
+        ],
+        "recall@5_ci95": [
+          0.9066666666666666,
+          0.96
+        ]
+      },
+      "rerank_vs_hybrid": {
+        "mrr_diff": 0.07727248677248677,
         "ci95": [
-          -0.001524202392257948,
-          0.014087570094514541
+          0.05000644841269841,
+          0.10367681878306878
+        ]
+      },
+      "rerank_n": 300,
+      "hybrid_vs_dense": {
+        "mrr_diff": 0.00470537692759915,
+        "ci95": [
+          -0.004440416836250169,
+          0.01285659171075838
         ]
       },
       "hybrid_vs_bm25": {
-        "mrr_diff": 0.1418554696332474,
+        "mrr_diff": 0.15219610636277306,
         "ci95": [
-          0.10950338884366662,
-          0.1747897729842174
+          0.12164638730610952,
+          0.18505432324876772
         ]
       },
       "dense_weight": 0.95,
@@ -115,20 +154,20 @@
       "n_questions": 1000,
       "n_contexts": 2067,
       "n_chunks": 2684,
-      "index_seconds": 61.2,
+      "index_seconds": 49.2,
       "dense": {
-        "recall@1": 0.779,
-        "recall@3": 0.929,
-        "recall@5": 0.959,
-        "recall@10": 0.982,
-        "mrr@10": 0.8577896825396825,
+        "recall@1": 0.744,
+        "recall@3": 0.903,
+        "recall@5": 0.938,
+        "recall@10": 0.972,
+        "mrr@10": 0.8290563492063493,
         "mrr@10_ci95": [
-          0.8402462500000001,
-          0.8744087896825397
+          0.8104132738095238,
+          0.8480973611111111
         ],
         "recall@5_ci95": [
-          0.946,
-          0.97
+          0.924,
+          0.953
         ]
       },
       "bm25": {
@@ -147,152 +186,238 @@
         ]
       },
       "hybrid_equal": {
-        "recall@1": 0.809,
-        "recall@3": 0.934,
-        "recall@5": 0.952,
-        "recall@10": 0.973,
-        "mrr@10": 0.8736460317460316,
+        "recall@1": 0.802,
+        "recall@3": 0.927,
+        "recall@5": 0.951,
+        "recall@10": 0.972,
+        "mrr@10": 0.8664626984126985,
         "mrr@10_ci95": [
-          0.8570459623015874,
-          0.8904430853174602
+          0.8507724503968255,
+          0.8839964285714286
         ],
         "recall@5_ci95": [
-          0.94,
-          0.965
+          0.939,
+          0.964
         ]
       },
       "hybrid": {
-        "recall@1": 0.794,
-        "recall@3": 0.932,
-        "recall@5": 0.965,
-        "recall@10": 0.982,
-        "mrr@10": 0.8674480158730158,
+        "recall@1": 0.756,
+        "recall@3": 0.911,
+        "recall@5": 0.945,
+        "recall@10": 0.973,
+        "mrr@10": 0.8396150793650794,
         "mrr@10_ci95": [
-          0.8505863095238095,
-          0.8839635515873016
+          0.821669513888889,
+          0.8574598214285714
         ],
         "recall@5_ci95": [
-          0.953,
-          0.975
+          0.931,
+          0.9580249999999999
         ]
       },
-      "hybrid_vs_dense": {
-        "mrr_diff": 0.009658333333333333,
+      "hybrid_subset": {
+        "recall@1": 0.79,
+        "recall@3": 0.9233333333333333,
+        "recall@5": 0.9566666666666667,
+        "recall@10": 0.9833333333333333,
+        "mrr@10": 0.8635806878306879,
+        "mrr@10_ci95": [
+          0.832819246031746,
+          0.8946359457671957
+        ],
+        "recall@5_ci95": [
+          0.9333333333333333,
+          0.9766666666666667
+        ]
+      },
+      "rerank": {
+        "recall@1": 0.92,
+        "recall@3": 0.98,
+        "recall@5": 0.9833333333333333,
+        "recall@10": 0.99,
+        "mrr@10": 0.9492777777777777,
+        "mrr@10_ci95": [
+          0.9278805555555555,
+          0.968726388888889
+        ],
+        "recall@5_ci95": [
+          0.9666666666666667,
+          0.9966666666666667
+        ]
+      },
+      "rerank_vs_hybrid": {
+        "mrr_diff": 0.08569708994708994,
         "ci95": [
-          0.004556210317460317,
-          0.015258373015873015
+          0.05674279100529101,
+          0.11335532407407407
+        ]
+      },
+      "rerank_n": 300,
+      "hybrid_vs_dense": {
+        "mrr_diff": 0.010558730158730158,
+        "ci95": [
+          0.005392470238095239,
+          0.01588644841269841
         ]
       },
       "hybrid_vs_bm25": {
-        "mrr_diff": 0.035925396825396826,
+        "mrr_diff": 0.008092460317460318,
         "ci95": [
-          0.015900069444444446,
-          0.0551946130952381
+          -0.01360313492063492,
+          0.028489791666666663
         ]
       },
       "dense_weight": 0.95
     },
     "hashing": {
       "dense": {
-        "recall@1": 0.4700854700854701,
-        "recall@3": 0.698005698005698,
-        "recall@5": 0.7564102564102564,
-        "recall@10": 0.8005698005698005,
-        "mrr@10": 0.5940934065934066,
+        "recall@1": 0.5056980056980057,
+        "recall@3": 0.7621082621082621,
+        "recall@5": 0.8034188034188035,
+        "recall@10": 0.8504273504273504,
+        "mrr@10": 0.6346272554605887,
         "mrr@10_ci95": [
-          0.5629769818658706,
-          0.6242095571609461
+          0.6045908656672546,
+          0.6648010785510786
         ],
         "recall@5_ci95": [
-          0.7250712250712251,
-          0.7863603988603988
+          0.7763532763532763,
+          0.8319444444444444
         ]
       },
       "hybrid": {
-        "recall@1": 0.5641025641025641,
-        "recall@3": 0.7692307692307693,
-        "recall@5": 0.8233618233618234,
-        "recall@10": 0.8703703703703703,
-        "mrr@10": 0.6768185004296116,
+        "recall@1": 0.5783475783475783,
+        "recall@3": 0.7877492877492878,
+        "recall@5": 0.8418803418803419,
+        "recall@10": 0.8817663817663818,
+        "mrr@10": 0.6941657622213178,
         "mrr@10_ci95": [
-          0.6470977620630398,
-          0.7029148295120519
+          0.6654443653054763,
+          0.7199676378148601
         ],
         "recall@5_ci95": [
-          0.7948717948717948,
-          0.8504273504273504
+          0.8162393162393162,
+          0.8675213675213675
         ]
       }
     },
     "fusion_tuning_arcd_train": {
-      "0.5": 0.7584,
-      "0.6": 0.7699,
-      "0.7": 0.7826,
-      "0.8": 0.7895,
-      "0.9": 0.7953,
-      "0.95": 0.801
+      "0.5": 0.7736,
+      "0.6": 0.7848,
+      "0.7": 0.7957,
+      "0.8": 0.8002,
+      "0.9": 0.8112,
+      "0.95": 0.8202
     }
   },
   "answers": {
-    "arcd": {
-      "n": 702,
-      "answer_contains_gold": 0.7150997150997151,
-      "answer_contains_gold_ci95": [
-        0.6809116809116809,
-        0.7492877492877493
-      ],
-      "first_citation_is_gold_passage": 0.6809116809116809,
-      "gold_in_retrieved_context": 0.9287749287749287,
-      "median_latency_s": 0.0003629922866821289,
-      "p95_latency_s": 0.09822783470153801
+    "v1": {
+      "arcd": {
+        "n": 200,
+        "answer_contains_gold": 0.68,
+        "answer_contains_gold_ci95": [
+          0.615,
+          0.745
+        ],
+        "first_citation_is_gold_passage": 0.615,
+        "gold_in_retrieved_context": 0.94,
+        "median_latency_s": 0.014150381088256836,
+        "p95_latency_s": 0.1306882619857788
+      },
+      "squad": {
+        "n": 200,
+        "answer_contains_gold": 0.845,
+        "answer_contains_gold_ci95": [
+          0.795,
+          0.895
+        ],
+        "first_citation_is_gold_passage": 0.85,
+        "gold_in_retrieved_context": 0.955,
+        "median_latency_s": 0.1336221694946289,
+        "p95_latency_s": 0.21070911884307858
+      }
     },
-    "squad": {
-      "n": 400,
-      "answer_contains_gold": 0.815,
-      "answer_contains_gold_ci95": [
-        0.7774375,
-        0.85
-      ],
-      "first_citation_is_gold_passage": 0.855,
-      "gold_in_retrieved_context": 0.9575,
-      "median_latency_s": 0.2226346731185913,
-      "p95_latency_s": 0.3422287106513977
+    "v2": {
+      "arcd": {
+        "n": 200,
+        "answer_contains_gold": 0.765,
+        "answer_contains_gold_ci95": [
+          0.705,
+          0.8201249999999999
+        ],
+        "first_citation_is_gold_passage": 0.75,
+        "gold_in_retrieved_context": 0.93,
+        "median_latency_s": 1.1929248571395874,
+        "p95_latency_s": 1.5052451729774474
+      },
+      "squad": {
+        "n": 200,
+        "answer_contains_gold": 0.895,
+        "answer_contains_gold_ci95": [
+          0.85,
+          0.935
+        ],
+        "first_citation_is_gold_passage": 0.905,
+        "gold_in_retrieved_context": 0.975,
+        "median_latency_s": 0.9755032062530518,
+        "p95_latency_s": 1.333777952194213
+      }
     }
   },
   "abstention": {
-    "threshold": 0.836,
+    "threshold": 0.828,
     "selection": "max balanced accuracy on the calibration half (AR+EN pooled)",
+    "n_per_side": 150,
+    "v2_model": {
+      "w_cosine": 0.408131917101304,
+      "w_rerank": 0.6013717576936506,
+      "bias": -0.13914832136373181,
+      "threshold": 0.403
+    },
     "ar": {
-      "n_answerable_test": 351,
-      "n_unanswerable_test": 306,
-      "auroc": 0.9024216524216524,
-      "answer_rate_on_answerable": 0.7806267806267806,
-      "abstain_rate_on_unanswerable": 0.8790849673202614
+      "n_answerable_test": 75,
+      "n_unanswerable_test": 75,
+      "auroc": 0.8757333333333333,
+      "answer_rate_on_answerable": 0.8266666666666667,
+      "abstain_rate_on_unanswerable": 0.7333333333333333,
+      "v2": {
+        "auroc_ce": 0.9205333333333334,
+        "auroc_combined": 0.9212444444444445,
+        "answer_rate_on_answerable": 0.8533333333333334,
+        "abstain_rate_on_unanswerable": 0.84
+      }
     },
     "en": {
-      "n_answerable_test": 250,
-      "n_unanswerable_test": 250,
-      "auroc": 0.981136,
-      "answer_rate_on_answerable": 0.856,
-      "abstain_rate_on_unanswerable": 0.984
+      "n_answerable_test": 75,
+      "n_unanswerable_test": 75,
+      "auroc": 0.9866666666666667,
+      "answer_rate_on_answerable": 0.8933333333333333,
+      "abstain_rate_on_unanswerable": 0.9733333333333334,
+      "v2": {
+        "auroc_ce": 0.9941333333333334,
+        "auroc_combined": 0.9941333333333334,
+        "answer_rate_on_answerable": 0.9066666666666666,
+        "abstain_rate_on_unanswerable": 1.0
+      }
     }
   },
   "abstention_hashing": {
-    "threshold": 0.548,
+    "threshold": 0.506,
     "selection": "max balanced accuracy on the calibration half (AR+EN pooled)",
+    "n_per_side": 150,
     "ar": {
-      "n_answerable_test": 351,
-      "n_unanswerable_test": 306,
-      "auroc": 0.5162979721803251,
-      "answer_rate_on_answerable": 0.42735042735042733,
-      "abstain_rate_on_unanswerable": 0.6111111111111112
+      "n_answerable_test": 75,
+      "n_unanswerable_test": 75,
+      "auroc": 0.4874666666666666,
+      "answer_rate_on_answerable": 0.56,
+      "abstain_rate_on_unanswerable": 0.41333333333333333
     },
     "en": {
-      "n_answerable_test": 250,
-      "n_unanswerable_test": 250,
-      "auroc": 0.622064,
-      "answer_rate_on_answerable": 0.656,
-      "abstain_rate_on_unanswerable": 0.492
+      "n_answerable_test": 75,
+      "n_unanswerable_test": 75,
+      "auroc": 0.6350222222222223,
+      "answer_rate_on_answerable": 0.7866666666666666,
+      "abstain_rate_on_unanswerable": 0.29333333333333333
     }
   },
   "classification": {
@@ -330,57 +455,57 @@
       "best_C": 100
     },
     "zero_shot": {
-      "accuracy": 0.7757142857142857,
+      "accuracy": 0.7542857142857143,
       "accuracy_ci95": [
-        0.7457142857142857,
-        0.8043214285714285
+        0.7228571428571429,
+        0.7871428571428571
       ],
-      "macro_f1": 0.7729937776835101,
+      "macro_f1": 0.7506310814144986,
       "per_class_f1": {
-        "Culture": 0.734,
-        "Finance": 0.75,
-        "Medical": 0.708,
-        "Politics": 0.642,
-        "Religion": 0.8,
-        "Sports": 0.897,
-        "Tech": 0.881
+        "Culture": 0.654,
+        "Finance": 0.773,
+        "Medical": 0.757,
+        "Politics": 0.675,
+        "Religion": 0.761,
+        "Sports": 0.743,
+        "Tech": 0.89
       }
     },
     "e5_lr": {
-      "accuracy": 0.9228571428571428,
+      "accuracy": 0.9157142857142857,
       "accuracy_ci95": [
-        0.9028571428571428,
-        0.9442857142857143
+        0.8956785714285714,
+        0.9371428571428572
       ],
-      "macro_f1": 0.9227718236407754,
+      "macro_f1": 0.9158219325847756,
       "per_class_f1": {
-        "Culture": 0.912,
-        "Finance": 0.876,
-        "Medical": 0.946,
-        "Politics": 0.888,
-        "Religion": 0.934,
-        "Sports": 0.99,
-        "Tech": 0.914
+        "Culture": 0.906,
+        "Finance": 0.87,
+        "Medical": 0.937,
+        "Politics": 0.874,
+        "Religion": 0.933,
+        "Sports": 0.995,
+        "Tech": 0.895
       },
       "best_C": 10,
       "confusion_matrix": [
         [
-          88,
+          87,
           1,
           2,
-          3,
+          4,
           4,
           0,
           2
         ],
         [
           0,
-          88,
+          87,
           0,
           4,
           0,
           0,
-          8
+          9
         ],
         [
           0,
@@ -404,10 +529,10 @@
           2,
           1,
           2,
-          1,
-          92,
-          1,
-          1
+          2,
+          91,
+          0,
+          2
         ],
         [
           1,
@@ -421,11 +546,11 @@
         [
           0,
           2,
+          3,
           1,
           0,
-          1,
           0,
-          96
+          94
         ]
       ]
     }
@@ -469,8 +594,8 @@
     "scanned_arabic.pdf": {
       "pages": 1,
       "ocr_pages": 1,
-      "cer": 0.1424,
-      "seconds": 2.5,
+      "cer": 0.1158,
+      "seconds": 2.6,
       "warnings": [
         "OCR used on 1 page(s); check quotes against the original."
       ]
@@ -478,12 +603,443 @@
     "arabic_topics.pdf": {
       "pages": 3,
       "ocr_pages": 3,
-      "cer": 0.0068,
-      "seconds": 6.1,
+      "cer": 0.007,
+      "seconds": 7.8,
       "warnings": [
         "3 page(s) had a damaged Arabic text layer and were read with OCR instead.",
         "OCR used on 3 page(s); check quotes against the original."
       ]
     }
-  }
+  },
+  "entities": {
+    "n_texts": 108,
+    "set": "template-generated (Arabic and English), with distractor numbers",
+    "per_type": {
+      "MONEY": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 24
+      },
+      "DATE": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 24
+      },
+      "PERCENT": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 24
+      },
+      "DURATION": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 24
+      },
+      "EMAIL": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 24
+      },
+      "PHONE": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 12
+      },
+      "IBAN": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 12
+      },
+      "NATIONAL_ID": {
+        "precision": 0.857,
+        "recall": 1.0,
+        "f1": 0.923,
+        "support": 12
+      },
+      "VAT_NUMBER": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 12
+      },
+      "CR_NUMBER": {
+        "precision": 1.0,
+        "recall": 0.833,
+        "f1": 0.909,
+        "support": 12
+      }
+    },
+    "overall": {
+      "precision": 0.989,
+      "recall": 0.989,
+      "f1": 0.989
+    }
+  },
+  "comparison": {
+    "n_variants": 40,
+    "base": "contract_v1.docx",
+    "recall": {
+      "added": 0.975,
+      "removed": 0.925,
+      "modified": 0.825,
+      "value": 0.913
+    },
+    "spurious_changes_per_comparison": 0.25,
+    "set": "each variant: one sentence modified (a number changed when present), one deleted, one added"
+  },
+  "translation": {
+    "dataset": "OPUS-100 ar-en test, 200 random pairs",
+    "note": "OPUS-MT models are trained on OPUS corpora, so some test sentences may be close to training data.",
+    "ar-en": {
+      "bleu": 48.9,
+      "chrf": 67.6,
+      "ms_per_sentence": 933
+    },
+    "en-ar": {
+      "bleu": 28.2,
+      "chrf": 54.8,
+      "ms_per_sentence": 824
+    }
+  },
+  "tables": {
+    "n": 14,
+    "exact_match": 1.0,
+    "pandas_duckdb_agreement": 1.0,
+    "set": "hand-written questions over data/samples/project_budget.xlsx; gold computed separately with pandas",
+    "cases": [
+      {
+        "question": "إجمالي التكلفة حسب المنطقة",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: sum · column: التكلفة · group by: المنطقة"
+      },
+      {
+        "question": "متوسط التكلفة حسب القسم",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: mean · column: التكلفة · group by: القسم"
+      },
+      {
+        "question": "عدد البنود حسب الحالة",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: count · group by: الحالة"
+      },
+      {
+        "question": "ما مجموع التكلفة؟",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: sum · column: التكلفة"
+      },
+      {
+        "question": "ما متوسط التكلفة؟",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: mean · column: التكلفة"
+      },
+      {
+        "question": "ما أعلى تكلفة؟",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: max · column: التكلفة (assumed, not named in the question)"
+      },
+      {
+        "question": "ما أقل تكلفة؟",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: min · column: التكلفة (assumed, not named in the question)"
+      },
+      {
+        "question": "إجمالي التكلفة في الرياض",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: sum · column: التكلفة · filter: المنطقة = الرياض"
+      },
+      {
+        "question": "عدد البنود في جدة",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: count · filter: المنطقة = جدة"
+      },
+      {
+        "question": "total التكلفة by المنطقة",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: sum · column: التكلفة · group by: المنطقة"
+      },
+      {
+        "question": "متوسط نسبة الإنجاز",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: mean · column: نسبة الإنجاز"
+      },
+      {
+        "question": "إجمالي الميزانية",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: sum · column: الميزانية"
+      },
+      {
+        "question": "ما أعلى ميزانية؟",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: max · column: الميزانية"
+      },
+      {
+        "question": "إجمالي المصروف",
+        "correct": true,
+        "pandas_duckdb_agree": true,
+        "plan": "operation: sum · column: المصروف"
+      }
+    ]
+  },
+  "router": {
+    "n": 44,
+    "accuracy": 0.932,
+    "errors": [
+      {
+        "question": "أعطني نظرة عامة على المستند",
+        "expected": "summarize",
+        "got": "qa"
+      },
+      {
+        "question": "ما المبالغ المذكورة في الفاتورة؟",
+        "expected": "extract",
+        "got": "qa"
+      },
+      {
+        "question": "Which region spent the most?",
+        "expected": "data",
+        "got": "qa"
+      }
+    ],
+    "set": "34 hand-written questions written with the rules in view, plus 10 paraphrases added afterwards without tuning; a table is in scope"
+  },
+  "business_qa": {
+    "n": 12,
+    "accuracy": 0.833,
+    "cases": [
+      {
+        "question": "What is the total contract value with Bluepeak?",
+        "expected": "180,000",
+        "correct": true,
+        "answer": "The total contract value is USD 180,000, payable quarterly in advance. [S1]",
+        "seconds": 1.02
+      },
+      {
+        "question": "And how long does it run?",
+        "expected": "24 months",
+        "correct": true,
+        "answer": "This agreement runs for 24 months and renews automatically for successive 12-month terms. [S1]",
+        "seconds": 0.21
+      },
+      {
+        "question": "ما مدة العقد مع شركة رواسي؟",
+        "expected": "12",
+        "correct": true,
+        "answer": "الطرف الثاني: شركة رواسي للحلول التقنية المحدودة، سجل تجاري رقم 1010999999، الرقم الضريبي 300000000000003. [S1] مدة هذا العقد (12) شهراً تبدأ من تاريخ 1 يناير 2025 وتنتهي في 31 ديسمبر 2025. [S1]",
+        "seconds": 1.28
+      },
+      {
+        "question": "ما قيمة الدفعة المقدمة؟",
+        "expected": "600,000",
+        "correct": true,
+        "answer": "يدفع الطرف الأول دفعة مقدمة بمبلغ 600,000 ريال خلال 30 يوماً من توقيع العقد. [S1]",
+        "seconds": 1.17
+      },
+      {
+        "question": "ما الرقم الضريبي في الفاتورة؟",
+        "expected": "300000000000003",
+        "correct": false,
+        "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
+        "seconds": 0.86
+      },
+      {
+        "question": "متى وقعت معركة اليرموك؟",
+        "expected": "636",
+        "correct": true,
+        "answer": "معركة اليرموك, وقعت عام 15 ه (636) بين المسلمين والروم (الإمبراطورية البيزنطية), [S1]",
+        "seconds": 1.38
+      },
+      {
+        "question": "When did Nikola Tesla die?",
+        "expected": "1943",
+        "correct": true,
+        "answer": "(Serbian Cyrillic: Никола Тесла; 10 July 1856 – 7 January 1943) was a Serbian American inventor, electrical engineer, mechanical engineer, physicist, and futurist best known for his contributions to t",
+        "seconds": 1.02
+      },
+      {
+        "question": "What dataset was used in the hybrid retrieval paper?",
+        "expected": "600",
+        "correct": true,
+        "answer": "The dataset is a synthetic corpus of 600 Arabic service pages and 300 questions written by two annotators. [S1]",
+        "seconds": 0.61
+      },
+      {
+        "question": "ما الغرامة عند التأخير؟",
+        "expected": "1%",
+        "correct": true,
+        "answer": "في حال التأخير يدفع الطرف الثاني غرامة قدرها 1% من قيمة العقد عن كل أسبوع تأخير، بحد أقصى 10% من قيمة العقد. [S1]",
+        "seconds": 0.96
+      },
+      {
+        "question": "من فاز بكأس العالم للرجبي؟",
+        "expected": "(abstain)",
+        "correct": true,
+        "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
+        "seconds": 1.17
+      },
+      {
+        "question": "ما هي عاصمة موريتانيا؟",
+        "expected": "(abstain)",
+        "correct": false,
+        "answer": "موريتانيا أو (رسميًا: الجمهورية الإسلامية الموريتانية)، هي دولة عربية وأفريقية، تقع في شمال غرب أفريقيا وعلى شاطئ المحيط الأطلسي، يحدها من الشمال كل من المغرب والجزائر، ومن الجنوب السنغال، ومن الشرق و",
+        "seconds": 1.47
+      },
+      {
+        "question": "Who won the 2019 Rugby World Cup?",
+        "expected": "(abstain)",
+        "correct": true,
+        "answer": "I could not find an answer to this question in the uploaded documents.",
+        "seconds": 0.77
+      }
+    ],
+    "set": "hand-written questions over the 13 sample documents (3 should be declined, 1 is a follow-up)"
+  },
+  "resources": {
+    "python_mb": 15,
+    "embedder_load_s": 1.19,
+    "after_embedder_mb": 483,
+    "reranker_load_s": 0.34,
+    "after_reranker_mb": 614,
+    "ingest_samples_s": 14.0,
+    "samples": 13,
+    "after_ingest_mb": 795,
+    "first_question_s": 0.75,
+    "mt_load_s": 1.35,
+    "after_translation_mb": 956
+  },
+  "summary_table": [
+    {
+      "metric": "ARCD retrieval MRR@10 (hybrid)",
+      "v1": 0.778,
+      "v2": 0.789,
+      "test set": "ARCD validation, 702 questions"
+    },
+    {
+      "metric": "ARCD retrieval MRR@10 (+ cross-encoder)",
+      "v1": 0.761,
+      "v2": 0.838,
+      "test set": "first 300 ARCD questions; v1 column = hybrid on the same questions"
+    },
+    {
+      "metric": "SQuAD retrieval MRR@10 (+ cross-encoder)",
+      "v1": 0.864,
+      "v2": 0.949,
+      "test set": "first 300 SQuAD questions; v1 column = hybrid"
+    },
+    {
+      "metric": "ARCD answer contains gold",
+      "v1": 0.68,
+      "v2": 0.765,
+      "test set": "200 ARCD questions, same questions for both"
+    },
+    {
+      "metric": "SQuAD answer contains gold",
+      "v1": 0.845,
+      "v2": 0.895,
+      "test set": "200 SQuAD questions"
+    },
+    {
+      "metric": "Median answer latency, SQuAD (s)",
+      "v1": 0.134,
+      "v2": 0.976,
+      "test set": "per question on CPU, index already built"
+    },
+    {
+      "metric": "Abstains on unanswerable (AR)",
+      "v1": 0.733,
+      "v2": 0.84,
+      "test set": "held-out half; v1 = cosine only, v2 = cosine + cross-encoder"
+    },
+    {
+      "metric": "Answers when answerable (AR)",
+      "v1": 0.827,
+      "v2": 0.853,
+      "test set": "same"
+    },
+    {
+      "metric": "Abstains on unanswerable (EN)",
+      "v1": 0.973,
+      "v2": 1.0,
+      "test set": "same"
+    },
+    {
+      "metric": "Answers when answerable (EN)",
+      "v1": 0.893,
+      "v2": 0.907,
+      "test set": "same"
+    },
+    {
+      "metric": "Topic classification macro-F1",
+      "v1": 0.923,
+      "v2": 0.916,
+      "test set": "SANAD 7 classes, 700 test articles"
+    },
+    {
+      "metric": "OCR CER, scanned Arabic PDF",
+      "v1": 0.142,
+      "v2": 0.116,
+      "test set": "letters only, lower is better"
+    },
+    {
+      "metric": "Entities F1 (template set)",
+      "v1": null,
+      "v2": 0.989,
+      "test set": "template-generated (Arabic and English), with distractor numbers"
+    },
+    {
+      "metric": "Comparison: modified clause found",
+      "v1": null,
+      "v2": 0.825,
+      "test set": "each variant: one sentence modified (a number changed when present), one deleted, one added"
+    },
+    {
+      "metric": "Translation ar→en BLEU / chrF",
+      "v1": null,
+      "v2": "48.9 / 67.6",
+      "test set": "OPUS-100 ar-en test, 200 random pairs"
+    },
+    {
+      "metric": "Translation en→ar BLEU / chrF",
+      "v1": null,
+      "v2": "28.2 / 54.8",
+      "test set": "OPUS-100 ar-en test, 200 random pairs"
+    },
+    {
+      "metric": "Table questions exact match",
+      "v1": null,
+      "v2": 1.0,
+      "test set": "14 hand-written questions"
+    },
+    {
+      "metric": "Router accuracy",
+      "v1": null,
+      "v2": 0.932,
+      "test set": "44 hand-written questions"
+    },
+    {
+      "metric": "Business documents QA",
+      "v1": null,
+      "v2": 0.833,
+      "test set": "12 hand-written questions"
+    }
+  ]
 }
