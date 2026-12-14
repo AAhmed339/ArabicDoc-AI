@@ -133,7 +133,11 @@ Each app was opened as an anonymous visitor (no sign-in; Streamlit Cloud only se
 | GameScope | https://gamescope-analytics.streamlit.app | 10 s | 18 | 0 | 0 px |
 | Saudi Job Insights | https://saudi-job-insights.streamlit.app | 11 s | 16 | 0 | 0 px |
 | ArabicDoc AI | https://arabicdoc-ai.streamlit.app | 11 s | 10 | 0 | 0 px |
-| Smart Maintenance AI | https://smart-maintenance-ai.streamlit.app | n/a | n/a | blank page | n/a |
+| Smart Maintenance AI | https://smart-maintenance-ai-hkcmv3h4djf5iaqnappfqok.streamlit.app | 10 s | 22 | 0 | 0 px |
 
 - The four working links were added to README.md and README.ar.md.
 - Smart Maintenance AI: the app at that address does not run this repository. Its session data names the main file `/mount/src/maintenance-project/app.py` (a different repository), and the script ends without output, so the page stays blank. The repository itself passes AppTest and the Python 3.12/3.13/3.14 install checks. Fix (owner, on share.streamlit.io): delete the app, then deploy again with repository `AAhmed339/Smart-Maintenance-AI`, branch `main`, main file `app/streamlit_app.py`, custom subdomain `smart-maintenance-ai`. Then add the link to its READMEs.
+
+### Update: Smart Maintenance AI
+
+The address `smart-maintenance-ai.streamlit.app` belongs to another app. The owner deployed this repository at https://smart-maintenance-ai-hkcmv3h4djf5iaqnappfqok.streamlit.app. The same live check passed there: 22 checks in English and Arabic (all seven pages, filters, ticket triage and failure prediction), no exceptions, no horizontal overflow at 390 px. The link was added to both READMEs. All five live apps now pass.
