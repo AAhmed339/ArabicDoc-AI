@@ -115,3 +115,10 @@ Remaining steps for the owner:
 - New workflow `Cloud install check` (uv, clean Python 3.12, installs from requirements.txt and from pyproject.toml, runs the app with AppTest): passes in all five repos. CI also passes.
 - Not verified from the session: the deployed apps. `*.streamlit.app` and `share.streamlit.io` are blocked by the session network, and the app URLs are not known yet.
 - Next: the owner reboots or deploys the apps and sends the five URLs. Then add the URLs to README.md / README.ar.md (replace "Live app: not deployed yet"). To check the apps from a session, allow those exact hosts in the environment network.
+
+## 2026-12-14 (later): Python 3.13/3.14 support for Streamlit Cloud
+
+- Root cause of the persistent `ModuleNotFoundError: plotly` and the CPU warning on CreditIQ: the app runs on a newer Python than 3.12. shap 0.46.0 (3.13) and pandas 2.2.3 (3.14) have no wheels, so the platform tried to build them from source, the install failed and the app started without its packages.
+- Fix: version-conditional pins. Python 3.12 keeps the exact versions behind the reported results; Python 3.13+ uses pinned versions with wheels. CreditIQ and Smart-Maintenance got `_sklearn_compat.py` so the scikit-learn 1.5 models load on scikit-learn 1.7.
+- The `Cloud install check` now runs on Python 3.12, 3.13 and 3.14 × requirements.txt / pyproject.toml, using wheels only, then the app and model tests. It passes on all 5 repos; CI passes too.
+- Still open: the deployed apps were not checked from the session (`*.streamlit.app` is blocked by the network). Live links are not yet in the READMEs.
