@@ -122,3 +122,18 @@ Remaining steps for the owner:
 - Fix: version-conditional pins. Python 3.12 keeps the exact versions behind the reported results; Python 3.13+ uses pinned versions with wheels. CreditIQ and Smart-Maintenance got `_sklearn_compat.py` so the scikit-learn 1.5 models load on scikit-learn 1.7.
 - The `Cloud install check` now runs on Python 3.12, 3.13 and 3.14 × requirements.txt / pyproject.toml, using wheels only, then the app and model tests. It passes on all 5 repos; CI passes too.
 - Still open: the deployed apps were not checked from the session (`*.streamlit.app` is blocked by the network). Live links are not yet in the READMEs.
+
+## 2026-12-14: live app check
+
+Each app was opened as an anonymous visitor (no sign-in; Streamlit Cloud only sets a cookie through share.streamlit.io). The check went through every page in English and Arabic, ran the filters, the scoring/prediction forms and the document Q&A, recorded any Streamlit exception, and measured horizontal overflow at a 390 px phone width.
+
+| App | URL | First load | Checks | Errors | Phone overflow |
+|---|---|---|---|---|---|
+| CreditIQ | https://creditiq-risk-analytics.streamlit.app | 12 s | 16 | 0 | 0 px |
+| GameScope | https://gamescope-analytics.streamlit.app | 10 s | 18 | 0 | 0 px |
+| Saudi Job Insights | https://saudi-job-insights.streamlit.app | 11 s | 16 | 0 | 0 px |
+| ArabicDoc AI | https://arabicdoc-ai.streamlit.app | 11 s | 10 | 0 | 0 px |
+| Smart Maintenance AI | https://smart-maintenance-ai.streamlit.app | n/a | n/a | blank page | n/a |
+
+- The four working links were added to README.md and README.ar.md.
+- Smart Maintenance AI: the app at that address does not run this repository. Its session data names the main file `/mount/src/maintenance-project/app.py` (a different repository), and the script ends without output, so the page stays blank. The repository itself passes AppTest and the Python 3.12/3.13/3.14 install checks. Fix (owner, on share.streamlit.io): delete the app, then deploy again with repository `AAhmed339/Smart-Maintenance-AI`, branch `main`, main file `app/streamlit_app.py`, custom subdomain `smart-maintenance-ai`. Then add the link to its READMEs.
