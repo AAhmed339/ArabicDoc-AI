@@ -15,7 +15,7 @@ Everything runs locally on CPU with free, open models: no paid API, and no docum
 
 Full 1080p walkthrough (MP4): [assets/demo/arabicdoc-demo.mp4](assets/demo/arabicdoc-demo.mp4)
 
-**Live app:** not deployed yet. The Streamlit Community Cloud setup is in this repo (see Deployment).
+**Live app:** [arabicdoc-ai.streamlit.app](https://arabicdoc-ai.streamlit.app) (Streamlit Community Cloud, no sign-in needed). The free tier sleeps after a period without visits; the first load then takes up to a minute.
 <!-- media:end -->
 
 ## Problem
@@ -96,7 +96,7 @@ Set `ARABICDOC_API_KEY` to require an `X-API-Key` header.
 
 ## Deployment
 
-Streamlit Community Cloud (free): choose New app, then this repository, branch `main`, main file `app/streamlit_app.py`, and Python 3.12. `packages.txt` installs Tesseract (Arabic + English) for OCR. On first start the app downloads `intfloat/multilingual-e5-small` (about 470 MB) from Hugging Face. The CPU build of PyTorch and the embedding model are close to the free tier's memory limit, so the first start is slow. Deployment has not been tested yet. The evaluation parquet files are not needed to run the app.
+Streamlit Community Cloud (free): choose New app, then this repository, branch `main`, main file `app/streamlit_app.py`, and Python 3.12. `packages.txt` installs Tesseract (Arabic + English) for OCR. On first start the app downloads `intfloat/multilingual-e5-small` (about 470 MB) from Hugging Face. The CPU build of PyTorch and the embedding model are close to the free tier's memory limit, so the first start is slow. The deployed app is at https://arabicdoc-ai.streamlit.app. The evaluation parquet files are not needed to run the app.
 
 ## Limitations
 

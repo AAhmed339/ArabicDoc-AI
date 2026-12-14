@@ -16,7 +16,7 @@
 
 فيديو العرض الكامل بدقة 1080p (‏MP4): [assets/demo/arabicdoc-demo.mp4](assets/demo/arabicdoc-demo.mp4)
 
-**التطبيق المباشر:** لم يُنشر بعد. ملفات النشر على Streamlit Community Cloud جاهزة (انظر قسم النشر).
+**التطبيق المباشر:** [arabicdoc-ai.streamlit.app](https://arabicdoc-ai.streamlit.app) (على Streamlit Community Cloud، ولا يتطلب تسجيل دخول). تدخل الخطة المجانية في وضع السكون بعد فترة دون زيارات، فقد يستغرق التحميل الأول نحو دقيقة.
 <!-- media:end -->
 
 ## الإمكانات
@@ -72,7 +72,7 @@ pytest
 - الملف `packages.txt` يثبّت Tesseract للعربية والإنجليزية.
 - عند أول تشغيل يُحمَّل نموذج التضمين من Hugging Face.
 
-لم يُجرَّب النشر بعد، وقد يقترب استهلاك الذاكرة من حد الخطة المجانية.
+التطبيق منشور على https://arabicdoc-ai.streamlit.app، ويقترب استهلاك الذاكرة من حد الخطة المجانية، لذا يكون التشغيل الأول بطيئًا.
 
 ## القيود
 
