@@ -191,8 +191,10 @@ def page_home() -> None:
         try:
             kpi(cols[0], f"{r['arcd']['rerank']['mrr@10']:.2f}", L("دقة الاسترجاع العربي MRR@10", "Arabic retrieval MRR@10"))
             kpi(cols[1], f"{r['squad']['rerank']['mrr@10']:.2f}", L("دقة الاسترجاع الإنجليزي MRR@10", "English retrieval MRR@10"))
-            kpi(cols[2], f"{m['abstention']['ar']['abstain_rate_on_unanswerable']:.0%}",
-                L("امتناع عند غياب الإجابة", "Abstains when no answer"))
+            ab = m["abstention"]["ar"]
+            ab = ab.get("v2", ab)  # v2 = cosine + cross-encoder model, the one the app uses
+            kpi(cols[2], f"{ab['abstain_rate_on_unanswerable']:.0%}",
+                L("امتناع عند غياب الإجابة (عربي)", "Abstains when no answer (AR)"))
             kpi(cols[3], f"{m['entities']['overall']['f1']:.2f}", L("استخراج الكيانات F1", "Entity extraction F1"))
         except (KeyError, TypeError):
             pass
