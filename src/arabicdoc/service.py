@@ -33,6 +33,9 @@ class IngestReport:
     flagged_chunks: int
     chars: int
     duplicate: bool = False
+    tables: int = 0
+    ocr_conf: float | None = None
+    size_bytes: int = 0
     redactions: dict[str, int] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
 
@@ -44,6 +47,8 @@ class DocumentLibrary:
         self.index = HybridIndex(self.embedder)
         self.docs: dict[str, Document] = {}
         self.reports: dict[str, IngestReport] = {}
+        self._entities: dict[str, list] = {}  # doc_id -> list[Entity] (user corrections are stored here)
+        self._cache: dict[tuple, object] = {}
         if self.settings.store_dir and (Path(self.settings.store_dir) / "meta.json").exists():
             self._load(Path(self.settings.store_dir))
 
@@ -60,7 +65,7 @@ class DocumentLibrary:
                 txt, counts = redact_pii(p.text)
                 for k, v in counts.items():
                     redactions[k] = redactions.get(k, 0) + v
-                new_pages.append(Page(p.number, txt, p.ocr))
+                new_pages.append(Page(p.number, txt, p.ocr, p.headings, p.ocr_conf))
             doc.pages = new_pages
         chunks = chunk_document(doc, self.settings.chunk_chars, self.settings.chunk_overlap_sentences)
         flagged = scan_chunks(chunks)  # sentence-level flags come from chunking; this adds chunk-level ones
@@ -70,9 +75,11 @@ class DocumentLibrary:
         if flagged:
             warnings.append(f"{flagged} passage(s) contain instruction-like text (possible prompt injection); "
                             "they are kept searchable but never used to build answers.")
+        confs = [p.ocr_conf for p in doc.pages if p.ocr and p.ocr_conf is not None]
         rep = IngestReport(doc.doc_id, doc.filename, doc.file_type, doc.language, len(doc.pages),
                            sum(p.ocr for p in doc.pages), len(chunks), flagged, doc.n_chars,
-                           redactions=redactions, warnings=warnings)
+                           redactions=redactions, warnings=warnings, tables=len(doc.tables) + len(doc.frames),
+                           ocr_conf=round(sum(confs) / len(confs), 1) if confs else None, size_bytes=doc.size_bytes)
         self.reports[doc.doc_id] = rep
         self._persist()
         return rep
@@ -83,6 +90,8 @@ class DocumentLibrary:
         self.index.delete_doc(doc_id)
         del self.docs[doc_id]
         del self.reports[doc_id]
+        self._entities.pop(doc_id, None)
+        self._cache = {k: v for k, v in self._cache.items() if doc_id not in k}
         self._persist()
         return True
 
@@ -99,9 +108,74 @@ class DocumentLibrary:
         return self.docs[doc_id]
 
     # ---------- tasks ----------
-    def ask(self, question: str, doc_ids: list[str] | None = None, use_llm: bool = True) -> Answer:
+    def ask(self, question: str, doc_ids: list[str] | None = None, use_llm: bool = True,
+            retrieval_query: str | None = None) -> Answer:
         return answer_question(self.index, question, self.settings, doc_ids=set(doc_ids) if doc_ids else None,
-                               use_llm=use_llm)
+                               use_llm=use_llm, retrieval_query=retrieval_query)
+
+    def _cached(self, key: tuple, fn):
+        if key not in self._cache:
+            self._cache[key] = fn()
+        return self._cache[key]
+
+    def brief(self, doc_id: str, level: str = "detailed"):
+        from .brief import build_brief
+
+        return self._cached(("brief", doc_id, level), lambda: build_brief(self._doc(doc_id), self.embedder, level))
+
+    def entities(self, doc_id: str) -> list:
+        if doc_id not in self._entities:
+            from .extract import extract_document
+
+            self._entities[doc_id] = extract_document(self._doc(doc_id))
+        return self._entities[doc_id]
+
+    def set_entities(self, doc_id: str, ents: list) -> None:
+        """Store the user-reviewed entity list (after edits in the review table)."""
+        self._doc(doc_id)
+        self._entities[doc_id] = list(ents)
+
+    def contract(self, doc_id: str):
+        from .contracts import analyse_contract
+
+        return self._cached(("contract", doc_id), lambda: analyse_contract(self._doc(doc_id)))
+
+    def compare(self, doc_a: str, doc_b: str):
+        from .compare import compare_documents
+
+        return self._cached(("compare", doc_a, doc_b), lambda: compare_documents(self._doc(doc_a), self._doc(doc_b)))
+
+    def frames(self, doc_id: str) -> dict:
+        """Tables of a document as DataFrames: spreadsheet sheets, else tables found in PDF/DOCX/PPTX."""
+        d = self._doc(doc_id)
+        if d.frames:
+            return dict(d.frames)
+        return {(t.title or f"p{t.page}-table{i + 1}"): t.to_frame() for i, t in enumerate(d.tables)}
+
+    def data_answer(self, doc_id: str, question: str, table: str | None = None):
+        from .tabular import answer, best_frame
+
+        frames = self.frames(doc_id)
+        if not frames:
+            raise ValueError("no tables in this document")
+        return answer(question, frames[table] if table in frames else frames[best_frame(question, frames)])
+
+    def translate(self, text: str, target: str):
+        from .translate import translate_text
+
+        return translate_text(text, target)
+
+    def graph(self, doc_ids: list[str] | None = None):
+        from .graph import build_graph
+
+        ids = doc_ids or list(self.docs)
+        ids = [d for d in ids if d in self.docs]
+        return build_graph([self.docs[d] for d in ids], {d: self.entities(d) for d in ids})
+
+    def redacted_text(self, doc_id: str, types=None) -> tuple[str, dict[str, int]]:
+        from .safety import PII_TYPES
+
+        return redact_pii(self._doc(doc_id).text, tuple(types or PII_TYPES))
 
     def summarize(self, doc_id: str, n_sentences: int = 5):
         return summarize(self._doc(doc_id), self.embedder, n_sentences)
@@ -132,3 +206,4 @@ class DocumentLibrary:
             rep = IngestReport(**v["report"])
             self.reports[k] = rep
             self.docs[k] = Document(k, rep.filename, rep.file_type, [Page(**p) for p in v["pages"]], rep.language)
+            # Tables/DataFrames are not persisted; re-upload spreadsheets to analyse them again.

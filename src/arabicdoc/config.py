@@ -21,6 +21,16 @@ def _env(name: str, default: str = "") -> str:
 class Settings:
     embedder: str = field(default_factory=lambda: _env("ARABICDOC_EMBEDDER", "e5"))
     embed_model: str = field(default_factory=lambda: _env("ARABICDOC_EMBED_MODEL", "intfloat/multilingual-e5-small"))
+    # Cross-encoder reranking of the hybrid candidates: "auto" = on with the E5 embedder, off with hashing.
+    rerank: str = field(default_factory=lambda: _env("ARABICDOC_RERANK", "auto"))
+    rerank_candidates: int = 20
+    # Abstain when the best cross-encoder logit is below this (calibrated in scripts/evaluate.py).
+    rerank_abstain: float | None = field(
+        default_factory=lambda: float(_env("ARABICDOC_RERANK_ABSTAIN")) if _env("ARABICDOC_RERANK_ABSTAIN") else None)
+    # Answer sentences come only from passages within this many logits of the best reranked passage.
+    rerank_keep_margin: float = 4.0
+    # Sentence picked as the answer: "ce" = cross-encoder, "bi" = E5 cosine (v1), "auto" = ce when reranking.
+    answer_selector: str = field(default_factory=lambda: _env("ARABICDOC_ANSWER_SELECTOR", "auto"))
     store_dir: str = field(default_factory=lambda: _env("ARABICDOC_STORE_DIR"))
     max_file_mb: int = field(default_factory=lambda: int(_env("ARABICDOC_MAX_FILE_MB", "20")))
     max_pages: int = field(default_factory=lambda: int(_env("ARABICDOC_MAX_PAGES", "300")))

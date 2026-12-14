@@ -1,0 +1,393 @@
+"""Data analysis for XLSX / CSV files and extracted tables.
+
+Numbers are computed, never generated: a question in Arabic or English is parsed into an explicit
+plan (operation, measure column, group column, filters, top-N), the plan is executed with pandas,
+and the same plan is compiled to SQL and executed independently with DuckDB. The answer is shown
+only with the plan, the SQL and a "both engines agree" check, so it can be verified.
+
+Custom SQL is read-only: DuckDB runs with external file access disabled and the configuration
+locked, and only single SELECT statements over the registered table are accepted.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+
+from .extract import ascii_digits
+from .text import normalize_arabic
+
+# ------------------------------------------------------------------ profiling
+
+
+def coerce_types(df: pd.DataFrame) -> pd.DataFrame:
+    """Convert text columns that are really numbers (incl. Arabic digits, thousands separators) or dates."""
+    out = df.copy()
+    for c in out.columns:
+        s = out[c]
+        if s.dtype == object:
+            txt = s.dropna().astype(str).map(lambda v: ascii_digits(v).replace(",", "").replace("،", "").strip())
+            if len(txt) and txt.str.fullmatch(r"-?\d+(?:\.\d+)?%?").mean() > 0.9:
+                out[c] = pd.to_numeric(s.astype(str).map(lambda v: ascii_digits(v).replace(",", "").replace("%", "")),
+                                       errors="coerce")
+                continue
+            if len(txt) and txt.str.match(r"^\d{4}-\d{1,2}-\d{1,2}|^\d{1,2}/\d{1,2}/\d{4}").mean() > 0.9:
+                out[c] = pd.to_datetime(s, errors="coerce", dayfirst=not txt.iloc[0][:4].isdigit())
+    return out
+
+
+def profile(df: pd.DataFrame) -> dict:
+    df = coerce_types(df)
+    n = len(df)
+    cols = []
+    for c in df.columns:
+        s = df[c]
+        info = {"column": str(c), "dtype": str(s.dtype), "missing": int(s.isna().sum()),
+                "missing_pct": round(100 * s.isna().mean(), 1) if n else 0.0, "unique": int(s.nunique(dropna=True))}
+        if pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s):
+            d = s.describe()
+            q1, q3 = s.quantile(0.25), s.quantile(0.75)
+            iqr = q3 - q1
+            outl = int(((s < q1 - 1.5 * iqr) | (s > q3 + 1.5 * iqr)).sum()) if iqr > 0 else 0
+            info.update({"kind": "numeric", "mean": _r(d.get("mean")), "std": _r(d.get("std")), "min": _r(d.get("min")),
+                         "median": _r(s.median()), "max": _r(d.get("max")), "sum": _r(s.sum()), "outliers_iqr": outl})
+        elif pd.api.types.is_datetime64_any_dtype(s):
+            info.update({"kind": "date", "min": str(s.min())[:10], "max": str(s.max())[:10]})
+        else:
+            top = s.astype(str).value_counts().head(3)
+            info.update({"kind": "category" if info["unique"] <= max(20, n * 0.5) else "text",
+                         "top": [f"{k} ({v})" for k, v in top.items()]})
+        cols.append(info)
+    dups = int(df.duplicated().sum())
+    completeness = 1 - (df.isna().sum().sum() / max(1, df.size))
+    quality = round(100 * (0.7 * completeness + 0.3 * (1 - dups / max(1, n))), 1)
+    return {"rows": n, "columns": df.shape[1], "duplicate_rows": dups, "completeness_pct": round(100 * completeness, 1),
+            "quality_score": quality, "column_profiles": cols}
+
+
+def _r(v) -> float | None:
+    try:
+        return None if v is None or pd.isna(v) else round(float(v), 4)
+    except (TypeError, ValueError):
+        return None
+
+
+# ------------------------------------------------------------------ question -> plan
+OPS = [
+    ("sum", ["sum", "total", "إجمالي", "اجمالي", "مجموع", "جمع", "مجموعه"]),
+    ("mean", ["average", "mean", "avg", "متوسط", "معدل"]),
+    ("median", ["median", "وسيط"]),
+    ("max", ["maximum", "max", "highest", "largest", "biggest", "most", "أعلى", "اعلى", "أكبر", "اكبر", "أكثر", "اكثر", "الأعلى", "الاعلى", "الأكبر"]),
+    ("min", ["minimum", "min", "lowest", "smallest", "least", "أقل", "اقل", "أدنى", "ادنى", "أصغر", "اصغر", "الأقل"]),
+    ("count", ["count", "how many", "number of", "عدد", "كم"]),
+    ("nunique", ["distinct", "unique", "different", "المختلفة", "فريدة", "مختلفة"]),
+    ("trend", ["trend", "over time", "monthly", "per month", "by month", "اتجاه", "عبر الزمن", "شهري", "شهريا", "حسب الشهر"]),
+]
+_GROUP_RX = re.compile(r"\b(?:by|per|for each|across|grouped by)\s+(.+?)(?:\?|$|,| where | with | in )|(?:لكل|حسب|بحسب|على مستوى|موزع(?:ة|ا)? على)\s+(.+?)(?:\؟|\?|$|،|,| في | حيث )", re.I)
+_TOP_RX = re.compile(r"\b(?:top|first|bottom)\s+(\d+)|(?:أعلى|اعلى|أكبر|اكبر|أكثر|اكثر|أقل|اقل|أفضل|افضل)\s+(\d+)", re.I)
+
+
+@dataclass
+class Plan:
+    op: str
+    measure: str | None = None
+    group: str | None = None
+    filters: list[tuple[str, str]] = field(default_factory=list)
+    top: int | None = None
+    ascending: bool = False
+    date_col: str | None = None
+    assumed_measure: bool = False  # the column was not named in the question (only one numeric column)
+
+    def describe(self, lang: str = "en") -> str:
+        if lang == "ar":
+            parts = [f"العملية: {self.op}"]
+            if self.measure:
+                parts.append(f"العمود: {self.measure}" + (" (مفترض، لم يُذكر في السؤال)" if self.assumed_measure else ""))
+            if self.group:
+                parts.append(f"التجميع حسب: {self.group}")
+            for c, v in self.filters:
+                parts.append(f"تصفية: {c} = {v}")
+            if self.top:
+                parts.append(f"أعلى {self.top}")
+            return " · ".join(parts)
+        parts = [f"operation: {self.op}"]
+        if self.measure:
+            parts.append(f"column: {self.measure}" + (" (assumed, not named in the question)" if self.assumed_measure else ""))
+        if self.group:
+            parts.append(f"group by: {self.group}")
+        for c, v in self.filters:
+            parts.append(f"filter: {c} = {v}")
+        if self.top:
+            parts.append(f"top {self.top}")
+        return " · ".join(parts)
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"[\s_\-]+", " ", normalize_arabic(ascii_digits(str(s).lower()))).strip()
+
+
+def _strip_al(w: str) -> str:
+    return w[2:] if w.startswith("ال") and len(w) > 4 else w
+
+
+def _match_column(fragment: str, columns: list[str], prefer: str | None = None) -> str | None:
+    """Best column for a phrase: exact/contained name, then shared words, then fuzzy ratio."""
+    f = _norm(fragment)
+    fw = {_strip_al(w) for w in f.split()}
+    best, best_s = None, 0.0
+    for c in columns:
+        cn = _norm(c)
+        cw = {_strip_al(w) for w in cn.split()}
+        if not cn:
+            continue
+        if re.search(rf"(?<!\w){re.escape(cn)}(?!\w)", f):
+            s = 100 + len(cn)
+        elif cw and cw <= fw:
+            s = 90 + len(cn)
+        elif cw & fw:
+            s = 50 * len(cw & fw) / len(cw)
+        else:
+            try:
+                from rapidfuzz import fuzz
+
+                r = max((fuzz.ratio(cn, w) for w in f.split()), default=0)
+                s = r * 0.6 if r >= 80 else 0  # only near-identical spellings (typos, ال)
+            except ImportError:  # pragma: no cover
+                s = 0
+        if prefer == "numeric":
+            s += 1
+        if s > best_s:
+            best, best_s = c, s
+    return best if best_s >= 30 else None
+
+
+def parse_question(q: str, df: pd.DataFrame) -> Plan:
+    qn = _norm(q)
+    raw = q.lower()
+    cols = [str(c) for c in df.columns]
+    num_cols = [c for c in cols if pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])]
+    date_cols = [c for c in cols if pd.api.types.is_datetime64_any_dtype(df[c])]
+    cat_cols = [c for c in cols if c not in num_cols and c not in date_cols]
+
+    op = None
+    for name, words in OPS:
+        if any(re.search(rf"(?<!\w){re.escape(_norm(w))}(?!\w)", qn) or (" " in w and w in raw) for w in words):
+            op = name
+            break
+    plan = Plan(op or "sum")
+    m = _TOP_RX.search(q)
+    if m:
+        plan.top = int(m.group(1) or m.group(2))
+        plan.ascending = bool(re.search(r"bottom|أقل|اقل|lowest", q, re.I))
+        # "top 5 X by Y" ranks by the total; the ranking word is not a max/min request.
+        rest_q = _norm(q.replace(m.group(0), " "))
+        if plan.op in ("max", "min") and not any(_norm(w) in rest_q.split() for name, ws in OPS[3:5] for w in ws):
+            plan.op = "sum"
+    # Filters: a cell value of a categorical column mentioned verbatim in the question.
+    for c in cat_cols:
+        vals = df[c].dropna().astype(str).unique()
+        if len(vals) > 500:
+            continue
+        for v in sorted(vals, key=len, reverse=True):
+            vn = _norm(v)
+            if len(vn) >= 2 and re.search(rf"(?<!\w)(?:ال|في|لـ|ل|ب)?{re.escape(vn)}(?!\w)", qn):
+                plan.filters.append((c, v))
+                break
+    gm = _GROUP_RX.search(q)
+    if gm:
+        plan.group = _match_column(gm.group(1) or gm.group(2), [c for c in cat_cols + date_cols if c not in dict(plan.filters)])
+    if plan.op == "trend":
+        plan.date_col = date_cols[0] if date_cols else None
+    # Measure: a numeric column named in the question (not the group column).
+    rest = qn
+    if plan.group:
+        rest = rest.replace(_norm(plan.group), " ")
+    plan.measure = _match_column(rest, num_cols, "numeric") if num_cols else None
+    if plan.op in ("count",) and not plan.group and not plan.measure:
+        plan.measure = None
+    if plan.op in ("sum", "mean", "median", "max", "min", "trend") and plan.measure is None and num_cols:
+        plan.measure = num_cols[0] if len(num_cols) == 1 else None
+        plan.assumed_measure = plan.measure is not None
+    if plan.top and not plan.group and cat_cols:
+        plan.group = _match_column(qn, [c for c in cat_cols if c not in dict(plan.filters)]) or cat_cols[0]
+    if plan.op == "nunique" and not plan.measure:
+        plan.measure = _match_column(qn, cols)
+    return plan
+
+
+# ------------------------------------------------------------------ execution
+@dataclass
+class DataAnswer:
+    plan: Plan
+    value: object  # scalar or DataFrame
+    sql: str
+    pandas_code: str
+    verified: bool
+    chart: str | None = None  # bar | line | None
+    error: str | None = None
+
+
+def _qi(c: str) -> str:
+    return '"' + c.replace('"', '""') + '"'
+
+
+def _ql(v: str) -> str:
+    return "'" + str(v).replace("'", "''") + "'"
+
+
+AGG_SQL = {"sum": "SUM", "mean": "AVG", "median": "MEDIAN", "max": "MAX", "min": "MIN", "count": "COUNT", "nunique": "COUNT(DISTINCT"}
+
+
+def to_sql(plan: Plan, table: str = "t") -> str:
+    where = " AND ".join(f"CAST({_qi(c)} AS VARCHAR) = {_ql(v)}" for c, v in plan.filters)
+    where = f" WHERE {where}" if where else ""
+    if plan.op == "trend" and plan.date_col:
+        agg = f"SUM({_qi(plan.measure)})" if plan.measure else "COUNT(*)"
+        # identifiers go through _qi and literals through _ql; the SQL runs in the DuckDB sandbox
+        return (f"SELECT strftime(date_trunc('month', {_qi(plan.date_col)}), '%Y-%m') AS month, {agg} AS value "  # noqa: S608
+                f"FROM {table}{where} GROUP BY 1 ORDER BY 1")
+    if plan.op == "count":
+        agg = "COUNT(*)" if not plan.measure else f"COUNT({_qi(plan.measure)})"
+    elif plan.op == "nunique":
+        agg = f"COUNT(DISTINCT {_qi(plan.measure)})"
+    else:
+        agg = f"{AGG_SQL[plan.op]}({_qi(plan.measure)})"
+    if plan.group:
+        order = "ASC" if plan.ascending else "DESC"
+        lim = f" LIMIT {plan.top}" if plan.top else ""
+        return (f"SELECT {_qi(plan.group)} AS {_qi(plan.group)}, {agg} AS value FROM {table}{where} "  # noqa: S608
+                f"GROUP BY 1 ORDER BY value {order}, 1{lim}")
+    return f"SELECT {agg} AS value FROM {table}{where}"  # noqa: S608
+
+
+def _pandas(plan: Plan, df: pd.DataFrame) -> tuple[object, str]:
+    code = ["d = df"]
+    d = df
+    for c, v in plan.filters:
+        d = d[d[c].astype(str) == v]
+        code.append(f"d = d[d[{c!r}].astype(str) == {v!r}]")
+    if plan.op == "trend" and plan.date_col:
+        key = d[plan.date_col].dt.to_period("M").astype(str)
+        s = d.groupby(key)[plan.measure].sum() if plan.measure else d.groupby(key).size()
+        code.append(f"d.groupby(d[{plan.date_col!r}].dt.to_period('M'))" + (f"[{plan.measure!r}].sum()" if plan.measure else ".size()"))
+        res = s.sort_index().reset_index()
+        res.columns = ["month", "value"]
+        return res, "\n".join(code)
+    if plan.group:
+        g = d.groupby(plan.group, dropna=True)
+        if plan.op == "count":
+            s = g[plan.measure].count() if plan.measure else g.size()
+        elif plan.op == "nunique":
+            s = g[plan.measure].nunique()
+        else:
+            s = getattr(g[plan.measure], plan.op)()
+        s = s.reset_index(name="value")
+        s = s.sort_values(["value", plan.group], ascending=[plan.ascending, True])
+        if plan.top:
+            s = s.head(plan.top)
+        code.append(f"d.groupby({plan.group!r})" + (f"[{plan.measure!r}]" if plan.measure else "") + f".{plan.op if plan.op != 'count' or plan.measure else 'size'}()")
+        return s.reset_index(drop=True), "\n".join(code)
+    if plan.op == "count":
+        v = int(d[plan.measure].count()) if plan.measure else int(len(d))
+    elif plan.op == "nunique":
+        v = int(d[plan.measure].nunique())
+    else:
+        v = getattr(d[plan.measure], plan.op)()
+        v = float(v) if v is not None and not pd.isna(v) else None
+    code.append("len(d)" if plan.op == "count" and not plan.measure else f"d[{plan.measure!r}].{plan.op}()")
+    return v, "\n".join(code)
+
+
+def sandbox():
+    import duckdb
+
+    con = duckdb.connect(config={"enable_external_access": False, "autoload_known_extensions": False,
+                                 "autoinstall_known_extensions": False})
+    return con
+
+
+def run_sql(sql: str, df: pd.DataFrame, table: str = "t") -> pd.DataFrame:
+    """Run one read-only SELECT over ``df`` registered as ``table`` in a locked DuckDB sandbox."""
+    stmt = sql.strip().rstrip(";")
+    if ";" in stmt or not re.match(r"(?is)^\s*(select|with)\b", stmt):
+        raise ValueError("Only a single SELECT statement is allowed.")
+    if re.search(r"(?i)\b(attach|copy|install|load|pragma|export|import|create|insert|update|delete|drop|alter|set|call)\b", stmt):
+        raise ValueError("This statement type is not allowed.")
+    con = sandbox()
+    try:
+        con.register(table, df)
+        con.execute("SET lock_configuration = true")
+        return con.execute(stmt).fetchdf()
+    finally:
+        con.close()
+
+
+def _same(a, b) -> bool:
+    if isinstance(a, pd.DataFrame):
+        if not isinstance(b, pd.DataFrame) or len(a) != len(b):
+            return False
+        va = pd.to_numeric(a["value"], errors="coerce").fillna(0).to_numpy(dtype=float)
+        vb = pd.to_numeric(b["value"], errors="coerce").fillna(0).to_numpy(dtype=float)
+        return bool(np.allclose(va, vb, rtol=1e-9, atol=1e-6))
+    try:
+        return a is None and b is None or bool(np.isclose(float(a), float(b), rtol=1e-9, atol=1e-6))
+    except (TypeError, ValueError):
+        return False
+
+
+def answer(q: str, df: pd.DataFrame) -> DataAnswer:
+    df = coerce_types(df)
+    plan = parse_question(q, df)
+    needs_measure = plan.op in ("sum", "mean", "median", "max", "min") or (plan.op == "nunique")
+    if needs_measure and not plan.measure:
+        return DataAnswer(plan, None, "", "", False, error="measure")
+    if plan.op == "trend" and not plan.date_col:
+        return DataAnswer(plan, None, "", "", False, error="no_date")
+    value, code = _pandas(plan, df)
+    sql = to_sql(plan)
+    try:
+        dres = run_sql(sql, df)
+        dval = dres if (plan.group or plan.op == "trend") else dres["value"].iloc[0]
+        if isinstance(dval, pd.DataFrame) and plan.group:
+            dval = dval.rename(columns={plan.group: plan.group})
+        verified = _same(value, dval)
+    except Exception as exc:  # report, never hide
+        return DataAnswer(plan, value, sql, code, False, error=f"sql: {exc}")
+    chart = "line" if plan.op == "trend" else ("bar" if isinstance(value, pd.DataFrame) else None)
+    return DataAnswer(plan, value, sql, code, verified, chart)
+
+
+def relevance(q: str, df: pd.DataFrame) -> int:
+    """How many column names / cell values of ``df`` the question mentions (to pick a sheet)."""
+    qn = _norm(q)
+    score = sum(3 for c in df.columns if len(_norm(str(c))) > 1 and _norm(str(c)) in qn)
+    for c in df.columns[:30]:
+        if df[c].dtype == object:
+            vals = df[c].dropna().astype(str).unique()[:300]
+            score += sum(1 for v in vals if len(_norm(v)) > 2 and _norm(v) in qn)
+    return score
+
+
+def best_frame(q: str, frames: dict) -> str:
+    return max(frames, key=lambda k: relevance(q, frames[k]))
+
+
+def suggested_questions(df: pd.DataFrame, lang: str = "en") -> list[str]:
+    df = coerce_types(df)
+    nums = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])]
+    cats = [c for c in df.columns if df[c].dtype == object and 1 < df[c].nunique() <= 50]
+    dates = [c for c in df.columns if pd.api.types.is_datetime64_any_dtype(df[c])]
+    out = []
+    if nums:
+        out.append(f"إجمالي {nums[0]}" if lang == "ar" else f"total {nums[0]}")
+    if nums and cats:
+        out.append(f"متوسط {nums[0]} حسب {cats[0]}" if lang == "ar" else f"average {nums[0]} by {cats[0]}")
+        out.append(f"أعلى 5 {cats[0]} حسب {nums[0]}" if lang == "ar" else f"top 5 {cats[0]} by {nums[0]}")
+    if cats:
+        out.append(f"عدد السجلات لكل {cats[0]}" if lang == "ar" else f"count by {cats[0]}")
+    if dates and nums:
+        out.append(f"اتجاه {nums[0]} الشهري" if lang == "ar" else f"monthly trend of {nums[0]}")
+    return out

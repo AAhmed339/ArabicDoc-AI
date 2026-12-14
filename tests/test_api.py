@@ -45,3 +45,22 @@ def test_api_key(monkeypatch):
     assert c.get("/documents", headers={"X-API-Key": "wrong"}).status_code == 401
     assert c.get("/documents", headers={"X-API-Key": "test-key"}).status_code == 200
     assert c.get("/health").status_code == 200
+
+
+def test_v2_endpoints():
+    from pathlib import Path
+
+    c = _client()
+    root = Path(__file__).resolve().parents[1] / "data" / "samples"
+    files = [("files", (n, (root / n).read_bytes(), "application/octet-stream"))
+             for n in ("contract_v1.docx", "contract_v2.docx")]
+    ids = [d["doc_id"] for d in c.post("/documents", files=files).json()["documents"]]
+    assert len(ids) == 2
+    assert c.get(f"/documents/{ids[0]}/brief?level=quick").status_code == 200
+    assert c.get(f"/documents/{ids[0]}/brief?level=nope").status_code == 422
+    ents = c.get(f"/documents/{ids[0]}/entities").json()["entities"]
+    assert any(e["type"] == "IBAN" for e in ents)
+    assert c.get(f"/documents/{ids[0]}/contract").json()["flags"]
+    cmp = c.get("/compare", params={"doc_a": ids[0], "doc_b": ids[1]}).json()
+    assert cmp["counts"]["modified"] >= 1
+    assert c.get("/documents/missing/entities").status_code == 404

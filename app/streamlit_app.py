@@ -1,292 +1,996 @@
-"""ArabicDoc-AI Streamlit app: upload documents, chat with citations, inspect documents, see evaluation."""
+"""ArabicDoc AI: Arabic/English document intelligence in the browser (Streamlit).
+
+Every page calls the library in src/arabicdoc; nothing here computes results on its own. Documents
+live only in this browser session's memory. Models are shared between sessions (read-only).
+"""
 
 from __future__ import annotations
 
 import dataclasses
-import html
+import hashlib
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
-import plotly.graph_objects as go
+import pandas as pd
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from i18n import PRIVACY, t, tr  # noqa: E402
+from i18n import PRIVACY, tr  # noqa: E402
+from ui import (  # noqa: E402
+    EMERALD,
+    SAFFRON,
+    SEV_COLOR,
+    L,
+    cite_html,
+    css,
+    esc,
+    highlight,
+    kpi,
+    lang,
+    page_header,
+    pill,
+)
 
-from arabicdoc.classify import LABELS_AR  # noqa: E402
+from arabicdoc import agent  # noqa: E402
 from arabicdoc.config import REPORTS_DIR, SAMPLES_DIR, get_settings  # noqa: E402
 from arabicdoc.embeddings import get_embedder  # noqa: E402
-from arabicdoc.ingest import IngestError  # noqa: E402
+from arabicdoc.export import Report, export, frame_table  # noqa: E402
+from arabicdoc.extract import TYPE_AR, TYPES, Entity  # noqa: E402
+from arabicdoc.ingest import SUPPORTED, IngestError  # noqa: E402
 from arabicdoc.service import DocumentLibrary  # noqa: E402
 
-st.set_page_config(page_title="ArabicDoc-AI", page_icon="📜", layout="wide")
+st.set_page_config(page_title="ArabicDoc AI", page_icon="📜", layout="wide", initial_sidebar_state="auto")
 
-INK, EMERALD, SAFFRON, PARCH, SAND, RED = "#1E2A38", "#0E7C66", "#C9822B", "#F7F4EC", "#EDE7D9", "#B44B3A"
-
-
-def css(rtl: bool) -> None:
-    direction = "rtl" if rtl else "ltr"
-    align = "right" if rtl else "left"
-    st.markdown(
-        f"""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Amiri:wght@700&display=swap');
-html, body, [class*="css"], .stMarkdown, button, input, textarea {{ font-family: 'IBM Plex Sans Arabic', sans-serif; }}
-[data-testid="stMainBlockContainer"], [data-testid="stSidebarContent"] {{ direction: {direction}; text-align: {align}; }}
-[data-testid="stMainBlockContainer"] {{ padding-top: 1.2rem; max-width: 1200px; }}
-.js-plotly-plot, [data-testid="stDataFrame"], [data-testid="stSlider"] {{ direction: ltr; }}
-.hero {{ background: linear-gradient(120deg, {INK} 0%, #24384a 60%, {EMERALD} 140%); color: {PARCH};
-  border-radius: 18px; padding: 22px 26px; margin-bottom: 14px; border-bottom: 4px solid {SAFFRON}; }}
-.hero h1 {{ font-family: 'Amiri', 'IBM Plex Sans Arabic', serif; color: {PARCH}; font-size: 2.0rem; margin: 0 0 6px 0; padding: 0; }}
-.hero p {{ margin: 0; opacity: .92; font-size: 1.02rem; }}
-.hero .mark {{ color: {SAFFRON}; }}
-div[role="radiogroup"] {{ gap: 6px; flex-wrap: wrap; }}
-div[role="radiogroup"] > label {{ background: {SAND}; border-radius: 999px; padding: 4px 14px; border: 1px solid #d9d0bd; }}
-div[role="radiogroup"] > label:has(input:checked) {{ background: {EMERALD}; color: white; border-color: {EMERALD}; }}
-div[role="radiogroup"] > label:has(input:checked) p {{ color: white; }}
-.doccard {{ background: white; border: 1px solid #e3dccb; border-{'right' if rtl else 'left'}: 4px solid {EMERALD};
-  border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-size: .86rem; }}
-.doccard b {{ color: {INK}; word-break: break-all; }}
-.pill {{ display: inline-block; background: {SAND}; border-radius: 999px; padding: 1px 8px; margin: 2px 2px; font-size: .75rem; }}
-.pill.warn {{ background: #f6dfd9; color: {RED}; }}
-.pill.ok {{ background: #d7eee8; color: {EMERALD}; }}
-.cite {{ background: white; border: 1px solid #e3dccb; border-radius: 10px; padding: 8px 12px; margin: 6px 0; }}
-.cite .tag {{ background: {SAFFRON}; color: white; border-radius: 6px; padding: 0 7px; font-weight: 700; margin-inline-end: 6px; }}
-.cite .src {{ color: #5b6571; font-size: .82rem; }}
-.answer {{ font-size: 1.06rem; line-height: 1.9; }}
-.answer sup {{ color: {SAFFRON}; font-weight: 700; }}
-.kpi {{ background: white; border: 1px solid #e3dccb; border-radius: 14px; padding: 14px; text-align: center; }}
-.kpi .v {{ font-size: 1.8rem; font-weight: 700; color: {EMERALD}; }}
-.kpi .l {{ font-size: .85rem; color: #5b6571; }}
-.kw {{ display: inline-block; background: white; border: 1px solid {SAFFRON}; color: {INK}; border-radius: 999px; padding: 3px 12px; margin: 3px; }}
-.footer {{ color: #7a8390; font-size: .8rem; margin-top: 30px; text-align: center; }}
-</style>""",
-        unsafe_allow_html=True,
-    )
+MAX_DOCS = 15
+UPLOAD_TYPES = sorted(e.lstrip(".") for e in SUPPORTED)
+PAGES = [
+    ("home", ":material/home:", "الرئيسية", "Home"),
+    ("library", ":material/folder_open:", "المستندات", "Documents"),
+    ("chat", ":material/forum:", "المحادثة مع المستندات", "Chat with documents"),
+    ("brief", ":material/summarize:", "الملخصات والرؤى", "Summaries & insights"),
+    ("extract", ":material/data_object:", "استخراج البيانات", "Data extraction"),
+    ("contract", ":material/gavel:", "تحليل العقود", "Contract review"),
+    ("compare", ":material/compare:", "مقارنة المستندات", "Compare documents"),
+    ("data", ":material/table_chart:", "تحليل الجداول", "Table analysis"),
+    ("translate", ":material/translate:", "الترجمة", "Translation"),
+    ("graph", ":material/hub:", "خريطة المعرفة", "Knowledge map"),
+    ("research", ":material/school:", "مساعد البحث", "Research assistant"),
+    ("reports", ":material/download:", "التقارير والتصدير", "Reports & export"),
+    ("privacy", ":material/shield:", "الخصوصية والأمان", "Privacy & security"),
+    ("eval", ":material/monitoring:", "التقييم والأداء", "Evaluation"),
+]
+PAGE_KEYS = [p[0] for p in PAGES]
 
 
-@st.cache_resource(show_spinner="Loading embedding model...")
+# ------------------------------------------------------------------ state
+@st.cache_resource(show_spinner=False)
 def shared_embedder(kind: str, name: str):
-    # Only the model is shared between sessions; documents and indexes are per session.
+    # Models are shared read-only between sessions; documents and indexes are per session.
     return get_embedder(kind, name)
 
 
-def library() -> DocumentLibrary:
+def lib() -> DocumentLibrary:
     if "lib" not in st.session_state:
-        s = dataclasses.replace(get_settings(), store_dir="")  # the app never persists user documents
-        st.session_state.lib = DocumentLibrary(s, shared_embedder(s.embedder, s.embed_model))
+        s = dataclasses.replace(get_settings(), store_dir="")  # the app never writes user documents to disk
+        with st.spinner(L("جارٍ تحميل نموذج التضمين...", "Loading the embedding model...")):
+            st.session_state.lib = DocumentLibrary(s, shared_embedder(s.embedder, s.embed_model))
         st.session_state.chat = []
+        st.session_state.raw = {}
     return st.session_state.lib
 
 
-def ingest(files: list[tuple[str, bytes]], redact: bool, lang: str) -> None:
-    lib = library()
-    with st.spinner(t("processing", lang)):
-        for name, data in files:
+def docs_options(filter_fn=None) -> dict[str, str]:
+    reps = lib().list_docs()
+    return {r.doc_id: r.filename for r in reps if filter_fn is None or filter_fn(r)}
+
+
+CONTRACT_HINT = ("عقد", "اتفاقية", "الطرف الأول", "agreement", "contract", "party")
+
+
+def ranked(names: dict[str, str], hints: tuple[str, ...]) -> list[str]:
+    """Document ids, those whose name or opening text contains a hint first (sensible defaults)."""
+    def score(did: str) -> int:
+        d = lib().docs[did]
+        head = (d.filename + " " + d.text[:1500]).lower()
+        return -sum(h.lower() in head for h in hints)
+    return sorted(names, key=score)
+
+
+def go(page: str) -> None:
+    """Switch page on the next run (the nav widget cannot be changed after it is drawn in this run)."""
+    st.session_state.goto = page
+
+
+def ingest(files: list[tuple[str, bytes]], redact: bool) -> None:
+    """Queue files, then process the queue. If the user clicks elsewhere mid-way, Streamlit stops this
+    run; the queue survives in session state and the next run (any page) finishes it."""
+    st.session_state.setdefault("queue", []).extend((n, d, redact) for n, d in files)
+    process_queue()
+
+
+def process_queue() -> None:
+    queue = st.session_state.get("queue") or []
+    if not queue:
+        return
+    lb = lib()
+    with st.status(L("جارٍ قراءة الملفات وفهرستها...", "Reading and indexing files..."), expanded=True) as status:
+        while queue:
+            name, data, redact = queue[0]
+            if len(lb.docs) >= MAX_DOCS:
+                st.warning(L(f"الحد الأقصى {MAX_DOCS} مستندات في الجلسة.", f"Session limit: {MAX_DOCS} documents."))
+                queue.clear()
+                break
+            t0 = time.perf_counter()
             try:
-                rep = lib.add_file(name, data, redact=redact)
-                if rep.duplicate:
-                    st.toast(f"{name}: {t('duplicate', lang)}")
+                rep = lb.add_file(name, data, redact=redact)
             except IngestError as exc:
-                st.error(f"{name}: {exc}")
+                st.error(f"{name}: {tr(str(exc), lang())}")
+                queue.pop(0)
+                continue
+            queue.pop(0)  # only after the file is in the library
+            if rep.duplicate:
+                st.write(f"↺ {name}: {L('موجود مسبقاً', 'already in the library')}")
+                continue
+            if name.lower().endswith((".pdf", ".png", ".jpg", ".jpeg")):
+                st.session_state.raw[rep.doc_id] = data  # kept in session memory for the page viewer
+            st.write(f"✓ {name} · {rep.pages} {L('صفحة', 'pages')} · {time.perf_counter() - t0:.1f}s")
+        status.update(label=L("اكتملت المعالجة", "Done"), state="complete", expanded=False)
 
 
-def sidebar(lang: str) -> None:
-    lib = library()
+def load_samples(names: list[str] | None = None) -> None:
+    paths = [p for p in sorted(SAMPLES_DIR.glob("*")) if p.suffix.lower() in SUPPORTED and (not names or p.name in names)]
+    ingest([(p.name, p.read_bytes()) for p in paths], redact=False)
+
+
+# ------------------------------------------------------------------ sidebar
+def sidebar() -> str:
     with st.sidebar:
-        st.markdown(f"### {t('library', lang)}")
-        redact = st.toggle(t("redact", lang), value=False, help=t("redact_help", lang))
-        with st.form("upload", clear_on_submit=True):
-            files = st.file_uploader(t("upload", lang), type=["pdf", "docx", "txt"], accept_multiple_files=True)
-            sent = st.form_submit_button(t("index_btn", lang), use_container_width=True, type="primary")
-        if sent and files:
-            ingest([(f.name, f.getvalue()) for f in files], redact, lang)
-        if st.button(t("samples", lang), use_container_width=True):
-            ingest([(p.name, p.read_bytes()) for p in sorted(SAMPLES_DIR.glob("*")) if p.suffix in {".pdf", ".docx", ".txt"}],
-                   redact, lang)
-        reps = lib.list_docs()
-        if not reps:
-            st.caption(t("empty_lib", lang))
-        for r in reps:
-            pills = [f"<span class='pill'>{r.file_type.upper()}</span>", f"<span class='pill'>{r.language}</span>",
-                     f"<span class='pill'>{r.pages} {t('pages', lang)}</span>",
-                     f"<span class='pill'>{r.chunks} {t('chunks', lang)}</span>"]
-            if r.ocr_pages:
-                pills.append(f"<span class='pill ok'>{t('ocr', lang)} {r.ocr_pages}</span>")
-            if r.flagged_chunks:
-                pills.append(f"<span class='pill warn'>⚠ {r.flagged_chunks} {t('flagged', lang)}</span>")
-            if r.redactions:
-                pills.append(f"<span class='pill ok'>PII {sum(r.redactions.values())}</span>")
-            c1, c2 = st.columns([5, 1])
-            c1.markdown(f"<div class='doccard'><b>{html.escape(r.filename)}</b><br>{''.join(pills)}</div>",
-                        unsafe_allow_html=True)
-            if c2.button("✕", key=f"del-{r.doc_id}", help="Delete"):
-                lib.delete(r.doc_id)
-                st.rerun()
-        if reps and st.button(t("clear", lang), use_container_width=True):
-            lib.clear()
-            st.session_state.chat = []
-            st.rerun()
+        st.markdown("### 📜 ArabicDoc AI")
+        st.radio("lang", ["ar", "en"], format_func=lambda x: "العربية" if x == "ar" else "English", horizontal=True,
+                 key="lang", label_visibility="collapsed")
+        qp = st.query_params.get("page")
+        if "nav" not in st.session_state:
+            st.session_state.nav = qp if qp in PAGE_KEYS else "home"
+        labels = {k: f"{icon} {ar if lang() == 'ar' else en}" for k, icon, ar, en in PAGES}
+        page = st.radio("nav", PAGE_KEYS, format_func=labels.get, key="nav", label_visibility="collapsed")
+        if st.query_params.get("page") != page:
+            st.query_params["page"] = page
+        n = len(lib().docs)
+        st.caption(L(f"المستندات في هذه الجلسة: {n}", f"Documents in this session: {n}"))
+        st.caption(L("المظهر الفاتح/الداكن: القائمة ⋮ ← Settings", "Light/dark theme: ⋮ menu → Settings"))
+    return page
 
 
-def render_answer(ans: dict, lang: str) -> None:
-    text = html.escape(ans["text"])
-    text = re.sub(r"\[(S\d+)\]", r"<sup>[\1]</sup>", text)
-    st.markdown(f"<div class='answer' dir='auto'>{text}</div>", unsafe_allow_html=True)
-    mode_key = {"extractive": "mode_extractive", "llm": "mode_llm", "abstain": "mode_abstain"}[ans["mode"]]
-    st.caption(f"{t(mode_key, lang)} · {t('confidence', lang)}: {ans['confidence']:.2f}")
-    for w in ans["warnings"]:
-        st.warning(f"{t('flag_note', lang)}: {tr(w, lang)}", icon="⚠️")
-    for c in ans["citations"]:
-        st.markdown(
-            f"<div class='cite'><span class='tag'>{c['tag']}</span><span class='src'>{html.escape(c['filename'])} · "
-            f"{t('page', lang)} {c['page']}</span><div dir='auto'>{html.escape(c['quote'])}</div></div>",
-            unsafe_allow_html=True)
-    if ans["evidence"]:
-        with st.expander(t("evidence", lang)):
-            for e in ans["evidence"]:
-                flag = " ⚠" if e["flagged"] else ""
-                st.markdown(f"**{html.escape(e['filename'])} · {t('page', lang)} {e['page']}** · cos {e['dense']:.2f}{flag}")
-                st.markdown(f"<div dir='auto' style='font-size:.88rem'>{html.escape(e['text'][:600])}</div>",
-                            unsafe_allow_html=True)
-
-
-def chat_page(lang: str) -> None:
-    lib = library()
-    reps = lib.list_docs()
-    names = {r.doc_id: r.filename for r in reps}
-    scope = st.multiselect(t("scope", lang), list(names), format_func=names.get, placeholder=t("all_docs", lang))
-    for msg in st.session_state.chat:
-        with st.chat_message(msg["role"], avatar="🧑" if msg["role"] == "user" else "📜"):
-            if msg["role"] == "user":
-                st.markdown(f"<div dir='auto'>{html.escape(msg['content'])}</div>", unsafe_allow_html=True)
-            else:
-                render_answer(msg["content"], lang)
-    q = st.chat_input(t("ask", lang))
-    if q:
-        if not reps:
-            st.info(t("need_docs", lang))
-            return
-        a = lib.ask(q, scope or None)
-        payload = {
-            "text": a.text, "mode": a.mode, "confidence": a.confidence, "warnings": a.warnings,
-            "citations": [{"tag": c.tag, "filename": c.filename, "page": c.page, "quote": c.quote} for c in a.citations],
-            "evidence": [{"filename": h.chunk.filename, "page": h.chunk.page, "text": h.chunk.text, "dense": h.dense,
-                          "flagged": h.chunk.flagged} for h in a.evidence],
-        }
-        st.session_state.chat += [{"role": "user", "content": q}, {"role": "assistant", "content": payload}]
+# ------------------------------------------------------------------ pages
+def page_home() -> None:
+    st.markdown(f"""<div class='hero'><h1><span class='mark'>◆</span> ArabicDoc AI</h1>
+<p>{L('منصة لتحليل المستندات العربية والإنجليزية: اسأل ملفاتك واحصل على إجابات موثقة بالصفحة، واستخرج البيانات، وراجع العقود، وقارن الإصدارات، وحلل الجداول، وصدّر تقارير جاهزة. كل المعالجة على الخادم دون خدمات مدفوعة ودون إرسال ملفاتك لأي جهة.',
+      'Arabic/English document intelligence: ask your files and get page-cited answers, extract data, review contracts, compare versions, analyse tables and export ready reports. Everything runs on CPU, with no paid services and no third-party data sharing.')}</p></div>""",
+                unsafe_allow_html=True)
+    c1, c2, c3 = st.columns([1, 1, 2])
+    if c1.button(L("جرّب بالمستندات التجريبية", "Try the sample documents"), type="primary", width="stretch"):
+        load_samples()
+        go("library")
         st.rerun()
+    if c2.button(L("ارفع مستنداتك", "Upload your documents"), width="stretch"):
+        go("library")
+        st.rerun()
+    c3.caption(L("المستندات التجريبية اصطناعية أو من ويكيبيديا، ولا تحتوي بيانات حقيقية لأي جهة.",
+                 "Sample documents are synthetic or from Wikipedia and contain no real organisation's data."))
+    m = metrics()
+    if m:
+        cols = st.columns(4)
+        r = m.get("retrieval", {})
+        try:
+            kpi(cols[0], f"{r['arcd']['rerank']['mrr@10']:.2f}", L("دقة الاسترجاع العربي MRR@10", "Arabic retrieval MRR@10"))
+            kpi(cols[1], f"{r['squad']['rerank']['mrr@10']:.2f}", L("دقة الاسترجاع الإنجليزي MRR@10", "English retrieval MRR@10"))
+            kpi(cols[2], f"{m['abstention']['ar']['abstain_rate_on_unanswerable']:.0%}",
+                L("امتناع عند غياب الإجابة", "Abstains when no answer"))
+            kpi(cols[3], f"{m['entities']['overall']['f1']:.2f}", L("استخراج الكيانات F1", "Entity extraction F1"))
+        except (KeyError, TypeError):
+            pass
+    st.markdown(f"#### {L('ماذا يمكنك أن تفعل؟', 'What you can do')}")
+    feats = [
+        ("chat", "💬", L("محادثة موثقة", "Grounded chat"), L("إجابات مقتبسة من النص مع الملف والصفحة، وأسئلة متابعة، وتنبيه عند تعارض المصادر، وامتناع عند غياب الدليل.", "Answers quoted from the text with file and page, follow-ups, conflict alerts, and abstention when evidence is missing.")),
+        ("extract", "🧾", L("استخراج ومراجعة", "Extract & review"), L("تواريخ هجرية وميلادية، مبالغ، آيبان، رقم ضريبي، سجل تجاري، جهات وأشخاص؛ مع جدول قابل للتعديل قبل التصدير.", "Hijri/Gregorian dates, amounts, IBANs, VAT and CR numbers, organisations and people, in an editable table before export.")),
+        ("contract", "⚖️", L("مراجعة العقود", "Contract review"), L("الأطراف والمدة والقيمة والالتزامات والمواعيد، مع تنبيهات بالبنود عالية المخاطر والبنود الناقصة والتناقضات.", "Parties, term, value, obligations and deadlines, with alerts for risky, missing and contradictory clauses.")),
+        ("compare", "🔀", L("مقارنة الإصدارات", "Version comparison"), L("البنود المضافة والمحذوفة والمعدلة، وتغير المبالغ والمدد والتواريخ جنباً إلى جنب.", "Added, removed and modified clauses, with changed amounts, durations and dates side by side.")),
+        ("data", "📊", L("تحليل الجداول", "Table analysis"), L("أسئلة بالعربية أو الإنجليزية على Excel وCSV، تُحسب بـ pandas وتُتحقق بـ DuckDB مع عرض الكود.", "Arabic or English questions on Excel/CSV, computed with pandas and cross-checked with DuckDB, code shown.")),
+        ("brief", "🧭", L("ملخصات تنفيذية", "Executive briefs"), L("أبرز النقاط والقرارات والتوصيات والمخاطر والإجراءات، كل سطر بصفحته.", "Key points, decisions, recommendations, risks and action items, each with its page.")),
+        ("translate", "🌐", L("ترجمة محلية", "Local translation"), L("عربي ↔ إنجليزي بنموذج MarianMT يعمل على الخادم، والنص الأصلي بجانب الترجمة.", "Arabic ↔ English with an on-server MarianMT model, original next to the translation.")),
+        ("reports", "📄", L("تقارير جاهزة", "Ready reports"), L("تصدير PDF وWord وExcel وJSON بالعربية من اليمين لليسار.", "Export PDF, Word, Excel and JSON, Arabic laid out right-to-left.")),
+    ]
+    cols = st.columns(2)
+    for i, (key, icon, title, desc) in enumerate(feats):
+        with cols[i % 2]:
+            st.markdown(f"<div class='card accent'><h4>{icon} {esc(title)}</h4><p>{esc(desc)}</p></div>", unsafe_allow_html=True)
+            if st.button(L("افتح", "Open") + f" · {title}", key=f"open-{key}", width="stretch"):
+                go(key)
+                st.rerun()
+    st.markdown(f"#### {L('كيف يعمل؟', 'How it works')}")
+    st.markdown(L(
+        "1. **القراءة**: PDF وWord وPowerPoint وExcel وCSV والصور، مع OCR للصفحات الممسوحة وتصحيح الدوران.\n"
+        "2. **الفهرسة**: مقاطع لا تتجاوز الصفحة، بعناوين الأقسام، مع فحص حقن التعليمات.\n"
+        "3. **البحث**: هجين (E5 متعدد اللغات + BM25) ثم إعادة ترتيب بنموذج cross-encoder.\n"
+        "4. **الإجابة**: جمل مقتبسة حرفياً مع المصدر، وتحقق من الاقتباس، وامتناع عند ضعف الدليل.",
+        "1. **Read**: PDF, Word, PowerPoint, Excel, CSV and images, with OCR and rotation fixing for scans.\n"
+        "2. **Index**: page-bounded chunks with section headings, scanned for prompt injection.\n"
+        "3. **Search**: hybrid (multilingual E5 + BM25), then a cross-encoder reranker.\n"
+        "4. **Answer**: sentences quoted verbatim with their source, citation check, and abstention on weak evidence."))
 
 
-def insights_page(lang: str) -> None:
-    lib = library()
-    reps = lib.list_docs()
+def page_library() -> None:
+    page_header("📁", L("المستندات", "Documents"),
+                L("ارفع حتى 12 ملفاً (20 ميغابايت لكل ملف). تبقى الملفات في ذاكرة هذه الجلسة فقط.",
+                  "Upload up to 12 files (20 MB each). Files stay in this session's memory only."))
+    with st.form("upload", clear_on_submit=True):
+        files = st.file_uploader(L("PDF، Word، PowerPoint، Excel، CSV، TXT، صور", "PDF, Word, PowerPoint, Excel, CSV, TXT, images"),
+                                 type=UPLOAD_TYPES, accept_multiple_files=True)
+        redact = st.toggle(L("إخفاء البيانات الشخصية قبل الفهرسة", "Mask personal data before indexing"),
+                           help=L("البريد والجوال والهوية الوطنية (بعد التحقق من رقم الفحص) والآيبان وأرقام البطاقات.",
+                                  "Emails, mobile numbers, national IDs (checksum-validated), IBANs and card numbers."))
+        sent = st.form_submit_button(L("معالجة الملفات", "Process files"), type="primary")
+    if sent and files:
+        ingest([(f.name, f.getvalue()) for f in files], redact)
+    c1, c2 = st.columns(2)
+    if c1.button(L("تحميل المستندات التجريبية", "Load sample documents"), width="stretch"):
+        load_samples()
+    reps = lib().list_docs()
+    if reps and c2.button(L("حذف كل المستندات", "Remove all documents"), width="stretch"):
+        lib().clear()
+        st.session_state.chat, st.session_state.raw = [], {}
+        st.rerun()
     if not reps:
-        st.info(t("need_docs", lang))
+        st.info(L("لا توجد مستندات بعد.", "No documents yet."))
         return
-    names = {r.doc_id: r.filename for r in reps}
-    doc_id = st.selectbox(t("choose_doc", lang), list(names), format_func=names.get)
-    rep = lib.reports[doc_id]
-    c1, c2 = st.columns([3, 2])
-    with c1:
-        st.markdown(f"#### {t('summary', lang)}")
-        n = st.slider(t("n_sent", lang), 2, 10, 4)
-        for line in lib.summarize(doc_id, n):
-            st.markdown(f"<div class='cite'><span class='src'>{t('page', lang)} {line.page}</span>"
-                        f"<div dir='auto'>{html.escape(line.text)}</div></div>", unsafe_allow_html=True)
-    with c2:
-        st.markdown(f"#### {t('keywords', lang)}")
-        kws = lib.keywords(doc_id, 12)
-        st.markdown("".join(f"<span class='kw' dir='auto'>{html.escape(k)}</span>" for k, _ in kws),
-                    unsafe_allow_html=True)
-        st.markdown(f"#### {t('classification', lang)}")
-        cls = lib.classify(doc_id)
-        labels = list(cls["scores"])
-        shown = [LABELS_AR.get(x, x) if lang == "ar" else x for x in labels]
-        fig = go.Figure(go.Bar(x=list(cls["scores"].values()), y=shown, orientation="h",
-                               marker_color=[EMERALD] + [SAND] * (len(labels) - 1)))
-        fig.update_layout(height=260, margin=dict(l=70, r=10, t=10, b=30), yaxis=dict(autorange="reversed",
-                          automargin=True), xaxis=dict(range=[0, 1]), paper_bgcolor="rgba(0,0,0,0)",
-                          plot_bgcolor="rgba(0,0,0,0)")
-        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-        st.caption(f"{tr(cls['method'], lang)} · {t('class_note', lang)}")
-        st.markdown(f"#### {t('doc_info', lang)}")
-        st.markdown(f"{t('language_detected', lang)}: **{rep.language}** · {rep.pages} {t('pages', lang)} · "
-                    f"{rep.chars:,} {t('chars', lang)} · id `{rep.doc_id}`")
-        for w in rep.warnings:
-            st.caption(f"⚠ {tr(w, lang)}")
-
-
-def kpi(col, value: str, label: str) -> None:
-    col.markdown(f"<div class='kpi'><div class='v'>{value}</div><div class='l'>{label}</div></div>",
-                 unsafe_allow_html=True)
-
-
-def eval_page(lang: str) -> None:
-    path = REPORTS_DIR / "metrics.json"
-    if not path.exists():
-        st.info(t("no_metrics", lang))
-        return
-    m = json.loads(path.read_text(encoding="utf-8"))
-    st.caption(t("eval_intro", lang))
-    r, ab, c = m["retrieval"], m["abstention"], m["classification"]
     cols = st.columns(4)
-    kpi(cols[0], f"{r['arcd']['hybrid']['mrr@10']:.2f}", t("k_mrr_ar", lang))
-    kpi(cols[1], f"{r['squad']['hybrid']['mrr@10']:.2f}", t("k_mrr_en", lang))
-    kpi(cols[2], f"{ab['ar']['abstain_rate_on_unanswerable']:.0%}", t("k_abstain", lang))
-    kpi(cols[3], f"{c['e5_lr']['macro_f1']:.2f}", t("k_cls", lang))
-    a, b = st.columns(2)
-    with a:
-        st.markdown(f"#### {t('retrieval_chart', lang)}")
-        modes = ["bm25", "dense", "hybrid_equal", "hybrid"]
-        names = ["BM25", "Dense (E5)", "Hybrid (equal)", "Hybrid (tuned)"]
-        fig = go.Figure()
+    kpi(cols[0], len(reps), L("مستندات", "documents"))
+    kpi(cols[1], sum(r.pages for r in reps), L("صفحات", "pages"))
+    kpi(cols[2], sum(r.ocr_pages for r in reps), L("صفحات OCR", "OCR pages"))
+    kpi(cols[3], sum(r.tables for r in reps), L("جداول", "tables"))
+    for r in reps:
+        pills = [pill(r.file_type.upper()), pill(r.language), pill(f"{r.pages} {L('صفحة', 'pages')}"),
+                 pill(f"{r.chunks} {L('مقطع', 'chunks')}"), pill(f"{r.size_bytes / 1024:,.0f} KB")]
+        if r.tables:
+            pills.append(pill(f"{r.tables} {L('جدول', 'tables')}", "ok"))
+        if r.ocr_pages:
+            conf = f" · {r.ocr_conf:.0f}%" if r.ocr_conf is not None else ""
+            pills.append(pill(f"OCR {r.ocr_pages}{conf}", "ok" if (r.ocr_conf or 100) >= 60 else "warn"))
+        if r.flagged_chunks:
+            pills.append(pill(f"⚠ {r.flagged_chunks} {L('مقطع مشبوه', 'flagged')}", "warn"))
+        if r.redactions:
+            pills.append(pill(f"PII {sum(r.redactions.values())}", "ok"))
+        with st.container(border=True):
+            a, b = st.columns([6, 1])
+            a.markdown(f"<div dir='{'rtl' if lang() == 'ar' else 'ltr'}'><b dir='auto'>{esc(r.filename)}</b><br>{''.join(pills)}</div>", unsafe_allow_html=True)
+            if b.button("🗑", key=f"del-{r.doc_id}", help=L("حذف", "Delete")):
+                lib().delete(r.doc_id)
+                st.session_state.raw.pop(r.doc_id, None)
+                st.rerun()
+            for w in r.warnings:
+                st.caption(f"⚠ {tr(w, lang())}")
+            with st.expander(L("معاينة", "Preview")):
+                viewer(r.doc_id, key=f"pv-{r.doc_id}")
+
+
+@st.cache_data(max_entries=64, show_spinner=False)
+def render_page_png(data_hash: str, _data: bytes, page: int, quote: str, dpi: int = 110) -> bytes | None:
+    import fitz
+
+    try:
+        d = fitz.open(stream=_data)
+    except Exception:
+        return None
+    if page < 1 or page > d.page_count:
+        return None
+    p = d[page - 1]
+    if quote:
+        for frag in [quote[:120]] + [s for s in re.split(r"[.،؛\n]", quote) if len(s.strip()) > 15][:3]:
+            rects = p.search_for(frag.strip()[:80])
+            if rects:
+                for r in rects:
+                    p.add_highlight_annot(r)
+                break
+    return p.get_pixmap(dpi=dpi).tobytes("png")
+
+
+def viewer(doc_id: str, page: int | None = None, quote: str = "", key: str = "viewer") -> None:
+    d = lib().docs.get(doc_id)
+    if d is None:
+        return
+    n = len(d.pages)
+    page = st.number_input(L("الصفحة", "Page"), 1, max(1, n), value=min(max(1, page or 1), max(1, n)), key=f"{key}-p") if n > 1 else 1
+    raw = st.session_state.get("raw", {}).get(doc_id)
+    if raw is not None and d.file_type == "pdf":
+        png = render_page_png(hashlib.sha1(raw, usedforsecurity=False).hexdigest(), raw, int(page), quote)
+        if png:
+            st.image(png, width="stretch")
+            if d.pages[int(page) - 1].ocr:
+                st.caption(L("صفحة مقروءة بالتعرف الضوئي؛ قد لا يُظلَّل الاقتباس على الصورة.",
+                             "OCR page: the quote may not be highlighted on the image."))
+            return
+    if raw is not None and d.file_type in ("png", "jpg", "jpeg", "image"):
+        st.image(raw, width="stretch")
+    pg = d.pages[int(page) - 1] if n else None
+    if pg is not None:
+        st.markdown(f"<div class='viewer' dir='auto'>{highlight(pg.text, quote)}</div>", unsafe_allow_html=True)
+
+
+def render_answer(res: dict) -> None:
+    a = res["answer"]
+    txt = esc(a["text"])
+    txt = re.sub(r"\[(S\d+)\]", r"<sup>[\1]</sup>", txt)
+    st.markdown(f"<div class='answer' dir='auto'>{txt}</div>", unsafe_allow_html=True)
+    mode = {"extractive": L("إجابة مقتبسة حرفياً من المستند", "Quoted verbatim from the documents"),
+            "llm": L("إجابة مولدة ومتحقق منها", "Generated and grounding-checked"),
+            "abstain": L("امتنع النظام: لا يوجد دليل كافٍ في المستندات", "Not answered: not enough evidence in the documents")}[a["mode"]]
+    st.caption(f"{mode} · {L('درجة التطابق', 'match score')} {a['confidence']:.2f}"
+               + (f" · {L('أعيد الترتيب', 'reranked')}" if a.get("reranked") else ""))
+    for w in a["warnings"]:
+        st.warning(tr(w, lang()), icon="⚠️")
+    for c in res.get("conflicts", []):
+        st.warning(L(f"تعارض محتمل: {c['cited_source']} يذكر {', '.join(c['cited_values'])} بينما {c['other_source']} يذكر {', '.join(c['other_values'])}.",
+                     f"Possible conflict: {c['cited_source']} says {', '.join(c['cited_values'])} while {c['other_source']} says {', '.join(c['other_values'])}."),
+                   icon="⚖️")
+    for i, c in enumerate(a["citations"]):
+        st.markdown(cite_html(c["tag"], f"{c['filename']} · {L('صفحة', 'page')} {c['page']}", c["quote"]), unsafe_allow_html=True)
+        if st.button(L("اعرض في المستند", "Show in document"), key=f"show-{res['id']}-{i}"):
+            st.session_state.focus = (c["doc_id"], c["page"], c["quote"])
+    chk = res.get("checks", {})
+    with st.expander(L("كيف وصلت للإجابة؟", "How was this answered?")):
+        if chk.get("citations"):
+            st.markdown(f"✅ {chk['supported']}/{chk['citations']} " + L("اقتباسات موجودة حرفياً في الصفحة المذكورة",
+                                                                           "citations found verbatim on the cited page"))
+        for s in res["trace"]:
+            st.markdown(f"<div class='trace'><b>{esc(s['name'])}</b> · {s['ms']:.0f} ms<br>{esc(s['detail'])}</div>",
+                        unsafe_allow_html=True)
+        for e in a["evidence"]:
+            flag = " ⚠" if e["flagged"] else ""
+            st.markdown(f"**{esc(e['filename'])} · {L('صفحة', 'page')} {e['page']}** · cos {e['dense']:.2f}{flag}")
+            st.markdown(f"<div dir='auto' style='font-size:.86rem'>{esc(e['text'][:500])}</div>", unsafe_allow_html=True)
+
+
+def _answer_payload(res, rid: int) -> dict:
+    a = res.answer
+    return {"id": rid, "intent": res.intent, "checks": res.checks, "conflicts": res.conflicts,
+            "trace": [dataclasses.asdict(s) for s in res.trace],
+            "answer": {"text": a.text, "mode": a.mode, "confidence": a.confidence, "warnings": a.warnings,
+                       "reranked": a.reranked,
+                       "citations": [{"tag": c.tag, "doc_id": c.doc_id, "filename": c.filename, "page": c.page,
+                                      "quote": c.quote} for c in a.citations],
+                       "evidence": [{"filename": h.chunk.filename, "page": h.chunk.page, "text": h.chunk.text,
+                                     "dense": h.dense, "flagged": h.chunk.flagged} for h in a.evidence]}}
+
+
+def page_chat() -> None:
+    page_header("💬", L("المحادثة مع المستندات", "Chat with documents"),
+                L("اسأل بالعربية أو الإنجليزية. الإجابة جمل من مستنداتك مع المصدر، ويمكنك متابعة السؤال.",
+                  "Ask in Arabic or English. Answers are sentences from your documents with their source; follow-ups work."))
+    names = docs_options()
+    if not names:
+        st.info(L("أضف مستنداً أولاً.", "Add a document first."))
+        if st.button(L("تحميل المستندات التجريبية", "Load sample documents"), type="primary"):
+            load_samples()
+            st.rerun()
+        return
+    scope = st.multiselect(L("ابحث في", "Search in"), list(names), format_func=names.get,
+                           placeholder=L("كل المستندات", "All documents"))
+    left, right = st.columns([3, 2], gap="medium")
+    with left:
+        for i, msg in enumerate(st.session_state.chat):
+            with st.chat_message(msg["role"], avatar="🧑" if msg["role"] == "user" else "📜"):
+                if msg["role"] == "user":
+                    st.markdown(f"<div dir='auto'>{esc(msg['content'])}</div>", unsafe_allow_html=True)
+                elif msg.get("kind") == "qa":
+                    render_answer(msg["content"])
+                else:
+                    st.markdown(msg["content"])
+                    if msg.get("goto"):
+                        if st.button(L("افتح الصفحة المختصة", "Open the dedicated page"), key=f"goto-{i}"):
+                            go(msg["goto"])
+                            st.rerun()
+        target = (scope or list(names))[0]
+        if not st.session_state.chat:
+            st.caption(L("أسئلة مقترحة من المستند:", "Suggested from the document:"))
+            for j, sq in enumerate(agent.suggest_questions(lib(), target, lang())):
+                if st.button(sq, key=f"sq-{j}"):
+                    st.session_state.pending_q = sq
+                    st.rerun()
+        if st.session_state.chat and st.button(L("محادثة جديدة", "New conversation")):
+            st.session_state.chat = []
+            st.session_state.pop("focus", None)
+            st.rerun()
+    q = st.chat_input(L("اكتب سؤالك عن المستندات...", "Ask a question about your documents...")) or st.session_state.pop("pending_q", None)
+    if q:
+        history = [m["content"] for m in st.session_state.chat if m["role"] == "user"]
+        with st.spinner(L("جارٍ البحث في المستندات...", "Searching the documents...")):
+            res = agent.run(lib(), q, doc_ids=scope or None, history=history, lang=lang(),
+                            prev_docs=st.session_state.get("last_docs"))
+        if res.intent == "qa" and getattr(res.answer, "citations", None):
+            st.session_state.last_docs = list(dict.fromkeys(c.doc_id for c in res.answer.citations))
+        st.session_state.chat.append({"role": "user", "content": q})
+        if res.intent == "qa":
+            payload = _answer_payload(res, len(st.session_state.chat))
+            st.session_state.chat.append({"role": "assistant", "kind": "qa", "content": payload})
+            if payload["answer"]["citations"]:
+                c = payload["answer"]["citations"][0]
+                st.session_state.focus = (c["doc_id"], c["page"], c["quote"])
+        else:
+            st.session_state.chat.append({"role": "assistant", "kind": "route", "goto": {
+                "summarize": "brief", "contract": "contract", "extract": "extract", "compare": "compare",
+                "translate": "translate", "data": "data"}.get(res.intent), "content": routed_text(res)})
+        st.rerun()
+    with right:
+        st.markdown(f"**{L('عارض المستند', 'Document viewer')}**")
+        focus = st.session_state.get("focus")
+        doc_id = focus[0] if focus and focus[0] in names else target
+        sel = st.selectbox(L("المستند", "Document"), list(names), index=list(names).index(doc_id), format_func=names.get,
+                           key="viewer-doc", label_visibility="collapsed")
+        f_page = focus[1] if focus and focus[0] == sel else 1
+        f_quote = focus[2] if focus and focus[0] == sel else ""
+        viewer(sel, f_page, f_quote, key=f"chatview-{sel}-{f_page}")
+    if st.session_state.chat:
+        md = "\n\n".join((f"**{L('سؤال', 'Q')}:** {m['content']}" if m["role"] == "user" else
+                          (m["content"]["answer"]["text"] + "\n" + "\n".join(
+                              f"- [{c['tag']}] {c['filename']} p.{c['page']}: {c['quote']}" for c in m["content"]["answer"]["citations"])
+                           if m.get("kind") == "qa" else str(m["content"]))) for m in st.session_state.chat)
+        st.download_button(L("تنزيل المحادثة (Markdown)", "Download conversation (Markdown)"), md.encode("utf-8"),
+                           "arabicdoc-chat.md", "text/markdown")
+
+
+def routed_text(res) -> str:
+    a = res.answer
+    if res.intent == "data":
+        if a.error:
+            return L("لم أتمكن من فهم السؤال كعملية على الجدول.", "I could not read this as a table operation.")
+        val = a.value.to_markdown(index=False) if isinstance(a.value, pd.DataFrame) else f"**{a.value:,}**" if isinstance(a.value, int | float) else str(a.value)
+        ok = "✅ " + L("تطابقت نتيجة pandas وDuckDB", "pandas and DuckDB agree") if a.verified else "⚠️ " + L("لم يتم التحقق", "not verified")
+        return f"{a.plan.describe(lang())}\n\n{val}\n\n{ok}\n\n```sql\n{a.sql}\n```"
+    if res.intent == "summarize":
+        return "\n\n".join(b.to_markdown(lang()) for b in a)
+    if res.intent == "translate":
+        return "\n\n".join(f"> {s}\n\n{t}" for s, t in a[:20])
+    if res.intent == "contract":
+        return L(f"العقد: {len(a.flags)} تنبيه، {len(a.findings)} التزام/حق/مهلة. التفاصيل في صفحة تحليل العقود.",
+                 f"Contract: {len(a.flags)} flags, {len(a.findings)} obligations/rights/deadlines. Details on the contract page.")
+    if res.intent == "extract":
+        lines = []
+        for fname, ents in a.items():
+            lines.append(f"**{fname}**: " + ", ".join(f"{TYPE_AR.get(e.type, e.type) if lang() == 'ar' else e.type}: {e.value}" for e in ents[:15]))
+        return "\n\n".join(lines)
+    if res.intent == "compare":
+        c = a.counts
+        return L(f"مضاف {c['added']} · محذوف {c['removed']} · معدل {c['modified']} · تغير قيم {c['value_changes']}",
+                 f"added {c['added']} · removed {c['removed']} · modified {c['modified']} · value changes {c['value_changes']}")
+    return ""
+
+
+def page_brief() -> None:
+    page_header("🧭", L("الملخصات والرؤى", "Summaries & insights"),
+                L("كل سطر جملة من المستند مع صفحتها. النقاط الرئيسية بالتضمين الدلالي، والقرارات والمخاطر والإجراءات بعبارات دالة.",
+                  "Every line is a sentence from the document with its page. Key points use embeddings; decisions, risks and actions use cue phrases."))
+    names = docs_options(lambda r: r.chars > 0)
+    if not names:
+        st.info(L("أضف مستنداً أولاً.", "Add a document first."))
+        return
+    c1, c2 = st.columns([3, 2])
+    doc_ids = c1.multiselect(L("المستندات", "Documents"), list(names), default=list(names)[:1], format_func=names.get)
+    level = c2.segmented_control(L("المستوى", "Level"), ["quick", "detailed", "executive"], default="detailed",
+                                 format_func={"quick": L("سريع", "Quick"), "detailed": L("مفصل", "Detailed"),
+                                              "executive": L("تنفيذي", "Executive")}.get, key=f"lvl-{lang()}") or "detailed"
+    if not doc_ids:
+        return
+    labels = {"summary": L("أبرز النقاط", "Key points"), "decision": L("القرارات", "Decisions"),
+              "recommendation": L("التوصيات", "Recommendations"), "risk": L("المخاطر", "Risks"),
+              "action": L("الإجراءات المطلوبة", "Action items")}
+    briefs = []
+    for did in doc_ids:
+        with st.spinner(L("جارٍ التلخيص...", "Summarising...")):
+            b = lib().brief(did, level)
+        briefs.append(b)
+        st.markdown(f"### {esc(b.filename)}")
+        cols = st.columns(5)
+        for col, k in zip(cols, labels):
+            kpi(col, len(b.section(k)), labels[k])
+        for k, lab in labels.items():
+            items = b.section(k)
+            if not items:
+                continue
+            st.markdown(f"#### {lab}")
+            for it in items:
+                extra = " · ".join(x for x in (it.owner and f"{L('المسؤول', 'owner')}: {it.owner}",
+                                                it.due and f"{L('الموعد', 'due')}: {it.due}") if x)
+                st.markdown(cite_html("", f"{L('صفحة', 'page')} {it.page}" + (f" · {extra}" if extra else ""), it.text),
+                            unsafe_allow_html=True)
+    if len(doc_ids) > 1:
+        from arabicdoc.brief import multi_brief
+
+        shared = multi_brief([lib().docs[d] for d in doc_ids], lib().embedder, "quick")["shared_entities"]
+        st.markdown(f"#### {L('كيانات مشتركة بين المستندات', 'Entities shared across documents')}")
+        if shared:
+            st.dataframe(pd.DataFrame(shared, columns=[L("النوع", "type"), L("القيمة", "value"), L("المستندات", "documents")]),
+                         width="stretch", hide_index=True)
+        else:
+            st.caption(L("لا توجد كيانات مشتركة.", "No shared entities."))
+    rep = Report(L("ملخص المستندات", "Document brief"), lang())
+    for b in briefs:
+        for k, lab in labels.items():
+            if b.section(k):
+                rep.add(f"{b.filename} — {lab}", bullets=[f"{i.text} (p.{i.page})" for i in b.section(k)])
+    export_buttons(rep, "brief")
+
+
+def export_buttons(rep: Report, key: str, fmts=("pdf", "docx", "xlsx", "json", "md")) -> None:
+    st.markdown(f"**{L('تصدير', 'Export')}**")
+    cols = st.columns(len(fmts))
+    for col, f in zip(cols, fmts):
+        if col.button(f.upper(), key=f"mk-{key}-{f}", width="stretch"):
+            with st.spinner("..."):
+                st.session_state[f"exp-{key}-{f}"] = export(rep, f)
+        if f"exp-{key}-{f}" in st.session_state:
+            data, mime = st.session_state[f"exp-{key}-{f}"]
+            col.download_button("⬇ " + f.upper(), data, f"arabicdoc-{key}.{f}", mime, key=f"dl-{key}-{f}",
+                                width="stretch")
+
+
+def page_extract() -> None:
+    page_header("🧾", L("استخراج البيانات", "Data extraction"),
+                L("قواعد شفافة بالعربية والإنجليزية مع تحقق (آيبان mod-97، الهوية Luhn، الرقم الضريبي). راجع الجدول وعدّله قبل التصدير.",
+                  "Transparent Arabic/English rules with validation (IBAN mod-97, national ID Luhn, VAT format). Review and edit the table before exporting."))
+    names = docs_options()
+    if not names:
+        st.info(L("أضف مستنداً أولاً.", "Add a document first."))
+        return
+    did = st.selectbox(L("المستند", "Document"), list(names), format_func=names.get)
+    ents = lib().entities(did)
+    types = st.multiselect(L("الأنواع", "Types"), TYPES, default=sorted({e.type for e in ents}),
+                           format_func={t: f"{TYPE_AR.get(t, t)} ({t})" if lang() == "ar" else t for t in TYPES}.get,
+                           key=f"types-{did}-{lang()}")
+    df = pd.DataFrame([{"type": e.type, "value": e.value, "text": e.text, "page": e.page, "rule": e.rule,
+                        "context": e.context} for e in ents if e.type in types])
+    if df.empty:
+        st.info(L("لا توجد كيانات من الأنواع المختارة.", "No entities of the selected types."))
+        df = pd.DataFrame(columns=["type", "value", "text", "page", "rule", "context"])
+    counts = df["type"].value_counts()
+    cols = st.columns(min(6, max(1, len(counts))))
+    for col, (t, n) in zip(cols, counts.head(6).items()):
+        kpi(col, n, TYPE_AR.get(t, t) if lang() == "ar" else t)
+    st.caption(L("يمكنك تعديل القيم أو حذف الصفوف أو إضافة صف، ثم اضغط حفظ المراجعة.",
+                 "Edit values, delete rows or add a row, then press Save review."))
+    edited = st.data_editor(df, num_rows="dynamic", width="stretch", hide_index=True, key=f"ed-{did}",
+                            column_config={"type": st.column_config.SelectboxColumn(options=TYPES, required=True),
+                                           "page": st.column_config.NumberColumn(min_value=1, step=1),
+                                           "rule": st.column_config.TextColumn(disabled=True),
+                                           "context": st.column_config.TextColumn(width="large")})
+    if st.button(L("حفظ المراجعة", "Save review"), type="primary"):
+        kept_other = [e for e in ents if e.type not in types]
+        new = [Entity(str(r["type"]), str(r["text"] or r["value"]), str(r["value"]), int(r["page"] or 1), 0, 0,
+                      str(r["rule"] or "manual"), str(r["context"] or "")) for _, r in edited.dropna(subset=["value"]).iterrows()]
+        lib().set_entities(did, kept_other + new)
+        st.success(L(f"تم حفظ {len(new)} كياناً بعد المراجعة.", f"Saved {len(new)} reviewed entities."))
+    rep = Report(L("البيانات المستخرجة", "Extracted data") + f" — {names[did]}", lang(), {"file": names[did]})
+    rep.add(L("الكيانات", "Entities"), table=frame_table(edited[["type", "value", "page", "context"]]))
+    export_buttons(rep, f"ext-{did}", ("xlsx", "pdf", "docx", "json"))
+    from arabicdoc.export import to_csv
+
+    st.download_button("CSV", to_csv(frame_table(edited)), "arabicdoc-entities.csv", "text/csv")
+
+
+def page_contract() -> None:
+    page_header("⚖️", L("تحليل العقود", "Contract review"), "")
+    from arabicdoc.contracts import DISCLAIMER
+
+    st.markdown(f"<div class='disclaimer'>{esc(DISCLAIMER[lang()])}</div>", unsafe_allow_html=True)
+    names = docs_options()
+    if not names:
+        st.info(L("أضف عقداً أولاً، أو حمّل العقد التجريبي من صفحة المستندات.", "Add a contract first, or load the sample contract."))
+        return
+    did = st.selectbox(L("العقد", "Contract"), ranked(names, CONTRACT_HINT), format_func=names.get)
+    with st.spinner("..."):
+        r = lib().contract(did)
+    cols = st.columns(4)
+    kpi(cols[0], r.total_value or "—", L("قيمة العقد", "Contract value"))
+    kpi(cols[1], r.duration or "—", L("المدة", "Term"))
+    kpi(cols[2], f"{r.start or '—'} → {r.end or '—'}", L("البداية والنهاية", "Start → end"))
+    kpi(cols[3], sum(f.severity == "high" for f in r.flags), L("تنبيهات عالية الخطورة", "High-severity flags"))
+    st.markdown(f"**{L('الأطراف', 'Parties')}:** " + (" · ".join(esc(p) for p in r.parties) or "—"), unsafe_allow_html=True)
+    t1, t2, t3, t4 = st.tabs([L("التنبيهات", "Flags"), L("الالتزامات والحقوق", "Obligations & rights"),
+                              L("البنود", "Clauses"), L("التناقضات", "Contradictions")])
+    with t1:
+        if not r.flags:
+            st.success(L("لم تُرصد بنود من قائمة التنبيهات.", "No clauses from the flag list were found."))
+        order = {"high": 0, "medium": 1, "info": 2}
+        for f in sorted(r.flags, key=lambda x: order.get(x.severity, 3)):
+            sev = {"high": L("عالية", "high"), "medium": L("متوسطة", "medium"), "info": L("معلومة", "info")}[f.severity]
+            title = f.title_ar if lang() == "ar" else f.title_en
+            src = (f"{L('صفحة', 'page')} {f.page}" if f.page else L("غير موجود في العقد", "not found in the contract")) + (f" · {f.clause}" if f.clause else "")
+            st.markdown(f"<div class='card' style='border-inline-start:4px solid {SEV_COLOR[f.severity]}'>{pill(sev, 'sev-' + f.severity)} "
+                        f"<b>{esc(title)}</b><p>{esc(src)}</p><div dir='auto'>{esc(f.evidence)}</div></div>", unsafe_allow_html=True)
+    with t2:
+        kinds = {"obligation": L("التزامات", "Obligations"), "right": L("حقوق", "Rights"), "prohibition": L("محظورات", "Prohibitions"),
+                 "payment": L("مدفوعات", "Payments"), "deadline": L("مواعيد ومهل", "Deadlines")}
+        df = pd.DataFrame([{L("النوع", "kind"): kinds.get(f.kind, f.kind), L("الطرف", "party"): f.party, L("النص", "text"): f.text,
+                            L("القيم", "values"): ", ".join(f.values), L("البند", "clause"): f.clause, L("صفحة", "page"): f.page}
+                           for f in r.findings])
+        st.dataframe(df, width="stretch", hide_index=True)
+    with t3:
+        for c in r.clauses:
+            with st.expander(f"{c.number}. {c.heading[:80]}"):
+                st.markdown(f"<div dir='auto'>{esc(c.text)}</div>", unsafe_allow_html=True)
+    with t4:
+        if not r.contradictions:
+            st.success(L("لم تُرصد تناقضات في القيم أو المدد.", "No contradictions in values or durations were found."))
+        for c in r.contradictions:
+            st.warning(json.dumps(c, ensure_ascii=False))
+    rep = Report(L("مراجعة عقد", "Contract review") + f" — {names[did]}", lang(),
+                 {L("القيمة", "value"): r.total_value or "—", L("المدة", "term"): r.duration or "—",
+                  L("الأطراف", "parties"): "، ".join(r.parties) if lang() == "ar" else ", ".join(r.parties)})
+    rep.add(L("تنبيه", "Disclaimer"), [DISCLAIMER[lang()]])
+    rep.add(L("التنبيهات", "Flags"), table=[[L("الخطورة", "severity"), L("التنبيه", "flag"), L("الدليل", "evidence"), L("صفحة", "page")]]
+            + [[f.severity, f.title_ar if lang() == "ar" else f.title_en, f.evidence[:200], f.page or "—"] for f in r.flags])
+    rep.add(L("الالتزامات والحقوق", "Obligations & rights"), table=[["kind", "party", "text", "page"]]
+            + [[f.kind, f.party, f.text[:240], f.page] for f in r.findings])
+    if r.contradictions:
+        rep.add(L("التناقضات", "Contradictions"), bullets=[json.dumps(c, ensure_ascii=False) for c in r.contradictions])
+    export_buttons(rep, f"con-{did}")
+
+
+def page_compare() -> None:
+    page_header("🔀", L("مقارنة المستندات", "Compare documents"),
+                L("محاذاة البنود والجمل، ثم تصنيفها: مضاف، محذوف، معدل، مع تغيّر المبالغ والمدد والتواريخ.",
+                  "Clauses/sentences are aligned, then labelled added, removed or modified, with changed amounts, durations and dates."))
+    names = docs_options(lambda r: r.chars > 0)
+    if len(names) < 2:
+        st.info(L("تحتاج مستندين على الأقل (مثلاً الإصدار الأول والثاني من عقد).", "You need at least two documents (e.g. two versions of a contract)."))
+        return
+    keys = ranked(names, CONTRACT_HINT)
+    c1, c2 = st.columns(2)
+    a = c1.selectbox(L("الإصدار الأقدم", "Older version"), keys, index=0, format_func=names.get)
+    b = c2.selectbox(L("الإصدار الأحدث", "Newer version"), keys, index=1, format_func=names.get)
+    if a == b:
+        st.warning(L("اختر مستندين مختلفين.", "Choose two different documents."))
+        return
+    cmp = lib().compare(a, b)
+    c = cmp.counts
+    cols = st.columns(5)
+    for col, (k, lab) in zip(cols, [("added", L("مضاف", "added")), ("removed", L("محذوف", "removed")),
+                                    ("modified", L("معدل", "modified")), ("value_changes", L("تغيّر قيم", "value changes")),
+                                    ("unchanged", L("دون تغيير", "unchanged"))]):
+        kpi(col, c[k], lab)
+    vc = [(ch, v) for ch in cmp.changes for v in ch.value_changes]
+    if vc:
+        st.markdown(f"#### {L('القيم التي تغيّرت', 'Values that changed')}")
+        st.dataframe(pd.DataFrame([{L("النوع", "type"): v["type"], L("قبل", "before"): v["old"], L("بعد", "after"): v["new"],
+                                    L("السياق", "context"): ch.new[:120]} for ch, v in vc]), width="stretch", hide_index=True)
+    from arabicdoc.compare import side_by_side_html
+
+    st.markdown(f"#### {L('التغييرات جنباً إلى جنب', 'Changes side by side')}")
+    st.markdown(f"<div class='scroll-x' dir='auto'>{side_by_side_html(cmp, lang())}</div>", unsafe_allow_html=True)
+    rep = Report(L("مقارنة", "Comparison") + f": {names[a]} ↔ {names[b]}", lang(), c)
+    rep.add(L("التغييرات", "Changes"), table=[["kind", "old", "new", "values"]] + [
+        [ch.kind, ch.old[:200], ch.new[:200], "; ".join(f"{v['type']}: {v['old']} → {v['new']}" for v in ch.value_changes)]
+        for ch in cmp.changes])
+    export_buttons(rep, f"cmp-{a}-{b}")
+
+
+def page_data() -> None:
+    from arabicdoc import tabular
+
+    page_header("📊", L("تحليل الجداول", "Table analysis"),
+                L("أسئلة على الجداول تُحوّل إلى عملية محددة، تُحسب بـ pandas وتُتحقق بـ DuckDB في بيئة معزولة. لا تخمين من نموذج لغوي.",
+                  "Questions become an explicit operation, computed with pandas and cross-checked with DuckDB in a sandbox. No language-model guessing."))
+    names = docs_options(lambda r: r.tables > 0)
+    if not names:
+        st.info(L("ارفع ملف Excel أو CSV، أو مستنداً يحتوي جداول.", "Upload an Excel/CSV file or a document with tables."))
+        return
+    c1, c2 = st.columns(2)
+    order = sorted(names, key=lambda k: names[k].rsplit(".", 1)[-1].lower() not in ("xlsx", "xls", "csv"))
+    did = c1.selectbox(L("الملف", "File"), order, format_func=names.get)
+    frames = lib().frames(did)
+    tname = c2.selectbox(L("الجدول/الورقة", "Table/sheet"), list(frames))
+    df = tabular.coerce_types(frames[tname])
+    prof = tabular.profile(df)
+    cols = st.columns(4)
+    kpi(cols[0], f"{prof['rows']:,}", L("صفوف", "rows"))
+    kpi(cols[1], prof["columns"], L("أعمدة", "columns"))
+    kpi(cols[2], f"{prof['completeness_pct']}%", L("اكتمال", "complete"))
+    kpi(cols[3], prof["quality_score"], L("جودة البيانات /100", "data quality /100"))
+    with st.expander(L("البيانات وملف الأعمدة", "Data and column profile")):
+        st.dataframe(df.head(200), width="stretch")
+        st.dataframe(pd.DataFrame(prof["column_profiles"]), width="stretch", hide_index=True)
+    sugg = tabular.suggested_questions(df, lang())
+    if sugg:
+        st.caption(L("أسئلة مقترحة:", "Suggested questions:"))
+        sc = st.columns(min(4, len(sugg)))
+        for col, s in zip(sc, sugg[:4]):
+            if col.button(s, key=f"dq-{s}", width="stretch"):
+                st.session_state.data_q = s
+    q = st.text_input(L("سؤالك عن الجدول", "Your question about the table"), key="data_q",
+                      placeholder=L("مثال: إجمالي التكلفة حسب المنطقة", "e.g. total cost by region"))
+    if not q:
+        return
+    ans = tabular.answer(q, df)
+    if ans.error:
+        msg = {"measure": L("حدد العمود الرقمي المطلوب (مثل: إجمالي التكلفة).", "Name the numeric column (e.g. total cost)."),
+               "no_date": L("لا يوجد عمود تاريخ لحساب الاتجاه.", "No date column to compute a trend.")}.get(ans.error, ans.error)
+        st.warning(msg)
+        return
+    st.markdown(f"**{L('الخطة', 'Plan')}:** {esc(ans.plan.describe(lang()))}")
+    if isinstance(ans.value, pd.DataFrame):
+        st.dataframe(ans.value, width="stretch", hide_index=True)
+        if ans.chart and len(ans.value.columns) >= 2:
+            import plotly.express as px
+
+            x, y = ans.value.columns[0], ans.value.columns[-1]
+            fig = (px.line if ans.chart == "line" else px.bar)(ans.value, x=x, y=y, color_discrete_sequence=[EMERALD])
+            fig.update_layout(height=340, margin={"l": 10, "r": 10, "t": 10, "b": 10}, paper_bgcolor="rgba(0,0,0,0)",
+                              plot_bgcolor="rgba(0,0,0,0)")
+            st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+    else:
+        val = ans.value
+        kpi(st, f"{val:,.2f}" if isinstance(val, float) else f"{val:,}" if isinstance(val, int) else val, L("النتيجة", "result"))
+    if ans.verified:
+        st.success(L("تحقق: نتيجة pandas مطابقة لنتيجة DuckDB.", "Verified: the pandas result matches DuckDB."), icon="✅")
+    else:
+        st.warning(L("لم تتطابق نتيجتا pandas وDuckDB؛ راجع الخطة.", "pandas and DuckDB disagree; check the plan."))
+    with st.expander(L("الكود المنفذ", "Executed code")):
+        st.code(ans.sql, language="sql")
+        st.code(ans.pandas_code, language="python")
+    rep = Report(L("تحليل جدول", "Table analysis") + f" — {names[did]}", lang(), {"question": q, "plan": ans.plan.describe(lang()),
+                                                                                    "verified": ans.verified})
+    rep.add(L("النتيجة", "Result"), table=frame_table(ans.value) if isinstance(ans.value, pd.DataFrame) else [["value"], [ans.value]])
+    rep.add("SQL", [ans.sql])
+    export_buttons(rep, "data", ("xlsx", "pdf", "json"))
+
+
+def page_translate() -> None:
+    page_header("🌐", L("الترجمة", "Translation"),
+                L("نموذج MarianMT (Helsinki-NLP) بصيغة ONNX يعمل على الخادم. الترجمة جملة بجملة مع النص الأصلي؛ راجع المصطلحات القانونية والفنية.",
+                  "MarianMT (Helsinki-NLP) as ONNX, on the server. Sentence by sentence with the original; review legal and technical terms."))
+    names = docs_options(lambda r: r.chars > 0)
+    src = st.radio(L("المصدر", "Source"), ["text", "doc"], horizontal=True,
+                   format_func={"text": L("نص", "Text"), "doc": L("مستند", "Document")}.get, key=f"trsrc-{lang()}")
+    if src == "doc":
+        if not names:
+            st.info(L("أضف مستنداً أولاً.", "Add a document first."))
+            return
+        did = st.selectbox(L("المستند", "Document"), list(names), format_func=names.get)
+        d = lib().docs[did]
+        pages = st.slider(L("الصفحات", "Pages"), 1, max(2, len(d.pages)), (1, min(2, len(d.pages)))) if len(d.pages) > 1 else (1, 1)
+        text = "\n".join(p.text for p in d.pages[pages[0] - 1:pages[1]])[:8000]
+    else:
+        text = st.text_area(L("النص", "Text"), height=160, max_chars=8000,
+                            value=L("تلتزم الشركة بتسليم المشروع خلال ثلاثين يوماً من تاريخ توقيع العقد.", ""))
+    target = st.radio(L("إلى", "Into"), ["en", "ar"], horizontal=True,
+                      format_func=lambda x: "English" if x == "en" else "العربية", key=f"trtgt-{lang()}")
+    if st.button(L("ترجم", "Translate"), type="primary") and text.strip():
+        t0 = time.perf_counter()
+        with st.spinner(L("تحميل النموذج والترجمة (أول مرة أبطأ)...", "Loading the model and translating (first run is slower)...")):
+            pairs = lib().translate(text, target)
+        st.session_state.tr = pairs
+        st.caption(f"{len(pairs)} {L('جملة', 'sentences')} · {time.perf_counter() - t0:.1f}s")
+    pairs = st.session_state.get("tr")
+    if pairs:
+        rows = "".join(f"<tr><td dir='auto'>{esc(s)}</td><td dir='auto'>{esc(t)}</td></tr>" for s, t in pairs)
+        st.markdown(f"<div class='scroll-x'><table class='cmp'><tr><th>{L('الأصل', 'Original')}</th><th>{L('الترجمة', 'Translation')}</th></tr>{rows}</table></div>",
+                    unsafe_allow_html=True)
+        rep = Report(L("ترجمة", "Translation"), target)
+        rep.add(L("الترجمة", "Translation"), table=[["source", "translation"]] + [list(p) for p in pairs])
+        export_buttons(rep, "tr", ("docx", "pdf", "xlsx", "json"))
+
+
+def page_graph() -> None:
+    from arabicdoc.graph import figure, neighbours, shared_entities
+
+    page_header("🕸️", L("خريطة المعرفة", "Knowledge map"),
+                L("المستندات والكيانات التي تذكرها (جهات، أشخاص، أماكن، مبالغ، مراجع)، مرتبطة إذا ظهرت في الصفحة نفسها.",
+                  "Documents and the entities they mention (organisations, people, places, amounts, references), linked when they share a page."))
+    names = docs_options(lambda r: r.chars > 0)
+    if not names:
+        st.info(L("أضف مستنداً أولاً.", "Add a document first."))
+        return
+    ids = st.multiselect(L("المستندات", "Documents"), list(names), default=list(names)[:6], format_func=names.get)
+    if not ids:
+        return
+    g = lib().graph(ids)
+    st.caption(L("للوضوح تظهر أسماء المستندات والكيانات المرتبطة بأكثر من عقدة فقط؛ مرّر المؤشر لرؤية البقية.",
+                 "For clarity only documents and entities with two or more links are labelled; hover for the rest."))
+    c = st.columns(3)
+    kpi(c[0], len(ids), L("مستندات", "documents"))
+    kpi(c[1], g.number_of_nodes() - len(ids), L("كيانات", "entities"))
+    kpi(c[2], g.number_of_edges(), L("روابط", "links"))
+    st.plotly_chart(figure(g), width="stretch", config={"displayModeBar": False})
+    sh = shared_entities(g)
+    st.markdown(f"#### {L('كيانات مشتركة بين أكثر من مستند', 'Entities in more than one document')}")
+    if sh:
+        st.dataframe(pd.DataFrame(sh, columns=[L("النوع", "type"), L("الكيان", "entity"), L("المستندات", "documents")]),
+                     width="stretch", hide_index=True)
+    else:
+        st.caption(L("لا يوجد.", "None."))
+    nodes = {n: f"{g.nodes[n]['label']} ({g.nodes[n]['kind']})" for n in g if g.nodes[n]["kind"] != "DOC"}
+    if nodes:
+        pick = st.selectbox(L("استكشف كياناً", "Explore an entity"), sorted(nodes, key=lambda n: -g.degree(n)), format_func=nodes.get)
+        st.dataframe(pd.DataFrame(neighbours(g, pick), columns=[L("النوع", "type"), L("مرتبط بـ", "linked to"), L("مرات", "times")]),
+                     width="stretch", hide_index=True)
+
+
+def page_research() -> None:
+    from arabicdoc.research import ASPECT_AR, comparison_matrix, paper_map
+
+    page_header("🎓", L("مساعد البحث", "Research assistant"),
+                L("خريطة أقسام الورقة وقائمة المراجع، ومصفوفة مقارنة بين الأوراق: لكل جانب الجملة الأقرب مع صفحتها.",
+                  "Section map and reference list per paper, and a comparison matrix: for each aspect, the closest sentence with its page."))
+    names = docs_options(lambda r: r.chars > 0)
+    if not names:
+        st.info(L("أضف ورقة بحثية أو تقريراً.", "Add a paper or report."))
+        return
+    papers = [d for d in names if len({k for k, _, _ in paper_map(lib().docs[d]).sections}) >= 3]
+    ids = st.multiselect(L("الأوراق", "Papers"), list(names), default=(papers or list(names))[:2], format_func=names.get)
+    for did in ids:
+        pm = paper_map(lib().docs[did])
+        with st.expander(f"{names[did]} · {len(pm.sections)} {L('قسم', 'sections')} · {len(pm.references)} {L('مرجع', 'references')}"):
+            if pm.sections:
+                st.dataframe(pd.DataFrame(pm.sections, columns=["section", "heading", "page"]), width="stretch", hide_index=True)
+            else:
+                st.caption(L("لم تُعرف أقسام بحثية قياسية في هذا المستند.", "No standard paper sections were recognised."))
+            for ref in pm.references[:30]:
+                st.markdown(f"- <span dir='auto'>{esc(ref)}</span>", unsafe_allow_html=True)
+    if len(ids) >= 1 and st.button(L("أنشئ مصفوفة المقارنة", "Build the comparison matrix"), type="primary"):
+        with st.spinner("..."):
+            st.session_state.matrix = (ids, comparison_matrix([lib().docs[d] for d in ids], lib().embedder))
+    mx = st.session_state.get("matrix")
+    if mx and mx[0] == ids:
+        m = mx[1]
+        rows = []
+        for aspect, per in m.items():
+            row = {L("الجانب", "aspect"): ASPECT_AR[aspect] if lang() == "ar" else aspect}
+            for fname, (sent, page, _score) in per.items():
+                row[fname] = f"{sent} (p.{page})"
+            rows.append(row)
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+        st.caption(L("كل خلية اقتباس للتحقق، وليست حكماً آلياً على الورقة.", "Each cell is a quote to check, not an automatic judgement."))
+        rep = Report(L("مصفوفة مقارنة الأوراق", "Paper comparison matrix"), lang())
+        rep.add(L("المصفوفة", "Matrix"), table=frame_table(pd.DataFrame(rows)))
+        export_buttons(rep, "matrix", ("xlsx", "docx", "pdf"))
+
+
+def page_reports() -> None:
+    page_header("📄", L("التقارير والتصدير", "Reports & export"),
+                L("تقرير شامل لمستند: الملخص، والكيانات، ومراجعة العقد (إن وُجد)، بصيغ PDF وWord وExcel وJSON.",
+                  "One report per document: brief, entities and contract review (if any), as PDF, Word, Excel or JSON."))
+    names = docs_options(lambda r: r.chars > 0)
+    if not names:
+        st.info(L("أضف مستنداً أولاً.", "Add a document first."))
+        return
+    did = st.selectbox(L("المستند", "Document"), list(names), format_func=names.get)
+    parts = st.multiselect(L("الأقسام", "Sections"), ["brief", "entities", "contract", "redacted"], default=["brief", "entities"],
+                           format_func={"brief": L("الملخص والرؤى", "Brief & insights"), "entities": L("الكيانات", "Entities"),
+                                                  "contract": L("مراجعة العقد", "Contract review"),
+                                                  "redacted": L("النص بعد إخفاء البيانات الشخصية", "Text with personal data masked")}.get,
+                           key=f"parts-{lang()}")
+    rp = lib().reports[did]
+    rep = Report(L("تقرير مستند", "Document report") + f" — {names[did]}", lang(),
+                 {L("الملف", "file"): names[did], L("الصفحات", "pages"): rp.pages, L("اللغة", "language"): rp.language})
+    if "brief" in parts:
+        b = lib().brief(did, "executive")
+        for k, lab in [("summary", L("أبرز النقاط", "Key points")), ("decision", L("القرارات", "Decisions")),
+                       ("risk", L("المخاطر", "Risks")), ("action", L("الإجراءات", "Actions"))]:
+            if b.section(k):
+                rep.add(lab, bullets=[f"{i.text} (p.{i.page})" for i in b.section(k)])
+    if "entities" in parts:
+        ents = lib().entities(did)
+        rep.add(L("الكيانات", "Entities"), table=[["type", "value", "page"]] + [[e.type, e.value, e.page] for e in ents[:300]])
+    if "contract" in parts:
+        from arabicdoc.contracts import DISCLAIMER
+
+        r = lib().contract(did)
+        rep.add(L("مراجعة العقد", "Contract review"), [DISCLAIMER[lang()]],
+                bullets=[f"[{f.severity}] {f.title_ar if lang() == 'ar' else f.title_en}: {f.evidence[:160]}" for f in r.flags])
+    if "redacted" in parts:
+        txt, counts = lib().redacted_text(did)
+        rep.add(L("النص بعد الإخفاء", "Masked text"), [txt[:20000]] + [f"{k}: {v}" for k, v in counts.items()])
+    st.markdown(f"<div class='card'><h4>{esc(rep.title)}</h4><p>{len(rep.sections)} {L('أقسام', 'sections')}</p></div>",
+                unsafe_allow_html=True)
+    with st.expander(L("معاينة (Markdown)", "Preview (Markdown)")):
+        from arabicdoc.export import to_markdown
+
+        st.markdown(to_markdown(rep))
+    export_buttons(rep, f"rep-{did}")
+
+
+def page_privacy() -> None:
+    page_header("🛡️", L("الخصوصية والأمان", "Privacy & security"), "")
+    st.markdown(PRIVACY[lang()])
+    st.markdown(f"#### {L('أداة إخفاء البيانات الشخصية', 'Personal-data masking tool')}")
+    from arabicdoc.safety import OPTIONAL_PII, PII_TYPES, redact_pii
+
+    types = st.multiselect(L("الأنواع", "Types"), list(PII_TYPES) + list(OPTIONAL_PII), default=list(PII_TYPES))
+    names = docs_options(lambda r: r.chars > 0)
+    sample = "راسلني على ali@example.com أو 0551234567، الهوية 1000000008، الآيبان SA0380000000608010167519."
+    src = st.selectbox(L("النص", "Text"), ["sample"] + list(names), format_func={"sample": L("مثال", "Example"), **names}.get, key=f"pvsrc-{lang()}")
+    text = sample if src == "sample" else lib().docs[src].text[:20000]
+    red, counts = redact_pii(text, tuple(types))
+    st.markdown(f"<div class='viewer' dir='auto' style='max-height:240px'>{esc(red[:5000])}</div>", unsafe_allow_html=True)
+    st.caption(" · ".join(f"{k}: {v}" for k, v in counts.items()) or L("لا شيء للإخفاء", "nothing to mask"))
+    st.download_button(L("تنزيل النص بعد الإخفاء", "Download masked text"), red.encode("utf-8"), "masked.txt", "text/plain")
+    st.markdown(f"#### {L('بياناتك في هذه الجلسة', 'Your data in this session')}")
+    st.markdown(L(f"- مستندات في الذاكرة: **{len(lib().docs)}**\n- رسائل المحادثة: **{len(st.session_state.chat)}**",
+                  f"- Documents in memory: **{len(lib().docs)}**\n- Chat messages: **{len(st.session_state.chat)}**"))
+    if st.button(L("احذف كل بيانات الجلسة الآن", "Delete all session data now"), type="primary"):
+        lib().clear()
+        st.session_state.chat, st.session_state.raw = [], {}
+        for k in [k for k in st.session_state if k.startswith(("exp-", "tr", "matrix"))]:
+            del st.session_state[k]
+        st.success(L("تم الحذف.", "Deleted."))
+
+
+@st.cache_data(show_spinner=False)
+def metrics() -> dict:
+    p = REPORTS_DIR / "metrics.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def page_eval() -> None:
+    page_header("📈", L("التقييم والأداء", "Evaluation"),
+                L("نتائج حقيقية من scripts/evaluate.py على بيانات عامة ومجموعات اختبار موثقة؛ تُقارن الإصدار الأول بالحالي.",
+                  "Real results from scripts/evaluate.py on public data and documented test sets, comparing v1 with the current version."))
+    m = metrics()
+    if not m:
+        st.info(L("لم يتم تشغيل التقييم بعد.", "The evaluation has not been run yet."))
+        return
+    rows = m.get("summary_table", [])
+    if rows:
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+    r = m.get("retrieval", {})
+    if r:
+        import plotly.graph_objects as go_
+
+        modes = [k for k in ("bm25", "dense", "hybrid") if k in r.get("arcd", {})]
+        fig = go_.Figure()
         for ds, color in (("arcd", EMERALD), ("squad", SAFFRON)):
-            fig.add_bar(name=ds.upper(), x=names, y=[r[ds][mo]["mrr@10"] for mo in modes], marker_color=color,
-                        text=[f"{r[ds][mo]['mrr@10']:.3f}" for mo in modes], textposition="outside")
-        fig.update_layout(barmode="group", height=330, yaxis=dict(range=[0, 1], title="MRR@10"),
-                          margin=dict(l=56, r=10, t=10, b=40), legend=dict(orientation="h", y=1.1),
-                          paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
-        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-    with b:
-        st.markdown(f"#### {t('cls_chart', lang)}")
-        keys = ["majority", "zero_shot", "tfidf_lr", "e5_lr"]
-        names = ["Majority", "Zero-shot", "TF-IDF + LR", "E5 + LR"]
-        vals = [c[k]["macro_f1"] for k in keys]
-        fig = go.Figure(go.Bar(x=names, y=vals, marker_color=[SAND, SAFFRON, "#8aa39b", EMERALD],
-                               text=[f"{v:.3f}" for v in vals], textposition="outside"))
-        fig.update_layout(height=330, yaxis=dict(range=[0, 1], title="Macro-F1"), margin=dict(l=56, r=10, t=10, b=40),
-                          paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
-        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-    with st.expander(t("full_report", lang)):
-        st.markdown((REPORTS_DIR / "evaluation.md").read_text(encoding="utf-8"))
+            if ds in r:
+                fig.add_bar(name=ds.upper(), x=modes, y=[r[ds][mo]["mrr@10"] for mo in modes], marker_color=color,
+                            text=[f"{r[ds][mo]['mrr@10']:.3f}" for mo in modes], textposition="outside")
+        fig.update_layout(barmode="group", height=320, yaxis={"range": [0, 1], "title": "MRR@10"}, margin={"l": 50, "r": 10, "t": 10, "b": 30},
+                          legend={"orientation": "h", "y": 1.12}, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+        st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+        for ds in ("arcd", "squad"):
+            x = r.get(ds, {})
+            if "rerank" in x:
+                st.caption(L(f"{ds.upper()}: إعادة الترتيب بالـ cross-encoder على أول {x['rerank_n']} سؤال رفعت MRR@10 من "
+                             f"{x['hybrid_subset']['mrr@10']:.3f} إلى {x['rerank']['mrr@10']:.3f}.",
+                             f"{ds.upper()}: cross-encoder reranking on the first {x['rerank_n']} questions moved MRR@10 from "
+                             f"{x['hybrid_subset']['mrr@10']:.3f} to {x['rerank']['mrr@10']:.3f}."))
+    path = REPORTS_DIR / "evaluation.md"
+    if path.exists():
+        with st.expander(L("التقرير الكامل", "Full report")):
+            st.markdown(path.read_text(encoding="utf-8"))
+
+
+VIEWS = {"home": page_home, "library": page_library, "chat": page_chat, "brief": page_brief, "extract": page_extract,
+         "contract": page_contract, "compare": page_compare, "data": page_data, "translate": page_translate,
+         "graph": page_graph, "research": page_research, "reports": page_reports, "privacy": page_privacy, "eval": page_eval}
 
 
 def main() -> None:
-    lang = st.sidebar.radio("🌐", ["ar", "en"], format_func=lambda x: "العربية" if x == "ar" else "English",
-                            horizontal=True, key="lang")
-    css(lang == "ar")
-    library()
-    st.markdown(f"<div class='hero'><h1><span class='mark'>◆</span> {t('title', lang)}</h1>"
-                f"<p>{t('tagline', lang)}</p></div>", unsafe_allow_html=True)
-    sidebar(lang)
-    pages = ["chat", "insights", "eval", "privacy"]
-    page = st.radio("nav", pages, format_func=lambda p: t(f"nav_{p}", lang), horizontal=True, key="nav",
-                    label_visibility="collapsed")
-    if page == "chat":
-        chat_page(lang)
-    elif page == "insights":
-        insights_page(lang)
-    elif page == "eval":
-        eval_page(lang)
-    else:
-        st.markdown(PRIVACY[lang])
-    st.markdown(f"<div class='footer'>{t('footer', lang)}</div>", unsafe_allow_html=True)
+    if "lang" not in st.session_state:
+        st.session_state.lang = "en" if st.query_params.get("lang") == "en" else "ar"
+    if "goto" in st.session_state:
+        st.session_state.nav = st.session_state.pop("goto")
+    page = sidebar()
+    css()
+    lib()
+    process_queue()  # finish files left over from an interrupted run
+    VIEWS[page]()
+    st.markdown(f"<div class='footer'>{L('ArabicDoc AI · مشروع شخصي لأحمد مسفر الجابري · مخرجات آلية يجب التحقق منها',
+                                         'ArabicDoc AI · personal project by Ahmed Mesfer Aljabri · automated output, verify before use')}</div>",
+                unsafe_allow_html=True)
 
 
 main()

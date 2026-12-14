@@ -73,35 +73,45 @@ T = {
 PRIVACY = {
     "ar": """
 **أين تذهب ملفاتك؟**
-- تُعالج الملفات في ذاكرة هذه الجلسة فقط ولا تُحفظ على القرص. إغلاق الصفحة أو زر الحذف يزيلها مع متجهاتها من الفهرس.
-- نموذج التضمين (multilingual-e5-small) يعمل محلياً على المعالج؛ لا يُرسل أي نص إلى خدمة خارجية.
-- النموذج التوليدي اختياري ومعطل افتراضياً. عند تفعيله بعنوان محلي (مثل Ollama) يبقى كل شيء على جهازك.
-- لا تُسجل الأسئلة ولا محتوى الملفات في السجلات؛ يُسجل فقط معرف الملف (بصمة SHA-256) وعدد الصفحات.
-- يمكن إخفاء البيانات الشخصية (البريد، الجوال، الهوية، الآيبان، البطاقات) قبل الفهرسة.
+- تُعالج الملفات في ذاكرة هذه الجلسة فقط ولا تُكتب على القرص. زر الحذف أو إغلاق الجلسة يزيلها مع متجهاتها.
+- كل النماذج تعمل محلياً على المعالج بصيغة ONNX: التضمين (multilingual-e5-small)، وإعادة الترتيب (mMiniLM cross-encoder)، والترجمة (OPUS-MT عربي↔إنجليزي)، والتعرف الضوئي (Tesseract). لا يُرسل أي نص إلى خدمة خارجية.
+- النموذج التوليدي اختياري ومعطل افتراضياً، ويُفعّل فقط بمتغير بيئة يشير إلى خادم محلي (مثل Ollama).
+- لا تُسجل الأسئلة ولا محتوى الملفات؛ يُسجل فقط معرف الملف (بصمة SHA-256) وعدد الصفحات.
+- إخفاء البيانات الشخصية قبل الفهرسة: البريد، الجوال، رقم الهوية/الإقامة (بعد التحقق بخوارزمية Luhn)، الآيبان (بعد التحقق mod-97)، البطاقات. العناوين تبقى ظاهرة.
+- الملفات الصادرة (PDF/Word/Excel/CSV/JSON) تُنشأ في الذاكرة وتُنزّل مباشرة؛ خلايا Excel التي تبدأ بـ = أو + أو - أو @ تُحيَّد لمنع حقن الصيغ.
 
-**الحماية من حقن التعليمات (Prompt Injection)**
-1. فحص كل جملة ثم كل مقطع بأنماط عربية وإنجليزية؛ الجمل المشبوهة تُعزل في مقطع مستقل ويظهر تحذير.
-2. المقاطع المعزولة لا تُستخدم أبداً في بناء الإجابة ولا في الملخص أو الكلمات المفتاحية.
-3. الإجابة الافتراضية مقتبسة حرفياً من المستند، فلا يمكن للنص المرفوع أن "يأمر" النظام.
-4. عند تفعيل النموذج التوليدي: السياق يُقدَّم كبيانات بين وسوم، ويجب أن تجتاز الإجابة فحص الاستناد للمصادر وإلا تُستبدل بالإجابة المقتبسة.
+**الحماية من حقن التعليمات**
+1. فحص كل جملة ثم كل مقطع بأنماط عربية وإنجليزية؛ المشبوه يُعزل ويظهر تحذير.
+2. المقاطع المعزولة لا تُستخدم في الإجابات أو الملخصات أو التقارير.
+3. الإجابة الافتراضية مقتبسة حرفياً مع رقم الصفحة، والتحقق من الاستشهادات يظهر في مسار التنفيذ.
+4. تحليل الجداول يحوّل السؤال إلى عملية محددة تُحسب بـ pandas وتُطابق مع DuckDB في وضع معزول (بلا وصول للملفات أو الشبكة).
 
-**الحد من الهلوسة**: إذا كانت أعلى درجة تطابق أقل من العتبة المعايرة على بيانات منفصلة، يمتنع النظام عن الإجابة بدل التخمين.
+**الحد من الهلوسة**: إذا كانت درجة التطابق أقل من عتبة معايرة على بيانات منفصلة يمتنع النظام عن الإجابة، وعند وجود جملتين متعارضتين في المصادر يظهر تنبيه تعارض.
+
+**حدود المسؤولية**: تحليل العقود ومؤشرات المخاطر أداة مساعدة للمراجعة وليست استشارة قانونية. البيانات التجريبية المرفقة وهمية بالكامل.
+
+**الإطار التنظيمي**: صُمم المعالجة المحلية دون تخزين بما يتسق مع مبادئ نظام حماية البيانات الشخصية السعودي (تقليل البيانات وحصر الغرض)، لكن النسخة العامة على Streamlit Community Cloud استضافة مشتركة خارج المملكة: لا ترفع إليها بيانات شخصية أو سرية حقيقية. للاستخدام الفعلي شغّل التطبيق على خادم داخلي (طريقة التشغيل في README).
 """,
     "en": """
 **Where do your files go?**
-- Files are processed in this session's memory only and are never written to disk. Closing the page or pressing delete removes them and their vectors from the index.
-- The embedding model (multilingual-e5-small) runs locally on CPU; no text is sent to an external service.
-- Generative answers are optional and off by default. Pointed at a local endpoint (e.g. Ollama), everything stays on your machine.
+- Files are processed in this session's memory only and never written to disk. Delete, or the end of the session, removes them and their vectors.
+- Every model runs locally on CPU in ONNX: embeddings (multilingual-e5-small), reranking (mMiniLM cross-encoder), translation (OPUS-MT Arabic↔English) and OCR (Tesseract). No text is sent to an external service.
+- Generative answers are optional and off by default; they are enabled only by an environment variable pointing at a local server (e.g. Ollama).
 - Questions and file contents are not logged; only the file id (a SHA-256 fingerprint) and page counts are.
-- Personal data (emails, mobile numbers, national IDs, IBANs, card numbers) can be redacted before indexing.
+- Personal data can be redacted before indexing: emails, mobile numbers, national/iqama IDs (Luhn-checked), IBANs (mod-97-checked) and card numbers. Headings stay visible.
+- Exports (PDF/Word/Excel/CSV/JSON) are built in memory and downloaded directly; Excel cells starting with =, +, - or @ are neutralised against formula injection.
 
 **Prompt-injection defences**
-1. Every sentence, then every chunk, is scanned with Arabic and English patterns; suspicious sentences are isolated in their own chunk and a warning is shown.
-2. Isolated chunks are never used to build answers, summaries or keywords.
-3. The default answer is quoted verbatim from the document, so uploaded text cannot "instruct" the system.
-4. With a generative model enabled: context is passed as delimited data, and the answer must pass a grounding check or the quoted answer is shown instead.
+1. Every sentence, then every chunk, is scanned with Arabic and English patterns; suspicious text is isolated and flagged.
+2. Isolated chunks are never used in answers, summaries or reports.
+3. The default answer is quoted verbatim with its page, and citation checks appear in the execution trace.
+4. Table questions become an explicit operation computed with pandas and cross-checked with DuckDB in a sandbox (no file or network access).
 
-**Hallucination control**: if the best match score is below a threshold calibrated on separate data, the system declines to answer instead of guessing.
+**Hallucination control**: below a threshold calibrated on separate data the system declines to answer, and two conflicting source sentences raise a conflict alert.
+
+**Limits**: contract analysis and risk flags support a review; they are not legal advice. The bundled samples are entirely fictitious.
+
+**Regulation**: local, no-storage processing is designed to fit the data-minimisation and purpose-limitation principles of Saudi Arabia's Personal Data Protection Law, but the public demo on Streamlit Community Cloud is shared hosting outside the Kingdom: do not upload real personal or confidential data there. For real use, run the app on your own server (see the README).
 """,
 }
 

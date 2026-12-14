@@ -120,3 +120,15 @@ def tokenize(text: str, normalize: bool = True, remove_stopwords: bool = True) -
 
 
 _NORM_STOPWORDS = {normalize_arabic(w) for w in STOPWORDS}
+
+
+def page_units(text: str, by_line: bool) -> list[str]:
+    """Sentences of one page. ``by_line``: a line break also ends a unit (DOCX paragraphs, slides,
+    OCR lines, table rows). In PDF text layers lines are layout wraps, so only punctuation splits."""
+    if not by_line:
+        return split_sentences(text)
+    return [s for line in text.split("\n") for s in split_sentences(line)]
+
+
+def by_line(doc, page) -> bool:
+    return doc.file_type != "pdf" or bool(getattr(page, "ocr", False))

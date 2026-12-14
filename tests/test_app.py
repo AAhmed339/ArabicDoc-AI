@@ -1,20 +1,44 @@
-from streamlit.testing.v1 import AppTest
+from streamlit.testing.v1 import AppTest  # noqa: I001
 
-APP = "app/streamlit_app.py"
+from pathlib import Path
+
+APP = str(Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py")
+PAGES = ["library", "chat", "brief", "extract", "contract", "compare", "data", "translate", "graph", "research",
+         "reports", "privacy", "eval", "home"]
 
 
-def test_app_loads_in_both_languages_and_answers():
-    at = AppTest.from_file(APP, default_timeout=120).run()
+def test_every_page_renders_in_both_languages():
+    at = AppTest.from_file(APP, default_timeout=300).run()
     assert not at.exception
-    assert any("ArabicDoc-AI" in m.value for m in at.markdown)
-    # Load the sample documents (includes OCR of the scanned PDF when Tesseract is present).
-    [b for b in at.sidebar.button if "تجريبية" in b.label][0].click().run()
+    # Load the samples from the home page button (includes OCR of the scanned PDF and invoice).
+    [b for b in at.button if "التجريبية" in b.label][0].click().run()
     assert not at.exception
-    at.chat_input[0].set_value("متى وقعت معركة اليرموك؟").run()
-    assert not at.exception
-    assert len(at.session_state.chat) == 2
-    for page in ("insights", "eval", "privacy"):
+    assert len(at.session_state.lib.docs) >= 8
+    for page in PAGES:
         at.radio(key="nav").set_value(page).run()
-        assert not at.exception
+        assert not at.exception, page
     at.radio(key="lang").set_value("en").run()
+    for page in PAGES:
+        at.radio(key="nav").set_value(page).run()
+        assert not at.exception, page
+
+
+def test_chat_answers_with_citation():
+    at = AppTest.from_file(APP, default_timeout=300).run()
+    [b for b in at.button if "التجريبية" in b.label][0].click().run()
+    at.radio(key="nav").set_value("chat").run()
+    at.chat_input[0].set_value("ما مدة العقد؟").run()
     assert not at.exception
+    chat = at.session_state.chat
+    assert len(chat) == 2 and chat[1]["kind"] == "qa"
+    at.chat_input[0].set_value("لخص المستند").run()
+    assert not at.exception and at.session_state.chat[-1]["kind"] == "route"
+
+
+def test_data_page_answers_and_verifies():
+    at = AppTest.from_file(APP, default_timeout=300).run()
+    [b for b in at.button if "التجريبية" in b.label][0].click().run()
+    at.radio(key="nav").set_value("data").run()
+    at.text_input(key="data_q").set_value("إجمالي التكلفة حسب المنطقة").run()
+    assert not at.exception
+    assert any("DuckDB" in s.value for s in at.success)

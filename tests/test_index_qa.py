@@ -35,7 +35,7 @@ def test_delete_removes_vectors_and_scoping(lib):
     assert lib.add_file("copy.txt", AR_TEXT.encode()).duplicate
     n = len(lib.index)
     assert lib.delete(r1.doc_id) and len(lib.index) == n - r1.chunks
-    assert lib.index.vectors.shape[0] == len(lib.index) == lib.index.faiss.ntotal
+    assert lib.index.vectors.shape[0] == len(lib.index)
     assert all(c.doc_id == r2.doc_id for c in lib.index.chunks)
     assert not lib.delete("missing")
 

@@ -141,3 +141,30 @@ Each app was opened as an anonymous visitor (no sign-in; Streamlit Cloud only se
 ### Update: Smart Maintenance AI
 
 The address `smart-maintenance-ai.streamlit.app` belongs to another app. The owner deployed this repository at https://smart-maintenance-ai-hkcmv3h4djf5iaqnappfqok.streamlit.app. The same live check passed there: 22 checks in English and Arabic (all seven pages, filters, ticket triage and failure prediction), no exceptions, no horizontal overflow at 390 px. The link was added to both READMEs. All five live apps now pass.
+
+## ArabicDoc-AI v2 (platform upgrade) — work log
+
+Backup: branch `claude/backup-v1-baseline` on GitHub (= v1 commit 624efcf) and /home/user/backups/ArabicDoc-AI-v1.0.0.zip. (Pushing a tag or a `backup/*` branch was refused with HTTP 403.)
+
+Decisions from measured experiments (2026-12-14, local CPU, scripts in the session scratchpad, re-run in scripts/evaluate.py):
+- Embedder: ONNX int8 multilingual-e5-small replaces PyTorch. ARCD MRR 0.780 vs 0.778, SQuAD 0.863 vs 0.867; load 1.1 s vs 4.8 s; RSS 622 vs 1,136 MB. Torch removed from the deployed requirements.
+- Reranker: mMiniLMv2-L12 mMARCO cross-encoder (int8 ONNX) on the top hybrid passages: ARCD MRR 0.771 -> 0.836, SQuAD 0.877 -> 0.935 (300 q each, top-20); p50 1.3 s / 0.7 s for 20 passages. Adopted, top-10.
+- Local LLM: Qwen3-0.6B int4 (onnxruntime-genai) answers only 25% of ARCD questions correctly even with the gold paragraph (SQuAD 67.5%), vs 71.5% for the extractive answerer with retrieval. Not used as the default answerer.
+- Translation: opus-mt ar<->en int8 ONNX, greedy: OPUS-100 test (300 sentences) ar->en BLEU 47.3 / chrF 67.0, en->ar BLEU 27.2 / chrF 53.8, ~0.6 s per sentence.
+- Network note: Hugging Face downloads in this session need HF_HUB_DISABLE_XET=1 (cas-server.xethub.hf.co is not allowed here).
+
+Built so far: models.py (registry, on-demand download), embeddings.py (ONNX), ingest.py (PDF tables/headings, DOCX headings/tables, PPTX, XLSX, CSV, JPG/PNG OCR with rotation + contrast, OCR confidence, zip-bomb and macro checks), extract.py (bilingual entities with validation).
+
+Update 2026-12-14 (later):
+- Built: contracts, compare, tabular QA (pandas + DuckDB sandbox), brief, knowledge map, research assistant,
+  translation, agent pipeline with trace, conflict detection, exports (PDF/Word/Excel/CSV/JSON/MD/HTML),
+  14-page bilingual UI with light/dark theme, FastAPI endpoints for the new features.
+- Speed: reranker batch 1 (0.85 s vs 2.65 s for 20 passages, no padding); embedder batch 4 (2.9 s vs 10.8 s for 120 paragraphs).
+- Answer quality fixes found on the business samples: OCR/Word line breaks kept inside chunks; answer sentences only
+  from passages within 4 logits of the best; follow-ups scoped to the documents cited in the previous answer;
+  copula "ما هي" no longer read as a follow-up; small answer-type boost (amount/date/duration).
+- Answer selector experiment (100 q each): ARCD cosine 0.81 vs cross-encoder 0.86; SQuAD 0.83 vs 0.83. Cross-encoder kept.
+- Samples: 13 files (8 synthetic business/research documents added). MAX_DOCS 15.
+- Lint (ruff 0.8.1) clean; 66 tests pass locally.
+- Evaluation script extended (12 sections, v1 vs v2 table). v1 numbers kept in reports/v1/.
+Next: full evaluation run, commit/push, CI, live check, docs, media, final report.

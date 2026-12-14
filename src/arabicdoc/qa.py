@@ -26,7 +26,8 @@ NOT_FOUND = {
 
 
 # Fallbacks if reports/calibration.json is missing; the file is written by scripts/evaluate.py.
-DEFAULT_THRESHOLDS = {"intfloat/multilingual-e5-small": 0.80, "hashing-char-ngrams": 0.30}
+DEFAULT_THRESHOLDS = {"multilingual-e5-small-int8": 0.83, "intfloat/multilingual-e5-small": 0.83,
+                      "hashing-char-ngrams": 0.30}
 
 
 def _calibrated(embedder_name: str, key: str) -> float | None:
@@ -43,6 +44,13 @@ def threshold_for(embedder_name: str, settings: Settings) -> float:
         return settings.abstain_threshold
     cal = _calibrated(embedder_name, "threshold")
     return cal if cal is not None else DEFAULT_THRESHOLDS.get(embedder_name, 0.5)
+
+
+def rerank_abstain_for(embedder_name: str, settings: Settings) -> float:
+    if settings.rerank_abstain is not None:
+        return settings.rerank_abstain
+    cal = _calibrated(embedder_name, "rerank_abstain")
+    return cal if cal is not None else -2.0
 
 
 def dense_weight_for(embedder_name: str, settings: Settings) -> float:
@@ -73,6 +81,70 @@ class Answer:
     citations: list[Citation] = field(default_factory=list)
     evidence: list[Hit] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    retrieval_query: str = ""  # the query actually searched (differs after follow-up rewriting)
+    reranked: bool = False
+
+
+def use_rerank(index: HybridIndex, settings: Settings) -> bool:
+    if settings.rerank in ("0", "off", "false"):
+        return False
+    if settings.rerank in ("1", "on", "true"):
+        return True
+    return index.embedder.name.startswith("multilingual-e5")
+
+
+def retrieve(index: HybridIndex, query: str, settings: Settings, k: int, doc_ids: set[str] | None = None,
+             qv: np.ndarray | None = None, rerank: bool | None = None,
+             ce_query: str | None = None) -> tuple[list[Hit], bool]:
+    """Hybrid retrieval, then (optionally) cross-encoder reranking of the top candidates.
+    Hit.dense keeps the bi-encoder cosine (used for abstention); Hit.score becomes the rerank score."""
+    qv = qv if qv is not None else index.embedder.embed_queries([query])[0]
+    do_rr = use_rerank(index, settings) if rerank is None else rerank
+    n = max(k, settings.rerank_candidates) if do_rr else k
+    hits = index.search(query, k=n, mode="hybrid", doc_ids=doc_ids, query_vec=qv,
+                        dense_weight=dense_weight_for(index.embedder.name, settings))
+    if not do_rr or len(hits) < 2:
+        return hits[:k], False
+    from .rerank import get_reranker
+
+    sc = get_reranker().scores(ce_query or query, [f"{h.chunk.context}\n{h.chunk.text}" for h in hits])
+    order = np.argsort(-sc)[:k]
+    return [Hit(hits[i].chunk, float(sc[i]), hits[i].dense, r + 1) for r, i in enumerate(order)], True
+
+
+# Expected answer type from the question's wording, and a test for it in a candidate sentence.
+# A small boost only: it breaks ties between a sentence that repeats the question's names and one
+# that actually holds the amount, date or duration asked for.
+_Q_TYPES = [
+    ("duration", re.compile(r"(كم\s+(?:مدة|مدته|مدتها|يستمر|تستمر|سنة|شهر|يوم))|(\bhow\s+long\b)|(\bduration\b)|(\bterm\b)", re.I)),
+    ("money", re.compile(r"(قيمة|مبلغ|تكلفة|سعر|كم\s+(?:يكلف|تكلف|بلغ))|(\bhow\s+much\b)|(\b(?:value|amount|cost|price|fee)\b)", re.I)),
+    ("date", re.compile(r"(متى|في\s+أي\s+(?:عام|سنة|تاريخ|يوم))|(\bwhen\b)|(\bwhat\s+(?:year|date)\b)", re.I)),
+    ("number", re.compile(r"(\bكم\b)|(\bhow\s+many\b)", re.I)),
+]
+_A_TYPES = {
+    "duration": re.compile(r"\d+\)?\s*(?:شهر|شهراً|شهرا|أشهر|سنة|سنوات|عام|أعوام|يوم|يوماً|أيام|أسبوع|months?|years?|days?|weeks?)", re.I),
+    "money": re.compile(r"\d[\d,.]*\s*(?:ريال|ر\.س|دولار|يورو|SAR|USD|EUR|riyals?|dollars?)|(?:SAR|USD|\$|€)\s*\d", re.I),
+    "date": re.compile(r"\b(?:1[0-9]|20)\d{2}\b|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d+\s*ه\b|(?:يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر|محرم|صفر|ربيع|جمادى|رجب|شعبان|رمضان|شوال|ذو)|(?:January|February|March|April|May|June|July|August|September|October|November|December)", re.I),
+    "number": re.compile(r"\d"),
+}
+
+
+def _drop_heading(sentence: str, section: str) -> str:
+    """A PDF heading has no full stop, so it can lead the first sentence of its section."""
+    if section and sentence.startswith(section) and len(sentence) > len(section) + 15:
+        return sentence[len(section):].lstrip(" :-")
+    return sentence
+
+
+def answer_type(question: str) -> str | None:
+    for name, rx in _Q_TYPES:
+        if rx.search(question):
+            return name
+    return None
+
+
+def has_type(sentence: str, kind: str | None) -> bool:
+    return bool(kind) and bool(_A_TYPES[kind].search(sentence))
 
 
 def _lang(q: str) -> str:
@@ -80,15 +152,28 @@ def _lang(q: str) -> str:
 
 
 def answer_question(index: HybridIndex, question: str, settings: Settings | None = None, k: int | None = None,
-                    doc_ids: set[str] | None = None, max_sentences: int = 2, use_llm: bool = True) -> Answer:
+                    doc_ids: set[str] | None = None, max_sentences: int = 2, use_llm: bool = True,
+                    retrieval_query: str | None = None, rerank: bool | None = None) -> Answer:
+    """``retrieval_query`` lets a caller search with a rewritten follow-up question (see agent.py)
+    while sentence selection still uses the user's own words."""
     settings = settings or get_settings()
     question = question.strip()[:1000]
     lang = _lang(question)
     if not question or len(index) == 0:
         return Answer(question, NOT_FOUND[lang], False, "abstain", 0.0)
-    qv = index.embedder.embed_queries([question])[0]
-    hits = index.search(question, k=k or settings.top_k, mode="hybrid", doc_ids=doc_ids, query_vec=qv,
-                        dense_weight=dense_weight_for(index.embedder.name, settings))
+    rq = (retrieval_query or question).strip()[:1500]
+    ceq = rq  # what the cross-encoder reads
+    if rq != question and rq.endswith(question):
+        ceq = question  # the cross-encoder judges "does this answer the new question"; scope comes from the agent
+        # Follow-up rewritten as "<previous question> <follow-up>": blend the two query vectors so the
+        # new question dominates and the previous one only supplies the missing subject.
+        prev = rq[: -len(question)].strip()
+        qa_, qb = index.embedder.embed_queries([question, prev])
+        qv = 0.65 * qa_ + 0.35 * qb
+        qv = qv / (np.linalg.norm(qv) or 1.0)
+    else:
+        qv = index.embedder.embed_queries([rq])[0]
+    hits, reranked = retrieve(index, rq, settings, k or settings.top_k, doc_ids, qv, rerank, ce_query=ceq)
     if not hits:
         return Answer(question, NOT_FOUND[lang], False, "abstain", 0.0)
     # Confidence = best cosine among usable (non-flagged) passages.
@@ -104,18 +189,40 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
         )
     if conf < thr or not usable:
         return Answer(question, NOT_FOUND[lang], False, "abstain", conf, evidence=hits, warnings=warnings)
+    if reranked:
+        top = max(h.score for h in usable)
+        if top < rerank_abstain_for(index.embedder.name, settings) and ceq == rq:  # a bare follow-up has no subject to judge
+            # Topically close but no passage reads as an answer (e.g. a rugby question over football text).
+            return Answer(question, NOT_FOUND[lang], False, "abstain", conf, evidence=hits, warnings=warnings,
+                          retrieval_query=rq, reranked=True)
+        usable = [h for h in usable if h.score >= top - settings.rerank_keep_margin]
 
     # Rank candidate sentences from the usable chunks.
-    cands: list[tuple[str, Hit]] = [(s, h) for h in usable for s in split_sentences(h.chunk.text) if len(s) > 15]
+    cands: list[tuple[str, Hit]] = [(_drop_heading(s, h.chunk.section), h) for h in usable
+                                    for line in h.chunk.text.split("\n") for s in split_sentences(line) if len(s) > 15]
     if not cands:
         cands = [(h.chunk.text, h) for h in usable]
+    cands = cands[:60]
     sv = index.embedder.embed_passages([s for s, _ in cands])
     chunk_weight = np.array([1.0 / (h.rank + 1) for _, h in cands])
-    score = sv @ qv + 0.05 * chunk_weight
+    selector = settings.answer_selector if settings.answer_selector in ("bi", "ce") else ("ce" if reranked else "bi")
+    if selector == "ce":
+        # The cross-encoder reads question and sentence together: better at "which sentence answers
+        # this" than cosine, which over-rewards sentences that merely repeat the question's names.
+        from .rerank import get_reranker
+
+        score = get_reranker().scores(ceq, [f"{h.chunk.context}\n{s}" for s, h in cands]) + 0.2 * chunk_weight
+        margin = 1.0
+    else:
+        score = sv @ qv + 0.05 * chunk_weight
+        margin = 0.03
+    atype = answer_type(question)
+    if atype:
+        score = score + (1.0 if selector == "ce" else 0.03) * np.array([has_type(c, atype) for c, _ in cands])
     order = np.argsort(-score)
     chosen = [order[0]]
     for i in order[1:]:
-        if len(chosen) >= max_sentences or score[i] < score[order[0]] - 0.03:
+        if len(chosen) >= max_sentences or score[i] < score[order[0]] - margin:
             break
         if all(float(sv[i] @ sv[j]) < 0.92 for j in chosen):  # skip near-duplicate sentences
             chosen.append(i)
@@ -130,7 +237,7 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
             tags[key] = f"S{len(tags) + 1}"
             citations.append(Citation(tags[key], h.chunk.doc_id, h.chunk.filename, h.chunk.page, sent, float(score[i])))
         parts.append(f"{sent} [{tags[key]}]")
-    extractive = Answer(question, " ".join(parts), True, "extractive", conf, citations, hits, warnings)
+    extractive = Answer(question, " ".join(parts), True, "extractive", conf, citations, hits, warnings, rq, reranked)
 
     if use_llm and settings.llm_base_url:
         sources = [(f"S{j + 1}", h.chunk.text) for j, h in enumerate(usable)]
@@ -140,7 +247,7 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
             if llm.grounding_score(gen, context) >= 0.6 and re.search(r"\[S\d+\]", gen):
                 cites = [Citation(f"S{j + 1}", h.chunk.doc_id, h.chunk.filename, h.chunk.page, h.chunk.text[:300],
                                   h.dense) for j, h in enumerate(usable) if f"[S{j + 1}]" in gen]
-                return Answer(question, gen, True, "llm", conf, cites, hits, warnings)
+                return Answer(question, gen, True, "llm", conf, cites, hits, warnings, rq, reranked)
             warnings.append("The generated answer failed the grounding check; showing the extractive answer instead.")
         elif gen:
             return Answer(question, NOT_FOUND[lang], False, "abstain", conf, evidence=hits, warnings=warnings)

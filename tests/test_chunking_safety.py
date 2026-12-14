@@ -36,7 +36,10 @@ def test_scanner_examples():
 
 
 def test_pii_redaction():
-    text = "راسلني على ali@example.com أو 0551234567، الهوية 1012345678، الآيبان SA0380000000608010167519"
+    text = ("راسلني على ali@example.com أو 0551234567، الهوية 1000000008، الآيبان SA0380000000608010167519، "
+            "ورقم الفاتورة 1012345678")
     red, counts = redact_pii(text)
-    assert "ali@example.com" not in red and "0551234567" not in red and "1012345678" not in red
+    assert "ali@example.com" not in red and "0551234567" not in red and "1000000008" not in red
     assert counts == {"EMAIL": 1, "IBAN": 1, "PHONE": 1, "NATIONAL_ID": 1}
+    # A 10-digit number that fails the national-ID checksum (an invoice number here) is left alone.
+    assert "1012345678" in red

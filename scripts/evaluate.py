@@ -1,8 +1,8 @@
 """Measure ArabicDoc-AI on public data. Writes reports/metrics.json, reports/calibration.json,
 reports/evaluation.md and models/classifier.joblib.
 
-Run after scripts/prepare_eval_data.py and scripts/build_samples.py:
-    python scripts/evaluate.py            # full run with multilingual-e5-small (~15-25 min on CPU)
+Run after scripts/prepare_eval_data.py, scripts/build_samples.py and scripts/build_business_samples.py:
+    python scripts/evaluate.py            # full run (~60-90 min on a 4-core CPU)
     python scripts/evaluate.py --quick    # smaller samples, for a smoke check
 """
 
@@ -37,6 +37,9 @@ from arabicdoc.ingest import Document, Page, load_path  # noqa: E402
 from arabicdoc.qa import answer_question  # noqa: E402
 from arabicdoc.safety import scan_text  # noqa: E402
 from arabicdoc.text import normalize_arabic, split_sentences  # noqa: E402
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import eval_tasks as et  # noqa: E402
 
 EVAL = ROOT / "data" / "eval"
 REPORTS = ROOT / "reports"
@@ -127,7 +130,8 @@ def tune_dense_weight(train: pd.DataFrame, embedder, log) -> tuple[float, dict]:
     return best, {str(k): round(v, 4) for k, v in scores.items()}
 
 
-def eval_retrieval(name, df, tag, embedder, n_q, log, dense_weight=0.5) -> tuple[dict, HybridIndex, pd.DataFrame, dict]:
+def eval_retrieval(name, df, tag, embedder, n_q, log, dense_weight=0.5,
+                   n_rr: int = 0) -> tuple[dict, HybridIndex, pd.DataFrame, dict]:
     docs, ids = corpus_docs(df, tag)
     t0 = time.time()
     idx = build_index(docs, embedder)
@@ -144,6 +148,16 @@ def eval_retrieval(name, df, tag, embedder, n_q, log, dense_weight=0.5) -> tuple
         res[mode] = summarise_ranks(ranks[mode])
         log(f"  {name:6s} {mode:6s} R@1={res[mode]['recall@1']:.3f} R@5={res[mode]['recall@5']:.3f} "
             f"MRR={res[mode]['mrr@10']:.3f}")
+    if n_rr:
+        s_rr = Settings(dense_weight=dense_weight)
+        r_rr, _ = et.rerank_ranks(idx, q.assign(gold=gold), s_rr, n_rr)
+        base = ranks["hybrid"][: len(r_rr)]
+        res["hybrid_subset"] = summarise_ranks(base)
+        res["rerank"] = summarise_ranks(r_rr)
+        res["rerank_vs_hybrid"] = paired_diff(r_rr, base)
+        res["rerank_n"] = len(r_rr)
+        log(f"  {name:6s} rerank (first {len(r_rr)} q) MRR {res['hybrid_subset']['mrr@10']:.3f} -> "
+            f"{res['rerank']['mrr@10']:.3f}")
     res["hybrid_vs_dense"] = paired_diff(ranks["hybrid"], ranks["dense"])
     res["hybrid_vs_bm25"] = paired_diff(ranks["hybrid"], ranks["bm25"])
     res["dense_weight"] = dense_weight
@@ -185,42 +199,65 @@ def confidences(idx: HybridIndex, questions: list[str], embedder, w: float) -> n
                      for i, q in enumerate(questions)])
 
 
-def eval_abstention(embedder, arcd_val, arcd_train, squad, n_en, log, w: float = 0.5) -> dict:
-    """In-corpus vs out-of-corpus questions. Threshold chosen on a calibration half, reported on the other half."""
+def eval_abstention(embedder, arcd_val, arcd_train, squad, n_q, log, w: float = 0.5, with_ce: bool = False) -> dict:
+    """In-corpus vs out-of-corpus questions. Thresholds chosen on a calibration half, reported on the other.
+    v1 signal: best passage cosine. v2 adds the best cross-encoder logit (answer only if both pass)."""
     # Arabic: corpus = ARCD validation contexts; unanswerable = ARCD train questions on titles absent from it.
     ar_docs, _ = corpus_docs(arcd_val, "ar")
     ar_idx = build_index(ar_docs, embedder)
-    ar_in = arcd_val["question"].tolist()
-    ar_out = arcd_train.loc[~arcd_train.title.isin(set(arcd_val.title)), "question"].tolist()
+    ar_in = arcd_val.sample(min(n_q, len(arcd_val)), random_state=SEED)["question"].tolist()
+    out = arcd_train.loc[~arcd_train.title.isin(set(arcd_val.title))]
+    ar_out = out.sample(min(n_q, len(out)), random_state=SEED)["question"].tolist()
     # English: split SQuAD titles in two; corpus = half A, unanswerable = questions on half B.
     titles = sorted(squad.title.unique())
-    RNG.shuffle(titles)
+    np.random.default_rng(SEED).shuffle(titles)
     a_titles = set(titles[: len(titles) // 2])
     sq_a, sq_b = squad[squad.title.isin(a_titles)], squad[~squad.title.isin(a_titles)]
     en_idx = build_index(corpus_docs(sq_a, "ea")[0], embedder)
-    en_in = sq_a.sample(min(n_en, len(sq_a)), random_state=SEED)["question"].tolist()
-    en_out = sq_b.sample(min(n_en, len(sq_b)), random_state=SEED)["question"].tolist()
+    en_in = sq_a.sample(min(n_q, len(sq_a)), random_state=SEED)["question"].tolist()
+    en_out = sq_b.sample(min(n_q, len(sq_b)), random_state=SEED)["question"].tolist()
+    s_ce = Settings(dense_weight=w)
     data = {}
     for lang, idx, qin, qout in (("ar", ar_idx, ar_in, ar_out), ("en", en_idx, en_in, en_out)):
-        c_in, c_out = confidences(idx, qin, embedder, w), confidences(idx, qout, embedder, w)
-        y = np.r_[np.ones(len(c_in)), np.zeros(len(c_out))]
-        c = np.r_[c_in, c_out]
+        c = np.r_[confidences(idx, qin, embedder, w), confidences(idx, qout, embedder, w)]
+        ce = np.r_[et.ce_top(idx, qin, s_ce), et.ce_top(idx, qout, s_ce)] if with_ce else None
+        y = np.r_[np.ones(len(qin)), np.zeros(len(qout))]
         cal, test = train_test_split(np.arange(len(y)), test_size=0.5, stratify=y, random_state=SEED)
-        data[lang] = (y, c, cal, test)
-    y_cal = np.concatenate([data[k][0][data[k][2]] for k in data])
-    c_cal = np.concatenate([data[k][1][data[k][2]] for k in data])
+        data[lang] = (y, c, ce, cal, test)
+    y_cal = np.concatenate([data[k][0][data[k][3]] for k in data])
+    c_cal = np.concatenate([data[k][1][data[k][3]] for k in data])
+
+    def bal(pred_answer, y):
+        return ((pred_answer[y == 1]).mean() + (~pred_answer[y == 0]).mean()) / 2
+
     grid = np.unique(np.round(c_cal, 3))
-    bal = [((c_cal[y_cal == 1] >= t).mean() + (c_cal[y_cal == 0] < t).mean()) / 2 for t in grid]
-    thr = float(grid[int(np.argmax(bal))])
-    res = {"threshold": thr, "selection": "max balanced accuracy on the calibration half (AR+EN pooled)"}
-    for lang, (y, c, _cal, test) in data.items():
+    thr = float(grid[int(np.argmax([bal(c_cal >= t, y_cal) for t in grid]))])
+    res = {"threshold": thr, "selection": "max balanced accuracy on the calibration half (AR+EN pooled)",
+           "n_per_side": n_q}
+    if with_ce:
+        e_cal = np.concatenate([data[k][2][data[k][3]] for k in data])
+        best = (-1.0, thr, -99.0)
+        for t in np.unique(np.round(c_cal, 2)):
+            for u in np.round(np.arange(-6, 4.01, 0.25), 2):
+                b = bal((c_cal >= t) & (e_cal >= u), y_cal)
+                if b > best[0] + 1e-9:
+                    best = (b, float(t), float(u))
+        res["v2_threshold"], res["rerank_abstain"] = best[1], best[2]
+    for lang, (y, c, ce, _cal, test) in data.items():
         yt, ct = y[test], c[test]
         res[lang] = {"n_answerable_test": int(yt.sum()), "n_unanswerable_test": int((1 - yt).sum()),
                      "auroc": float(roc_auc_score(yt, ct)),
                      "answer_rate_on_answerable": float((ct[yt == 1] >= thr).mean()),
                      "abstain_rate_on_unanswerable": float((ct[yt == 0] < thr).mean())}
+        if with_ce:
+            et_ = ce[test]
+            ok = (ct >= res["v2_threshold"]) & (et_ >= res["rerank_abstain"])
+            res[lang]["v2"] = {"auroc_ce": float(roc_auc_score(yt, et_)),
+                               "answer_rate_on_answerable": float(ok[yt == 1].mean()),
+                               "abstain_rate_on_unanswerable": float((~ok[yt == 0]).mean())}
         log(f"  abstain {lang}: AUROC={res[lang]['auroc']:.3f} answer-rate={res[lang]['answer_rate_on_answerable']:.3f}"
-            f" abstain-rate={res[lang]['abstain_rate_on_unanswerable']:.3f} (thr={thr:.3f})")
+            f" abstain-rate={res[lang]['abstain_rate_on_unanswerable']:.3f} (thr={thr:.3f})"
+            + (f" | v2 {res[lang]['v2']}" if with_ce else ""))
     return res
 
 
@@ -318,18 +355,90 @@ def eval_ocr(arcd: pd.DataFrame, log) -> dict:
 
 
 # ---------------------------------------------------------------- report
+def _v1() -> dict:
+    path = REPORTS / "v1" / "metrics.json"
+    return json.loads(path.read_text("utf-8")) if path.exists() else {}
+
+
+def _f(x, pct: bool = False) -> str:
+    if x is None:
+        return "-"
+    return f"{x:.1%}" if pct else f"{x:.3f}"
+
+
+def summary_table(m: dict) -> list[dict]:
+    """Old vs new on the same test definitions. v1 = release 1.0.0 (reports/v1/metrics.json)."""
+    v1 = _v1()
+    r, a, ab = m["retrieval"], m["answers"], m["abstention"]
+    g = lambda d, *ks: _get(d, ks)  # noqa: E731
+    rows = [
+        ("ARCD retrieval MRR@10 (hybrid)", g(v1, "retrieval", "arcd", "hybrid", "mrr@10"), r["arcd"]["hybrid"]["mrr@10"],
+         f"ARCD validation, {r['arcd']['n_questions']} questions"),
+        ("ARCD retrieval MRR@10 (+ cross-encoder)", r["arcd"]["hybrid_subset"]["mrr@10"], r["arcd"]["rerank"]["mrr@10"],
+         f"first {r['arcd']['rerank_n']} ARCD questions; v1 column = hybrid on the same questions"),
+        ("SQuAD retrieval MRR@10 (+ cross-encoder)", r["squad"]["hybrid_subset"]["mrr@10"], r["squad"]["rerank"]["mrr@10"],
+         f"first {r['squad']['rerank_n']} SQuAD questions; v1 column = hybrid"),
+        ("ARCD answer contains gold", a["v1"]["arcd"]["answer_contains_gold"], a["v2"]["arcd"]["answer_contains_gold"],
+         f"{a['v2']['arcd']['n']} ARCD questions, same questions for both"),
+        ("SQuAD answer contains gold", a["v1"]["squad"]["answer_contains_gold"], a["v2"]["squad"]["answer_contains_gold"],
+         f"{a['v2']['squad']['n']} SQuAD questions"),
+        ("Median answer latency, SQuAD (s)", a["v1"]["squad"]["median_latency_s"], a["v2"]["squad"]["median_latency_s"],
+         "per question on CPU, index already built"),
+        ("Abstains on unanswerable (AR)", ab["ar"]["abstain_rate_on_unanswerable"], ab["ar"]["v2"]["abstain_rate_on_unanswerable"],
+         "held-out half; v1 = cosine only, v2 = cosine + cross-encoder"),
+        ("Answers when answerable (AR)", ab["ar"]["answer_rate_on_answerable"], ab["ar"]["v2"]["answer_rate_on_answerable"], "same"),
+        ("Abstains on unanswerable (EN)", ab["en"]["abstain_rate_on_unanswerable"], ab["en"]["v2"]["abstain_rate_on_unanswerable"], "same"),
+        ("Answers when answerable (EN)", ab["en"]["answer_rate_on_answerable"], ab["en"]["v2"]["answer_rate_on_answerable"], "same"),
+        ("Topic classification macro-F1", g(v1, "classification", "e5_lr", "macro_f1"), m["classification"]["e5_lr"]["macro_f1"],
+         "SANAD 7 classes, 700 test articles"),
+        ("OCR CER, scanned Arabic PDF", g(v1, "ocr", "scanned_arabic.pdf", "cer"), m["ocr"]["scanned_arabic.pdf"]["cer"],
+         "letters only, lower is better"),
+        ("Entities F1 (template set)", None, m["entities"]["overall"]["f1"], m["entities"]["set"]),
+        ("Comparison: modified clause found", None, m["comparison"]["recall"]["modified"], m["comparison"]["set"]),
+        ("Translation ar→en BLEU / chrF", None, f"{m['translation']['ar-en']['bleu']} / {m['translation']['ar-en']['chrf']}",
+         m["translation"]["dataset"]),
+        ("Translation en→ar BLEU / chrF", None, f"{m['translation']['en-ar']['bleu']} / {m['translation']['en-ar']['chrf']}",
+         m["translation"]["dataset"]),
+        ("Table questions exact match", None, m["tables"]["exact_match"], f"{m['tables']['n']} hand-written questions"),
+        ("Router accuracy", None, m["router"]["accuracy"], f"{m['router']['n']} hand-written questions"),
+        ("Business documents QA", None, m["business_qa"]["accuracy"], f"{m['business_qa']['n']} hand-written questions"),
+    ]
+    out = []
+    for name, old, new, note in rows:
+        out.append({"metric": name, "v1": old if isinstance(old, str) else (None if old is None else round(old, 3)),
+                    "v2": new if isinstance(new, str) else round(new, 3), "test set": note})
+    return out
+
+
+def _get(d: dict, ks: tuple):
+    for k in ks:
+        if not isinstance(d, dict) or k not in d:
+            return None
+        d = d[k]
+    return d
+
+
 def write_markdown(m: dict) -> None:
     r, a, ab, c, s, o = (m[k] for k in ("retrieval", "answers", "abstention", "classification", "safety", "ocr"))
     L = ["# Evaluation report", "",
          f"Generated by `scripts/evaluate.py` on {m['meta']['date']} (seed {SEED}, embedder `{m['meta']['embedder']}`, "
-         f"CPU, Python {m['meta']['python']}). Every number below is produced by that script; rerun it to reproduce.", "",
-         "## 1. Retrieval", "",
-         "Each context paragraph is one document; a question is a hit if its own paragraph is retrieved.", "",
-         "| Dataset | Method | Recall@1 | Recall@3 | Recall@5 | MRR@10 (95% CI) |", "|---|---|---|---|---|---|"]
+         f"CPU with {m['meta'].get('cpu_threads', '?')} ONNX threads, Python {m['meta']['python']}). Every number below "
+         "is produced by that script; rerun it to reproduce. Release 1.0.0 numbers are kept in `reports/v1/`.", "",
+         "## 0. Version 1 vs version 2", "",
+         "| Metric | v1 | v2 | Test set |", "|---|---|---|---|"]
+    for row in m["summary_table"]:
+        L.append(f"| {row['metric']} | {'-' if row['v1'] is None else row['v1']} | {row['v2']} | {row['test set']} |")
+    L += ["", "A dash means the feature did not exist in v1. v1 used the PyTorch E5 model; v2 uses the same model "
+          "exported to int8 ONNX (no PyTorch), plus the cross-encoder reranker.", "",
+          "## 1. Retrieval", "",
+          "Each context paragraph is one document; a question is a hit if its own paragraph is retrieved.", "",
+          "| Dataset | Method | Recall@1 | Recall@3 | Recall@5 | MRR@10 (95% CI) |", "|---|---|---|---|---|---|"]
     for ds in ("arcd", "squad"):
-        for mode in ("dense", "bm25", "hybrid_equal", "hybrid"):
+        for mode in ("dense", "bm25", "hybrid_equal", "hybrid", "hybrid_subset", "rerank"):
             x = r[ds][mode]
-            label = {"hybrid_equal": "hybrid, equal RRF", "hybrid": f"hybrid, tuned RRF (w={r[ds]['dense_weight']})"}
+            label = {"hybrid_equal": "hybrid, equal RRF", "hybrid": f"hybrid, tuned RRF (w={r[ds]['dense_weight']})",
+                     "hybrid_subset": f"hybrid, first {r[ds]['rerank_n']} q",
+                     "rerank": f"hybrid + cross-encoder, first {r[ds]['rerank_n']} q"}
             L.append(f"| {ds.upper()} ({r[ds]['n_questions']} q / {r[ds]['n_contexts']} paragraphs) | {label.get(mode, mode)} | "
                      f"{x['recall@1']:.3f} | {x['recall@3']:.3f} | {x['recall@5']:.3f} | {x['mrr@10']:.3f} "
                      f"({x['mrr@10_ci95'][0]:.3f}-{x['mrr@10_ci95'][1]:.3f}) |")
@@ -338,10 +447,12 @@ def write_markdown(m: dict) -> None:
         L.append(f"| ARCD | offline fallback: hashing char n-grams, {mode} | {x['recall@1']:.3f} | {x['recall@3']:.3f} | "
                  f"{x['recall@5']:.3f} | {x['mrr@10']:.3f} |")
     L += ["", "The RRF dense weight was chosen on ARCD **train** (a separate set of articles) from "
-          f"{list(WEIGHTS)}: MRR by weight {r['fusion_tuning_arcd_train']}. The test sets were not used for this choice.", "",
-          "Paired bootstrap of the MRR difference (tuned hybrid minus single retriever):", ""]
+          f"{list(WEIGHTS)}: MRR by weight {r['fusion_tuning_arcd_train']}. The test sets were not used for this choice. "
+          "The cross-encoder reorders the top 20 hybrid candidates; it is measured on a subset because it costs "
+          "about a second per question on CPU.", "",
+          "Paired bootstrap of the MRR difference:", ""]
     for ds in ("arcd", "squad"):
-        for k in ("hybrid_vs_dense", "hybrid_vs_bm25"):
+        for k in ("hybrid_vs_dense", "hybrid_vs_bm25", "rerank_vs_hybrid"):
             d = r[ds][k]
             L.append(f"- {ds.upper()} {k.replace('_', ' ')}: {d['mrr_diff']:+.3f} (95% CI {d['ci95'][0]:+.3f} to "
                      f"{d['ci95'][1]:+.3f})")
@@ -350,31 +461,37 @@ def write_markdown(m: dict) -> None:
           f"(95% CI {g['ci95'][0]:+.3f} to {g['ci95'][1]:+.3f})", "",
           "## 2. Extractive answers", "",
           "`answer contains gold` = the normalised gold answer span appears in the returned sentences. "
-          "`ceiling` = the gold span appears anywhere in the retrieved passages (the best an extractive "
-          "answer could do with this retrieval).", "",
-          "| Dataset | n | Answer contains gold (95% CI) | First citation = gold paragraph | Ceiling | p50 / p95 latency |",
-          "|---|---|---|---|---|---|"]
-    for ds in ("arcd", "squad"):
-        x = a[ds]
-        L.append(f"| {ds.upper()} | {x['n']} | {x['answer_contains_gold']:.3f} ({x['answer_contains_gold_ci95'][0]:.3f}-"
-                 f"{x['answer_contains_gold_ci95'][1]:.3f}) | {x['first_citation_is_gold_passage']:.3f} | "
-                 f"{x['gold_in_retrieved_context']:.3f} | {x['median_latency_s']:.2f}s / {x['p95_latency_s']:.2f}s |")
-    L += ["", "Latency is per question on CPU after the index is built. ARCD has only 234 paragraphs, so most "
-          "candidate sentences are already in the embedding cache after the first questions (p50 near zero); the "
-          "SQuAD figures (2,067 paragraphs) are closer to a cold start.",
+          "`ceiling` = the gold span appears anywhere in the retrieved passages. v1 settings: no reranking, "
+          "sentence chosen by E5 cosine. v2 settings: cross-encoder reranking, sentence chosen by the cross-encoder "
+          "with a small boost for the expected answer type (amount, date, duration).", "",
+          "| Settings | Dataset | n | Answer contains gold (95% CI) | First citation = gold paragraph | Ceiling | p50 / p95 latency |",
+          "|---|---|---|---|---|---|---|"]
+    for tag in ("v1", "v2"):
+        for ds in ("arcd", "squad"):
+            x = a[tag][ds]
+            L.append(f"| {tag} | {ds.upper()} | {x['n']} | {x['answer_contains_gold']:.3f} ({x['answer_contains_gold_ci95'][0]:.3f}-"
+                     f"{x['answer_contains_gold_ci95'][1]:.3f}) | {x['first_citation_is_gold_passage']:.3f} | "
+                     f"{x['gold_in_retrieved_context']:.3f} | {x['median_latency_s']:.2f}s / {x['p95_latency_s']:.2f}s |")
+    L += ["", "The accuracy gain costs latency: the cross-encoder reads every candidate passage and sentence.",
           "", "## 3. Abstention (hallucination control)", "",
-          f"Threshold on the best passage cosine: **{ab['threshold']:.3f}** ({ab['selection']}). "
-          "Reported on the held-out half. Unanswerable questions are real questions about topics that are "
-          "not in the indexed documents.", "",
-          "| Language | AUROC | Answers when answerable | Abstains when unanswerable | n test (ans / unans) |",
-          "|---|---|---|---|---|"]
+          "Unanswerable questions are real questions about topics that are not in the indexed documents. "
+          "Thresholds are chosen on a calibration half (max balanced accuracy, AR+EN pooled) and reported on the "
+          f"other half ({ab['n_per_side']} answerable + {ab['n_per_side']} unanswerable questions per language before the split).", "",
+          f"- v1: answer only if the best passage cosine ≥ **{ab['threshold']:.3f}**.",
+          f"- v2: answer only if cosine ≥ **{ab['v2_threshold']:.3f}** and the best cross-encoder logit ≥ "
+          f"**{ab['rerank_abstain']:.2f}**.", "",
+          "| Language | Rule | AUROC | Answers when answerable | Abstains when unanswerable | n test (ans / unans) |",
+          "|---|---|---|---|---|---|"]
     for lang in ("ar", "en"):
         x = ab[lang]
-        L.append(f"| {lang.upper()} | {x['auroc']:.3f} | {x['answer_rate_on_answerable']:.3f} | "
+        L.append(f"| {lang.upper()} | v1 cosine | {x['auroc']:.3f} | {x['answer_rate_on_answerable']:.3f} | "
                  f"{x['abstain_rate_on_unanswerable']:.3f} | {x['n_answerable_test']} / {x['n_unanswerable_test']} |")
+        v = x["v2"]
+        L.append(f"| {lang.upper()} | v2 cosine + cross-encoder | {v['auroc_ce']:.3f} (logit alone) | "
+                 f"{v['answer_rate_on_answerable']:.3f} | {v['abstain_rate_on_unanswerable']:.3f} | same |")
     if "abstention_hashing" in m:
         h = m["abstention_hashing"]
-        L += ["", f"With the offline hashing embedder the confidence signal is close to chance (AUROC AR "
+        L += ["", f"With the offline hashing embedder the confidence signal is weak (AUROC AR "
               f"{h['ar']['auroc']:.2f}, EN {h['en']['auroc']:.2f}), so that fallback is for tests and offline demos only."]
     L += ["", "## 4. Topic classification (SANAD, Arabic news, 7 classes)", "",
           f"Stratified 50/50 split of a {c['n_train'] + c['n_test']}-article sample; hyper-parameters by 5-fold CV on "
@@ -395,19 +512,51 @@ def write_markdown(m: dict) -> None:
           f"| Hard negatives AR / EN | {s['ar']['hard_negative_fp_rate']:.0%} / {s['en']['hard_negative_fp_rate']:.0%} flagged |",
           f"| Real Wikipedia sentences | {s['real_sentence_fp_rate']:.2%} flagged of {s['real_sentences']:,} |", "",
           "Missed attacks are mostly indirect requests addressed to \"the AI\" without override verbs. "
-          "They are the reason the scanner is only the first layer: in extractive mode the system never "
-          "executes text, and generated answers must pass a grounding check.", "",
+          "The scanner is only the first layer: in extractive mode the system never executes text.", "",
           "## 6. OCR (Tesseract 5, script-adaptive)", "",
           "| File | Pages | OCR pages | Character error rate | Time |", "|---|---|---|---|---|"]
     for f, x in o.items():
         L.append(f"| {f} | {x['pages']} | {x['ocr_pages']} | {x['cer']:.1%} | {x['seconds']}s |")
-    L += ["", "CER is measured after removing diacritics, punctuation and spaces (normalised letters only). "
-          "`arabic_topics.pdf` has a text layer, but LibreOffice wrote its lam-alef ligatures in reverse, "
-          "so the damaged-layer detector sends those pages to OCR.", "",
-          "## Not measured", "",
-          "- Summary quality: no reference summaries exist for user documents; summaries are extractive and page-cited.",
-          "- Generative (LLM) answers: optional and off by default; no free hosted LLM was used for evaluation.",
-          "- Keyword quality: no labelled keyword set for these documents.", ""]
+    L += ["", "CER is measured on normalised letters only (no diacritics, punctuation or spaces).", ""]
+    e, cp, tr, tb, ro, bq, rs = (m[k] for k in ("entities", "comparison", "translation", "tables", "router",
+                                                 "business_qa", "resources"))
+    L += ["## 7. Entity extraction", "", f"Test set: {e['set']}, {e['n_texts']} texts. It checks the rules "
+          "(formats, checksums, distractor numbers); it does not measure real-world variety.", "",
+          "| Type | Precision | Recall | F1 | Support |", "|---|---|---|---|---|"]
+    for t, x in e["per_type"].items():
+        L.append(f"| {t} | {x['precision']:.3f} | {x['recall']:.3f} | {x['f1']:.3f} | {x['support']} |")
+    L += [f"| **All** | {e['overall']['precision']:.3f} | {e['overall']['recall']:.3f} | {e['overall']['f1']:.3f} | |", "",
+          "Organisation and person names are not in this table: there is no labelled Arabic set for them here, "
+          "so they are shown in the app for human review before export.", "",
+          "## 8. Document comparison", "",
+          f"{cp['n_variants']} variants of `{cp['base']}`; {cp['set']}.", "",
+          "| Planted edit | Found |", "|---|---|"]
+    for k, v in cp["recall"].items():
+        L.append(f"| {k} | {v:.1%} |")
+    L += [f"| spurious changes per comparison | {cp['spurious_changes_per_comparison']} |", "",
+          "## 9. Translation (OPUS-MT, int8 ONNX, greedy decoding)", "", f"{tr['dataset']}. {tr['note']}", "",
+          "| Direction | BLEU | chrF | ms / sentence |", "|---|---|---|---|"]
+    for k in ("ar-en", "en-ar"):
+        L.append(f"| {k} | {tr[k]['bleu']} | {tr[k]['chrf']} | {tr[k]['ms_per_sentence']} |")
+    L += ["", "## 10. Table questions and routing", "",
+          f"- Table questions: {tb['exact_match']:.0%} exact match on {tb['n']} {tb['set']}; pandas and DuckDB "
+          f"agreed on {tb['pandas_duckdb_agreement']:.0%}.",
+          f"- Router: {ro['accuracy']:.1%} on {ro['n']} questions ({ro['set']}). Errors: "
+          + ("; ".join(f"\"{x['question']}\" → {x['got']} (expected {x['expected']})" for x in ro["errors"]) or "none") + ".",
+          "", "## 11. Business documents (end-to-end)", "",
+          f"{bq['set']}. {sum(x['correct'] for x in bq['cases'])}/{bq['n']} correct.", "",
+          "| Question | Expected | Correct | Answer (start) |", "|---|---|---|---|"]
+    for x in bq["cases"]:
+        ans = x["answer"][:90].replace("|", "/").replace("\n", " ")
+        L.append(f"| {x['question']} | {x['expected']} | {'yes' if x['correct'] else 'no'} | {ans} |")
+    L += ["", "## 12. Resources (fresh process)", "", "| Measure | Value |", "|---|---|"]
+    for k, v in rs.items():
+        L.append(f"| {k} | {v} |")
+    L += ["", "## Not measured", "",
+          "- Summary and brief quality: no reference summaries exist for user documents; summaries are extractive and page-cited.",
+          "- Contract risk flags: checked on the bundled samples only; no labelled contract set.",
+          "- Generative (LLM) answers: optional and off by default; no hosted LLM was used.",
+          "- Knowledge-map relations: co-occurrence only, not relation extraction.", ""]
     (REPORTS / "evaluation.md").write_text("\n".join(L), encoding="utf-8")
 
 
@@ -419,7 +568,8 @@ def main() -> int:
     if args.report_only:
         write_markdown(json.loads((REPORTS / "metrics.json").read_text("utf-8")))
         return 0
-    n_sq, n_ans, n_ab = (200, 60, 150) if args.quick else (1000, 400, 500)
+    # questions: SQuAD retrieval, answers per config, abstention per side and language, reranked retrieval
+    n_sq, n_ans, n_ab, n_rr = (200, 40, 60, 60) if args.quick else (1000, 200, 150, 300)
     REPORTS.mkdir(exist_ok=True)
     log = print
     arcd_val = pd.read_parquet(EVAL / "arcd_val.parquet")
@@ -428,39 +578,64 @@ def main() -> int:
     emb = get_embedder("e5")
     settings = Settings()
     m: dict = {"meta": {"date": time.strftime("%Y-%m-%d"), "embedder": emb.name, "seed": SEED,
-                        "python": platform.python_version(), "quick": args.quick}}
+                        "python": platform.python_version(), "quick": args.quick, "cpu_threads": _threads()}}
     t0 = time.time()
-    log("[1/6] retrieval")
+    log("[1/12] retrieval")
     w, w_scores = tune_dense_weight(arcd_train, emb, log)
-    r_ar, idx_ar, q_ar, _ = eval_retrieval("ARCD", arcd_val, "ar", emb, 10_000, log, w)
-    r_sq, idx_sq, q_sq, _ = eval_retrieval("SQuAD", squad, "en", emb, n_sq, log, w)
+    r_ar, idx_ar, q_ar, _ = eval_retrieval("ARCD", arcd_val, "ar", emb, 10_000, log, w, n_rr)
+    r_sq, idx_sq, q_sq, _ = eval_retrieval("SQuAD", squad, "en", emb, n_sq, log, w, n_rr)
     hashing = get_embedder("hashing")
     w_h, _ = tune_dense_weight(arcd_train, hashing, log)
     r_h, _, _, _ = eval_retrieval("ARCD-h", arcd_val, "ar", hashing, 10_000, log, w_h)
     m["retrieval"] = {"arcd": r_ar, "squad": r_sq, "hashing": {"dense": r_h["dense"], "hybrid": r_h["hybrid"]},
                       "fusion_tuning_arcd_train": w_scores}
-    log("[2/6] answers")
-    s0 = Settings(abstain_threshold=0.0, dense_weight=w)  # answer everything; abstention is evaluated separately
-    m["answers"] = {"arcd": eval_answers("ARCD", idx_ar, q_ar, s0, n_ans if args.quick else 10_000, log),
-                    "squad": eval_answers("SQuAD", idx_sq, q_sq, s0, n_ans, log)}
-    log("[3/6] abstention")
-    m["abstention"] = eval_abstention(emb, arcd_val, arcd_train, squad, n_ab, log, w)
-    ab_h = eval_abstention(hashing, arcd_val, arcd_train, squad, n_ab, log, w_h)
-    m["abstention_hashing"] = ab_h
-    log("[4/6] classification")
+    log("[2/12] answers: v1 settings (no rerank, cosine sentence choice) vs v2 (rerank + cross-encoder choice)")
+    # answer everything; abstention is evaluated separately
+    s_v1 = Settings(abstain_threshold=0.0, dense_weight=w, rerank="0", answer_selector="bi")
+    s_v2 = Settings(abstain_threshold=0.0, dense_weight=w, rerank="1", answer_selector="ce", rerank_abstain=-99.0)
+    m["answers"] = {}
+    for tag, st_ in (("v1", s_v1), ("v2", s_v2)):
+        m["answers"][tag] = {"arcd": eval_answers(f"ARCD {tag}", idx_ar, q_ar, st_, n_ans, log),
+                             "squad": eval_answers(f"SQuAD {tag}", idx_sq, q_sq, st_, n_ans, log)}
+    log("[3/12] abstention")
+    m["abstention"] = eval_abstention(emb, arcd_val, arcd_train, squad, n_ab, log, w, with_ce=True)
+    m["abstention_hashing"] = ab_h = eval_abstention(hashing, arcd_val, arcd_train, squad, n_ab, log, w_h)
+    log("[4/12] classification")
     m["classification"] = eval_classification(emb, log)
-    log("[5/6] safety")
+    log("[5/12] safety")
     m["safety"] = eval_safety([arcd_val, arcd_train, squad], log)
-    log("[6/6] ocr")
+    log("[6/12] ocr")
     m["ocr"] = eval_ocr(arcd_val, log)
-    m["meta"]["seconds"] = round(time.time() - t0)
-    (REPORTS / "metrics.json").write_text(json.dumps(m, ensure_ascii=False, indent=2), encoding="utf-8")
-    cal = {emb.name: {"threshold": m["abstention"]["threshold"], "dense_weight": w},
+    log("[7/12] entities")
+    m["entities"] = et.eval_entities(log)
+    log("[8/12] comparison")
+    m["comparison"] = et.eval_compare(log)
+    log("[9/12] translation")
+    m["translation"] = et.eval_translation(log, 100 if args.quick else 200)
+    log("[10/12] tables and routing")
+    m["tables"] = et.eval_tables(log)
+    m["router"] = et.eval_router(log)
+    cal = {emb.name: {"threshold": m["abstention"]["v2_threshold"], "dense_weight": w,
+                      "rerank_abstain": m["abstention"]["rerank_abstain"],
+                      "threshold_without_rerank": m["abstention"]["threshold"]},
            hashing.name: {"threshold": ab_h["threshold"], "dense_weight": w_h}}
     (REPORTS / "calibration.json").write_text(json.dumps(cal, indent=2), encoding="utf-8")
+    log("[11/12] business documents (uses the calibration just written)")
+    m["business_qa"] = et.eval_business_qa(log)
+    log("[12/12] resources (fresh process)")
+    m["resources"] = et.eval_resources(log)
+    m["meta"]["seconds"] = round(time.time() - t0)
+    m["summary_table"] = summary_table(m)
+    (REPORTS / "metrics.json").write_text(json.dumps(m, ensure_ascii=False, indent=2, default=float), encoding="utf-8")
     write_markdown(m)
     log(f"done in {m['meta']['seconds']}s; settings default top_k={settings.top_k}")
     return 0
+
+
+def _threads() -> int:
+    from arabicdoc.models import threads
+
+    return threads()
 
 
 if __name__ == "__main__":

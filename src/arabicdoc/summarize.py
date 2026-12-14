@@ -13,7 +13,7 @@ import numpy as np
 
 from .ingest import Document
 from .safety import scan_text
-from .text import split_sentences
+from .text import by_line, page_units
 
 
 @dataclass
@@ -39,8 +39,8 @@ def mmr(vectors: np.ndarray, target: np.ndarray, n: int, lam: float = 0.7) -> li
 
 
 def summarize(doc: Document, embedder, n_sentences: int = 5, max_candidates: int = 400) -> list[SummaryLine]:
-    sents = [(s, p.number) for p in doc.pages for s in split_sentences(p.text)
-             if 30 <= len(s) <= 500 and not scan_text(s).flagged]
+    sents = [(s, p.number) for p in doc.pages for s in page_units(p.text, by_line(doc, p))
+             if 30 <= len(s) <= 500 and " | " not in s and not scan_text(s).flagged]
     if not sents:
         return []
     if len(sents) > max_candidates:  # keep it fast on long documents: evenly spaced sample

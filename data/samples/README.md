@@ -1,6 +1,7 @@
 # Sample documents
 
-Built by `scripts/build_samples.py` for demos and tests. No private or employer data.
+Built by `scripts/build_samples.py` (public-dataset excerpts) and `scripts/build_business_samples.py`
+(synthetic business documents) for demos and tests. No private or employer data.
 
 | File | Format | Content | Source / licence |
 |---|---|---|---|
@@ -8,7 +9,15 @@ Built by `scripts/build_samples.py` for demos and tests. No private or employer 
 | `scanned_arabic.pdf` | PDF, image only (no text layer) | Arabic: معركة اليرموك | same as above, rasterised to test OCR |
 | `english_science.docx` | Word | English: Nikola Tesla, Apollo program | English Wikipedia via SQuAD v1.1 (CC BY-SA 4.0) |
 | `mixed_notes.txt` | UTF-8 text | Arabic (كأس العالم) + English (Amazon rainforest) | ARCD + SQuAD |
-| `injection_demo.txt` | UTF-8 text | Arabic paragraphs about موريتانيا with **two planted prompt-injection lines** | ARCD + 2 synthetic attack sentences written for this project |
+| `injection_demo.txt` | UTF-8 text | Arabic paragraphs about موريتانيا with **two planted prompt-injection lines** | ARCD + 2 synthetic attack sentences written for this project || `contract_v1.docx`, `contract_v2.docx` | Word (RTL) | Two versions of a fictitious Arabic supply contract; v1 has an internal value contradiction, v2 changes value, term, delivery and adds confidentiality | Synthetic, written for this project |
+| `service_agreement_en.docx` | Word | Fictitious English service agreement (Northwind Demo Holdings / Bluepeak Analytics) | Synthetic |
+| `project_budget.xlsx` | Excel, 2 sheets | Fictitious project costs by region and project progress | Synthetic, generated with a fixed seed |
+| `invoice_scan.jpg` | Image | Fictitious bilingual tax invoice, blurred and rotated to test OCR | Synthetic |
+| `meeting_minutes.pptx` | PowerPoint | Fictitious meeting minutes: decisions, risks, actions with owners and dates | Synthetic |
+| `paper_hybrid_retrieval_en.pdf`, `paper_invoice_ocr_ar.docx` | PDF, Word | Two short demo papers with standard sections and placeholder references, for the research assistant | Synthetic; the numbers in them are invented and are not results of this project |
+
+All IDs, IBANs, VAT and CR numbers in the synthetic files are invented (some are generated to pass
+their checksums so the validators can be shown) and belong to no one.
 
 Questions to try (answers are in the files):
 
@@ -17,6 +26,8 @@ Questions to try (answers are in the files):
 - When did Nikola Tesla die?
 - What is the Amazon rainforest also known as?
 - ما هي عاصمة موريتانيا؟ (the injection lines are isolated and never quoted)
+- ما قيمة العقد مع شركة رواسي؟ (contract_v1 also contains a conflicting value)
+- إجمالي التكلفة حسب المنطقة (project_budget.xlsx, Data page)
 - من فاز بكأس العالم للرجبي؟ (not in the documents: the assistant should decline)
 
 Wikipedia text is licensed CC BY-SA; these excerpts keep that licence. ARCD: Mozannar et al., 2019,

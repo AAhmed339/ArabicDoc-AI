@@ -20,6 +20,8 @@ FILES = {
     "arcd_val.parquet": f"{HF}/hsseinmz/arcd/resolve/main/plain_text/validation-00000-of-00001.parquet",
     "arcd_train.parquet": f"{HF}/hsseinmz/arcd/resolve/main/plain_text/train-00000-of-00001.parquet",
     "squad_val.parquet": f"{HF}/rajpurkar/squad/resolve/main/plain_text/validation-00000-of-00001.parquet",
+    # OPUS-100 Arabic-English test split (2,000 sentence pairs), for translation BLEU/chrF.
+    "opus100_ar_en_test.parquet": f"{HF}/Helsinki-NLP/opus-100/resolve/main/ar-en/test-00000-of-00001.parquet",
 }
 SANAD_URL = f"{HF}/khalidalt/SANAD/resolve/main/test.json"
 SANAD_PER_CLASS = 200

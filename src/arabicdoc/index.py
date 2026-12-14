@@ -1,8 +1,10 @@
-"""Hybrid index: FAISS (dense, cosine via inner product on L2-normalised vectors) + BM25 (sparse).
+"""Hybrid index: dense (exact cosine on L2-normalised E5 vectors, numpy) + BM25 (sparse).
 
 Fusion uses Reciprocal Rank Fusion (RRF, k=60), which needs no score calibration between
-the two retrievers. The dense cosine of the best hit is kept separately because the
-abstention rule in qa.py uses it as a "is this in my documents at all?" signal.
+the two retrievers. An exact flat scan is used on purpose: a session holds at most a few
+thousand chunks, where a matrix-vector product takes about a millisecond. The dense cosine of
+the best hit is kept separately because the abstention rule in qa.py uses it as an
+"is this in my documents at all?" signal.
 """
 
 from __future__ import annotations
@@ -13,7 +15,6 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-import faiss
 import numpy as np
 
 from .chunking import Chunk
@@ -84,8 +85,8 @@ class HybridIndex:
         self.dim = embedder.dim
         self.chunks: list[Chunk] = []
         self.vectors = np.zeros((0, self.dim), dtype="float32")
-        self.faiss = faiss.IndexFlatIP(self.dim)
         self.bm25 = BM25(normalize=normalize)
+        self.contextual = True  # embed "file | section" header with each chunk
 
     def __len__(self) -> int:
         return len(self.chunks)
@@ -94,27 +95,24 @@ class HybridIndex:
         if not chunks:
             return
         if vectors is None:
-            vectors = self.embedder.embed_passages([c.text for c in chunks])
+            vectors = self.embedder.embed_passages(
+                [f"{c.context}\n{c.text}" if self.contextual else c.text for c in chunks])
         vectors = np.ascontiguousarray(vectors, dtype="float32")
         self.chunks.extend(chunks)
         self.vectors = np.vstack([self.vectors, vectors])
-        self.faiss.add(vectors)
         self.bm25.add([c.text for c in chunks])
 
     def doc_ids(self) -> list[str]:
         return list(dict.fromkeys(c.doc_id for c in self.chunks))
 
     def delete_doc(self, doc_id: str) -> int:
-        """Remove a document's chunks and vectors completely (FAISS flat index is rebuilt)."""
+        """Remove a document's chunks, vectors and BM25 postings completely."""
         pos = {i for i, c in enumerate(self.chunks) if c.doc_id == doc_id}
         if not pos:
             return 0
         keep = [i for i in range(len(self.chunks)) if i not in pos]
         self.chunks = [self.chunks[i] for i in keep]
         self.vectors = self.vectors[keep]
-        self.faiss = faiss.IndexFlatIP(self.dim)
-        if len(keep):
-            self.faiss.add(np.ascontiguousarray(self.vectors))
         self.bm25.remove(pos)
         return len(pos)
 

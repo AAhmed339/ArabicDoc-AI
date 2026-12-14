@@ -18,8 +18,9 @@ from .service import DocumentLibrary
 app = FastAPI(
     title="ArabicDoc-AI API",
     version=__version__,
-    description="Upload Arabic/English PDF, DOCX and TXT files, then ask questions and get answers with "
-    "file and page citations. Also: summaries, keywords and topic classification. Fully local by default.",
+    description="Upload Arabic/English documents (PDF, Word, Excel, PowerPoint, text, images), then ask questions "
+    "and get answers with file and page citations. Also: briefs, entities, contract review, version comparison, "
+    "translation, keywords and topic classification. Fully local by default.",
 )
 _LIB: DocumentLibrary | None = None
 
@@ -125,3 +126,40 @@ def keywords(doc_id: str, top_n: int = Query(10, ge=1, le=30)) -> dict:
 @app.get("/documents/{doc_id}/classification", tags=["analysis"], dependencies=[Depends(require_key)])
 def classification(doc_id: str) -> dict:
     return {"doc_id": doc_id, **_known(doc_id).classify(doc_id)}
+
+
+@app.get("/documents/{doc_id}/brief", tags=["analysis"], dependencies=[Depends(require_key)])
+def brief(doc_id: str, level: str = Query("detailed", pattern="^(quick|detailed|executive)$")) -> dict:
+    """Extractive brief: key points, decisions, risks, actions and recommendations, each with its page."""
+    return _known(doc_id).brief(doc_id, level).to_dict()
+
+
+@app.get("/documents/{doc_id}/entities", tags=["analysis"], dependencies=[Depends(require_key)])
+def entities(doc_id: str) -> dict:
+    """Dates (Gregorian and Hijri), amounts, IDs (checksum-validated), IBANs, organisations, people..."""
+    return {"doc_id": doc_id, "entities": [asdict(e) for e in _known(doc_id).entities(doc_id)]}
+
+
+@app.get("/documents/{doc_id}/contract", tags=["analysis"], dependencies=[Depends(require_key)])
+def contract(doc_id: str) -> dict:
+    """Parties, term, value, obligations and risk flags. A review aid, not legal advice."""
+    return _known(doc_id).contract(doc_id).to_dict()
+
+
+@app.get("/compare", tags=["analysis"], dependencies=[Depends(require_key)])
+def compare(doc_a: str, doc_b: str) -> dict:
+    """Added, removed and modified clauses between two versions, with the values that changed."""
+    _known(doc_a)
+    return _known(doc_b).compare(doc_a, doc_b).to_dict()
+
+
+class TranslateIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=20_000)
+    target: str = Field(..., pattern="^(ar|en)$")
+
+
+@app.post("/translate", tags=["analysis"], dependencies=[Depends(require_key)])
+def translate(body: TranslateIn) -> dict:
+    """Sentence-by-sentence Arabic<->English translation with local OPUS-MT models."""
+    pairs = get_library().translate(body.text, body.target)
+    return {"target": body.target, "sentences": [{"source": s, "translation": t} for s, t in pairs]}
