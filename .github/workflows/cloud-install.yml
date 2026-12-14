@@ -1,0 +1,33 @@
+name: Cloud install check
+# Mimics Streamlit Community Cloud: a clean Python 3.12 environment, dependencies installed with uv
+# from requirements.txt or pyproject.toml (whichever the platform picks), then one real app run.
+on:
+  push:
+    branches: [main]
+    paths: ["requirements.txt", "pyproject.toml", "packages.txt", "app/**", "src/**", ".github/workflows/cloud-install.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install-and-run:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [requirements.txt, pyproject.toml]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install from ${{ matrix.source }} into a clean Python 3.12 venv
+        run: |
+          uv venv --python 3.12 .cloudenv
+          uv pip install --python .cloudenv/bin/python -r ${{ matrix.source }}
+      - name: Run the app once (Streamlit AppTest)
+        run: |
+          .cloudenv/bin/python - <<'PY'
+          from streamlit.testing.v1 import AppTest
+          at = AppTest.from_file("app/streamlit_app.py", default_timeout=600).run()
+          errors = [e.value for e in at.exception]
+          print("exceptions:", errors)
+          raise SystemExit(1 if errors else 0)
+          PY
