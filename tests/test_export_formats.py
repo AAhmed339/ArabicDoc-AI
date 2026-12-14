@@ -2,10 +2,10 @@ import io
 import zipfile
 
 import pytest
+from conftest import AR_TEXT
 
 from arabicdoc.export import Report, export, to_csv
 from arabicdoc.ingest import IngestError, load_document
-from tests.conftest import AR_TEXT
 
 REP = Report("تقرير تجريبي", "ar", {"الملف": "x.pdf"}).add(
     "الملخص", ["بلغت قيمة العقد 2,400,000 ريال."], ["بند أول"], [["النوع", "القيمة"], ["مبلغ", "=1+1"]])
