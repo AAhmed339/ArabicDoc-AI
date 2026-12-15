@@ -205,4 +205,8 @@ two facts. The fixes are general rules with their own tests; no evaluation quest
 - Live check after deploy (app woken from sleep): phone AR 5/5 correct, no page errors. Desktop EN found the
   invoice IBAN misread by OCR as "$A…" (fixed: OCR-confusion correction under mod-97) and a Latin-script
   company name that does not match the Arabic name (documented as a limitation).
-- Tests: 76 pass; ruff clean.
+- Tests: 76 pass; ruff clean. CI and the clean-install check pass on all three v2.1 commits.
+- Deployment status: the live app runs commit 3fdbc55 (all v2.1 features above, checked live). The two later
+  commits (dd59363 OCR-corrected IBAN; fb5648c trace note for follow-up scoping) were pushed to `main`, but the
+  app had not picked them up after about 45 minutes of polling, so the invoice-IBAN follow-up is fixed in the
+  repository and not yet verified live. Owner action if it stays old: share.streamlit.io → the app → Reboot.
