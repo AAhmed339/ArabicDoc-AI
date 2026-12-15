@@ -61,8 +61,8 @@ same questions in the same script.
 | Arabic answer contains the gold span | 0.690 | **0.765** | ARCD, 200 questions |
 | English answer contains the gold span | 0.840 | **0.900** | SQuAD, 200 questions |
 | Declines off-topic questions, AR / EN | 0.733 / 0.973 | **0.853 / 1.000** | held-out half, 75 + 75 per language (balanced policy) |
-| Declines when the answer paragraph is missing, AR / EN | 0.440 / 0.467 | **0.827 / 0.773** | hard negatives, test half (strict policy) |
-| Declines SQuAD 2.0 unanswerable questions | 0.420 | **0.487** | 150 + 150, articles not used for calibration (strict) |
+| Declines when the answer paragraph is missing, AR / EN | 0.440 / 0.467 | **0.827 / 0.760** | hard negatives, test half (strict policy) |
+| Declines SQuAD 2.0 unanswerable questions | 0.420 | **0.507** | 150 + 150, articles not used for calibration (strict) |
 | Answered and correct, answerable, AR / EN | 0.600 / 0.787 | 0.587 / 0.720 | strict policy; balanced: 0.667 / 0.800 |
 | Median answer time, SQuAD | 0.13 s | 1.11 s | CPU, index built |
 | Topic classification macro-F1 | 0.923 | 0.916 | SANAD, 7 classes, 700 articles |
@@ -76,7 +76,7 @@ New in v2, measured on the sets described in the report:
 
 | Feature | Result | Set |
 |---|---|---|
-| Held-out business questions | **28 / 32** | 5 new documents and 32 questions written before the run, never used for tuning |
+| Held-out business questions | **28 / 32** (first, independent run) | 5 new documents and 32 questions written before the run; its errors then led to general fixes (30/32 after, not independent) |
 | Identifier questions (VAT, IBAN, CR, e-mail, phone) | 6 / 7, both absent identifiers declined | part of the held-out set |
 | Two-step questions naming a party | 8 / 8 | part of the held-out set |
 | End-to-end business questions | 11 / 12 | 13 sample documents |
@@ -96,10 +96,10 @@ What the numbers do not say:
   The live check then showed that OCR had read the invoice IBAN as "$A44…"; IBAN country codes are now
   corrected for common OCR confusions, and kept only if the mod-97 check passes. These three fixes came after
   the full evaluation run, so the other numbers above do not include them.
-- Later general additions, also not in the full run: a question that depends on a number (year, amount) found in
+- Later general additions (included in the final run of 2026-12-15, 62 min): a question that depends on a number (year, amount) found in
   no retrieved passage is declined (on SQuAD 2.0 this check fires for 139 of 5,945 unanswerable and 8 of 5,928
-  answerable questions); cross-script names for identifier questions. Same held-out questions afterwards:
-  30/32 (strict), not independent.
+  answerable questions); cross-script names for identifier questions. The held-out set now scores 30/32
+  (strict), which is not independent: 28/32 was the first run.
 - Strict still answers one near-miss (the 2022 World Cup winner, from a text that lists earlier winners), and
   declines two answerable held-out questions. Balanced answers both of those but also two questions whose
   answer is absent.

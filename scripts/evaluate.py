@@ -410,7 +410,7 @@ def summary_table(m: dict) -> list[dict]:
     if "heldout_qa" in m:
         h = m["heldout_qa"]
         rows.append(("Held-out business QA (new documents)", None, h["accuracy"],
-                     f"{h['n']} questions over {h['documents']} documents, written before the run"))
+                     f"{h['n']} questions over {h['documents']} documents; first run 28/32 was independent, later runs are not"))
     v21 = m.get("abstention_v21", {})
     for lang in ("ar", "en"):
         if lang in v21:
