@@ -246,12 +246,12 @@ def run(lib, question: str, doc_ids: list[str] | None = None, history: list[str]
     with _Timer(trace, "rewrite") as t:
         rq = rewrite(question, history or [])
         t.detail = "follow-up: searched with previous question" if rq != question else "standalone question"
-    qscope = scope
-    if rq != question and prev_docs:
-        narrowed = [d for d in prev_docs if d in set(scope)]
-        if narrowed:
-            qscope = narrowed
-            t.detail += f"; scoped to {len(narrowed)} document(s) cited in the previous answer"
+        qscope = scope
+        if rq != question and prev_docs:
+            narrowed = [d for d in prev_docs if d in set(scope)]
+            if narrowed:
+                qscope = narrowed
+                t.detail += f"; scoped to {len(narrowed)} document(s) cited in the previous answer"
     with _Timer(trace, "retrieve + answer") as t:
         ans = lib.ask(question, doc_ids=qscope or None, use_llm=use_llm, retrieval_query=rq)
         if qscope is not scope and not ans.answered:  # the follow-up is about something else after all
