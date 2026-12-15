@@ -1,6 +1,6 @@
 # Progress log: five-project portfolio
 
-Last updated: 2026-12-11. A copy of this file is placed in every project repository.
+Last updated: 2026-12-15. A copy of this file is placed in every project repository.
 
 ## Blockers needing the owner
 
@@ -187,3 +187,22 @@ Update 2026-12-14 (night):
 - Fixes from the checks: home KPI showed the v1 abstention rate; contract flags quoted clause headings;
   chat viewer kept the previous document; Arabic headers on the evaluation table.
 - Media: 26 screenshots (EN/AR desktop, phones), 116 s 1080p MP4, 36 s cut, GIF, cover and thumbnail.
+
+## ArabicDoc-AI v2.1 — 2026-12-15
+
+Goal of this round: identifier (VAT) extraction, declining when the answer is absent, and questions that join
+two facts. The fixes are general rules with their own tests; no evaluation question was special-cased.
+
+- `grounding.py`: identifier questions answered only from validated values; entity anchors for questions that
+  name a party; names absent from the documents. Tokenizer no longer keeps Arabic punctuation inside words.
+- Strict answer policy (default): logistic model over the chosen-sentence score, passage score, cosine and
+  unknown names, trained with hard negatives (answer paragraph removed). Balanced (v2) policy behind a switch.
+- Evaluation run (68 min): hard negatives declined AR 0.64 → 0.83, EN 0.61 → 0.77; SQuAD 2.0 unanswerable
+  declined 0.21 → 0.49; correct answers −8 points in each language. Business QA 11/12.
+- Held-out set (5 new documents, 32 questions written before the run): 28/32. Two general faults it exposed were
+  fixed afterwards (order-number cue; table routing on a single shared word); re-run 29/32 strict, 30/32
+  balanced, labelled as not independent.
+- Live check after deploy (app woken from sleep): phone AR 5/5 correct, no page errors. Desktop EN found the
+  invoice IBAN misread by OCR as "$A…" (fixed: OCR-confusion correction under mod-97) and a Latin-script
+  company name that does not match the Arabic name (documented as a limitation).
+- Tests: 76 pass; ruff clean.

@@ -179,14 +179,14 @@ def _field_answer(question, lang, ftype, usable, hits, conf, warnings, rq, reran
     from .grounding import find_fields
 
     sig = {"field": ftype, "cosine": round(conf, 4), "unknown_name": float(bool(unknown))}
-    found: list[tuple[str, str, Hit]] = []
+    found: list[tuple[str, str, Hit, str]] = []
     if not unknown:
         for h in usable[:FIELD_TOP]:
             for e in find_fields(h.chunk.text, ftype, h.chunk.page):
-                if all(e.value != v for v, _, _ in found):
+                if all(e.value != v for v, _, _, _ in found):
                     unit = next((u for line in h.chunk.text.split("\n") for u in split_sentences(line) if e.text in u),
                                 e.context or e.text)
-                    found.append((e.value, unit.strip(), h))
+                    found.append((e.value, unit.strip(), h, e.text))
             if len(found) >= 2:
                 break
     sig["values"] = len(found)
@@ -195,12 +195,14 @@ def _field_answer(question, lang, ftype, usable, hits, conf, warnings, rq, reran
                       retrieval_query=rq, reranked=reranked, signals=sig)
     tags: dict[str, str] = {}
     citations, parts = [], []
-    for _value, unit, h in found[:2]:
+    for value, unit, h, raw in found[:2]:
         key = f"{h.chunk.doc_id}:{h.chunk.page}"
         if key not in tags:
             tags[key] = f"S{len(tags) + 1}"
             citations.append(Citation(tags[key], h.chunk.doc_id, h.chunk.filename, h.chunk.page, unit, h.score))
         parts.append(f"{unit} [{tags[key]}]")
+        if raw.replace(" ", "").upper() != value.upper():  # e.g. an OCR misreading fixed under a checksum
+            parts.append(f"({'القيمة بعد تصحيح خطأ القراءة الضوئية والتحقق من صحتها' if lang == 'ar' else 'value after correcting an OCR misreading, checksum verified'}: {value})")
     return Answer(question, " ".join(parts), True, "field", conf, citations, hits, warnings, rq, reranked, signals=sig)
 
 

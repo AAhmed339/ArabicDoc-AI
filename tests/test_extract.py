@@ -48,3 +48,12 @@ def test_durations_and_percentages():
     d = values(t, "DURATION")
     assert "12 months" in d and "24 months" in d
     assert "1.0%" in values(t, "PERCENT")
+
+
+def test_iban_ocr_country_code_is_corrected_only_with_valid_checksum():
+    from arabicdoc.extract import extract_entities
+
+    ok = [e for e in extract_entities("السداد إلى الآيبان $A4420000001234567891234", 1) if e.type == "IBAN"]
+    assert [e.value for e in ok] == ["SA4420000001234567891234"]
+    bad = [e for e in extract_entities("السداد إلى $A4420000001234567891235", 1) if e.type == "IBAN"]
+    assert bad == []

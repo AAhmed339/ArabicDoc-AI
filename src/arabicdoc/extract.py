@@ -149,6 +149,10 @@ _RX_EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
 _RX_URL = re.compile(r"\bhttps?://[^\s<>\"')\]]+|\bwww\.[^\s<>\"')\]]+", re.I)
 _RX_PHONE = re.compile(r"(?<![\d+])(?:(?:\+|00)966[\s-]?|0)(?:5\d|1[1-7])(?:[\s-]?\d){7}(?!\d)|(?<![\d])9200(?:[\s-]?\d){5}(?!\d)|(?<![\d+])\+(?!966)\d{1,3}[\s-]?\(?\d{1,4}\)?(?:[\s-]?\d{2,4}){2,4}(?!\d)")
 _RX_IBAN = re.compile(r"\b([A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,4})?)\b")
+# OCR often reads the country code of an IBAN wrongly ("$A44..." for "SA44..."). Such candidates are
+# corrected and kept only if the corrected value passes the mod-97 check.
+_RX_IBAN_OCR = re.compile(r"(?<![A-Za-z0-9])([A-Z$5][A-Z$51]\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,4})?)(?![A-Za-z0-9])")
+_OCR_LETTER = {"$": "S", "5": "S", "1": "I"}
 _RX_ID = re.compile(r"(?<!\d)([12]\d{9})(?!\d)")
 _RX_VAT = re.compile(r"(?<!\d)(3\d{13}3)(?!\d)")
 _RX_CR = re.compile(r"(?:(?:ال)?سجل(?:\s+(?:ال)?تجاري)?|س\.ت|C\.?R\.?|Commercial\s+Registration)(?:\s*(?:رقم|No\.?|Number|#|:))*\s*:?\s*(\d{10})(?!\d)", re.I)
@@ -281,6 +285,13 @@ def extract_entities(text: str, page: int = 1) -> list[Entity]:
     for m in _RX_IBAN.finditer(t):
         if iban_ok(m.group(1)):
             add("IBAN", m.start(1), m.end(1), m.group(1).replace(" ", "").upper(), "iban_mod97")
+    for m in _RX_IBAN_OCR.finditer(t):
+        head = m.group(1)[:2]
+        if head.isalpha() or not any(c.isalpha() or c == "$" for c in head):
+            continue  # already handled above, or no sign that this is a country code
+        fixed = "".join(_OCR_LETTER.get(c, c) for c in head) + m.group(1)[2:].replace(" ", "").upper()
+        if iban_ok(fixed):
+            add("IBAN", m.start(1), m.end(1), fixed, "iban_mod97_ocr")
     for m in _RX_ID.finditer(t):
         if _luhn_ok(m.group(1)):
             add("NATIONAL_ID", m.start(1), m.end(1), m.group(1), "saudi_id_luhn")
