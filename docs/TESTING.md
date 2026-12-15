@@ -4,9 +4,10 @@ Three levels, each answering a different question.
 
 | Level | Question it answers | Where | When it runs |
 |---|---|---|---|
-| Unit and integration tests | Does each module do what it says? | `tests/` (pytest, 66 tests) | Every push to `main` and every pull request (GitHub Actions, Python 3.12 and 3.13) |
+| Unit and integration tests | Does each module do what it says? | `tests/` (pytest, 75 tests) | Every push to `main` and every pull request (GitHub Actions, Python 3.12 and 3.13) |
 | Clean-install check | Do the pinned requirements install from wheels and does the app start, as on Streamlit Cloud? | `.github/workflows/cloud-install.yml` | Pushes that touch code or requirements; Python 3.12, 3.13, 3.14, from both `requirements.txt` and `pyproject.toml` |
 | Measured evaluation | How good is it, on data it was not tuned on? | `scripts/evaluate.py` → `reports/evaluation.md` | By hand (about an hour on a 4-core CPU) |
+| Held-out business set | Does it work on documents and questions nobody tuned it on? | `data/heldout/` (5 documents, 32 questions), section 11b of the report | Part of the evaluation run |
 | Live browser check | Does the deployed app work for a visitor, on desktop and phone? | Playwright scripts run against https://arabicdoc-ai.streamlit.app | After each deployment |
 
 Local tests passing is not taken as proof that the deployed app works; the live check is a separate step and
@@ -31,7 +32,20 @@ ruff check .
 | `test_business.py` | Contract analysis, comparison, table answers and the DuckDB sandbox (file access, multiple statements and extension installs are refused), routing, conflicts |
 | `test_export_formats.py` | PDF/Word/Excel/CSV/JSON/Markdown/HTML exports, RTL settings, Excel formula-injection guard |
 | `test_api.py` | Upload, query, delete, auth and validation errors, brief/entities/contract/compare endpoints |
+| `test_grounding.py` | Identifier-question detection, validated-value answers, no fallback to another party's value, entity anchors, unknown names, Arabic punctuation in tokens |
 | `test_app.py` | Streamlit AppTest: every page renders in Arabic and English with sample documents, the chat answers, the data page computes |
+
+## Independent checks
+
+- **Held-out business set.** `scripts/build_heldout.py` writes five new documents (purchase order, office
+  lease, offer letter, bank letter, maintenance report; invented companies and numbers) and
+  `data/heldout/questions.json` holds 32 questions: identifier look-ups, identifiers that are not in the
+  documents, two-step questions that name a party, plain questions, questions on the right topic whose answer
+  is absent, off-topic questions and follow-ups. Both were written before the system was run on them and were
+  not used to change it. They are asked over the 13 samples plus the 5 new files, and the result is reported
+  as measured.
+- **SQuAD 2.0** (external benchmark) unanswerable questions, on articles never used for calibration.
+- **Hard negatives** built from ARCD and SQuAD: the question's own paragraph is removed from the index.
 
 ## What the tests do not cover
 

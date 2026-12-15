@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import pickle
 import platform
 import re
 import sys
@@ -405,6 +407,23 @@ def summary_table(m: dict) -> list[dict]:
         ("Router accuracy", None, m["router"]["accuracy"], f"{m['router']['n']} hand-written questions"),
         ("Business documents QA", None, m["business_qa"]["accuracy"], f"{m['business_qa']['n']} hand-written questions"),
     ]
+    if "heldout_qa" in m:
+        h = m["heldout_qa"]
+        rows.append(("Held-out business QA (new documents)", None, h["accuracy"],
+                     f"{h['n']} questions over {h['documents']} documents, written before the run"))
+    v21 = m.get("abstention_v21", {})
+    for lang in ("ar", "en"):
+        if lang in v21:
+            x = v21[lang]
+            rows.append((f"Declines when the answer paragraph is missing ({lang.upper()})", x["v1_cosine"]["declines_hard"],
+                         x["v21_sentence"]["declines_hard"], "hard negatives, test half; v1 column = v1 cosine rule"))
+            rows.append((f"Answered and correct, answerable ({lang.upper()}, strict policy)", x["v1_cosine"]["correct_and_answered"],
+                         x["v21_sentence"]["correct_and_answered"],
+                         f"same test half; balanced policy: {x['v2_passage']['correct_and_answered']:.3f}"))
+    if "squad2" in v21:
+        x = v21["squad2"]
+        rows.append(("SQuAD 2.0 unanswerable declined", x["v1_cosine"]["declines_impossible"],
+                     x["v21_sentence"]["declines_impossible"], f"{x['n']['answerable']} answerable + {x['n']['impossible']} unanswerable, unseen articles"))
     out = []
     for name, old, new, note in rows:
         out.append({"metric": name, "v1": old if isinstance(old, str) else (None if old is None else round(old, 3)),
@@ -496,6 +515,42 @@ def write_markdown(m: dict) -> None:
         h = m["abstention_hashing"]
         L += ["", f"With the offline hashing embedder the confidence signal is weak (AUROC AR "
               f"{h['ar']['auroc']:.2f}, EN {h['en']['auroc']:.2f}), so that fallback is for tests and offline demos only."]
+    v21 = m.get("abstention_v21")
+    if v21:
+        mo = v21["model"]
+        L += ["", "### 3b. Abstention v2.1: harder negatives and an external benchmark", "",
+              "The questions above that should be declined are about topics absent from the index, which is the easy "
+              "case. v2.1 adds **hard negatives**: real questions whose own paragraph was removed from the index while "
+              "the rest of the article stays, so the retrieved text is on topic but does not contain the answer "
+              "(questions whose answer string still appears elsewhere were dropped). The v2.1 model scores the "
+              "sentence actually chosen, not only the passage: inputs are " + ", ".join(
+                  f"{f} ({mo['w_rerank' if f == 'passage' else 'w_' + f]:+.2f})" for f in mo["features"]) + f", bias {mo['bias']:+.2f}, threshold "
+              f"{mo['threshold']:.3f}; fitted on a calibration half (AR+EN pooled, balanced) and reported on the "
+              f"other half ({v21['n_per_group']} questions per group and language before the split).", "",
+              "| Language | Rule | Answers when answerable | Answered and correct | Declines off-topic | Declines hard negatives | AUROC |",
+              "|---|---|---|---|---|---|---|"]
+        names = {"v1_cosine": "v1 cosine", "v2_passage": "v2 cosine + passage score", "v21_sentence": "v2.1 sentence-level"}
+        for lang in ("ar", "en"):
+            for k, nm in names.items():
+                x = v21[lang][k]
+                L.append(f"| {lang.upper()} | {nm} | {x['answers_answerable']:.3f} | {x['correct_and_answered']:.3f} | "
+                         f"{x['declines_easy']:.3f} | {x['declines_hard']:.3f} | {x['auroc']:.3f} |")
+        if "squad2" in v21:
+            q = v21["squad2"]
+            L += ["", f"**SQuAD 2.0** (external; {q['n']['answerable']} answerable and {q['n']['impossible']} unanswerable questions; articles never used for calibration; each article indexed "
+                  "on its own, as a user would upload one document):", "",
+                  "| Rule | Answers answerable | Answered and correct | Declines unanswerable |", "|---|---|---|---|"]
+            for k, nm in names.items():
+                x = q[k]
+                L.append(f"| {nm} | {x['answers_answerable']:.3f} | {x['correct_and_answered']:.3f} | "
+                         f"{x['declines_impossible']:.3f} |")
+        L += ["", "Reading: v2.1 declines far more questions whose answer is absent, at the cost of fewer answered "
+              "questions (it also declines some answerable ones it would have got right). The default policy was set "
+              "by a rule fixed before this run: strict is the default if, on the test half, its average gain in "
+              "declined hard negatives is larger than its average loss in correct answers (AR and EN). The app has "
+              "a switch to the balanced (v2) policy. In this fit the passage score and the unknown-name flag add "
+              "almost nothing once the chosen-sentence score is known (the unknown-name weight is even slightly "
+              "positive), so they are kept only as reported inputs."]
     L += ["", "## 4. Topic classification (SANAD, Arabic news, 7 classes)", "",
           f"Stratified 50/50 split of a {c['n_train'] + c['n_test']}-article sample; hyper-parameters by 5-fold CV on "
           "the training half only.", "",
@@ -552,6 +607,24 @@ def write_markdown(m: dict) -> None:
     for x in bq["cases"]:
         ans = x["answer"][:90].replace("|", "/").replace("\n", " ")
         L.append(f"| {x['question']} | {x['expected']} | {'yes' if x['correct'] else 'no'} | {ans} |")
+    if "heldout_qa" in m:
+        h = m["heldout_qa"]
+        L += ["", "### 11b. Held-out business set", "",
+              f"{h['set']} {sum(x['correct'] for x in h['cases'])}/{h['n']} correct; answerable "
+              f"{h['answerable_correct']:.0%}, declines {h['declines_correct']:.0%}. By kind: "
+              + ", ".join(f"{k} {v}" for k, v in h["by_kind"].items()) + ".", "",
+              "| Question | Kind | Expected | Correct | Mode | Answer (start) |", "|---|---|---|---|---|---|"]
+        for x in h["cases"]:
+            ans = x["answer"][:90].replace("|", "/").replace("\n", " ")
+            L.append(f"| {x['question']} | {x['kind']} | {x['expected'].replace('|', 'or')} | {'yes' if x['correct'] else 'no'} | "
+                     f"{x['mode']} | {ans} |")
+    if "heldout_after_fixes" in m:
+        h = m["heldout_after_fixes"]
+        L += ["", h["note"], "", "| Answer policy | Correct | Errors |", "|---|---|---|"]
+        for k in ("strict", "balanced"):
+            x = h[k]
+            errs = "; ".join(f"{e['question']} ({e['kind']}, {e['mode']})" for e in x["errors"]) or "none"
+            L.append(f"| {k} | {x['correct']}/{x['n']} | {errs} |")
     L += ["", "## 12. Resources (fresh process)", "", "| Measure | Value |", "|---|---|"]
     for k, v in rs.items():
         L.append(f"| {k} | {v} |")
@@ -563,11 +636,66 @@ def write_markdown(m: dict) -> None:
     (REPORTS / "evaluation.md").write_text("\n".join(L), encoding="utf-8")
 
 
+def run_abstention_v21(emb, arcd_val, arcd_train, squad, n: int, w: float, v1_thr: float, v2_model, log) -> dict:
+    """v2.1 abstention: signals after sentence selection, hard negatives (answer paragraph removed),
+    fitted on a calibration half; SQuAD 2.0 on unseen articles as an external check."""
+    st = Settings(abstain_threshold=0.0, dense_weight=w, rerank="1", answer_selector="ce")
+    data = {}
+    ar_docs, ar_ids = corpus_docs(arcd_val, "ar")
+    out = arcd_train.loc[~arcd_train.title.isin(set(arcd_val.title))]
+    sets = et.abstention_sets(ar_docs, ar_ids, arcd_val, out, n, SEED, norm_answer)
+    data["ar"] = et.eval_abstention_v21(build_index(ar_docs, emb), sets[:3], sets[3], st, log, "ar")
+    titles = sorted(squad.title.unique())
+    np.random.default_rng(SEED).shuffle(titles)
+    a_titles = set(titles[: len(titles) // 2])
+    sq_a, sq_b = squad[squad.title.isin(a_titles)], squad[~squad.title.isin(a_titles)]
+    en_docs, en_ids = corpus_docs(sq_a, "ea")
+    sets = et.abstention_sets(en_docs, en_ids, sq_a, sq_b, n, SEED, norm_answer)
+    data["en"] = et.eval_abstention_v21(build_index(en_docs, emb), sets[:3], sets[3], st, log, "en")
+    if os.environ.get("ARABICDOC_DUMP_SIGNALS"):  # development: refit without recomputing the signals
+        Path(os.environ["ARABICDOC_DUMP_SIGNALS"]).write_bytes(pickle.dumps(data))
+    model, res = et.fit_abstention_v21(data, v1_thr, v2_model, norm_answer, SEED)
+    for lang in ("ar", "en"):
+        for rule, r in res[lang].items():
+            if rule != "n_test":
+                log(f"  {lang} {rule:13s} answers={r['answers_answerable']:.3f} correct={r['correct_and_answered']:.3f} "
+                    f"declines easy={r['declines_easy']:.3f} hard={r['declines_hard']:.3f} AUROC={r['auroc']:.3f}")
+    sq2_path = EVAL / "squad_v2_val.parquet"
+    if sq2_path.exists():
+        sq2 = et.eval_squad2(corpus_docs, lambda d: build_index(d, emb), pd.read_parquet(sq2_path),
+                             set(titles[len(titles) // 2:]), n, st, SEED, norm_answer, log)
+        if os.environ.get("ARABICDOC_DUMP_SIGNALS"):
+            Path(os.environ["ARABICDOC_DUMP_SIGNALS"] + ".squad2").write_bytes(pickle.dumps(sq2))
+        res["squad2"] = et.score_squad2(sq2, v1_thr, v2_model, model, norm_answer)
+        for rule, r in res["squad2"].items():
+            if rule != "n":
+                log(f"  SQuAD2 {rule:13s} answers={r['answers_answerable']:.3f} correct={r['correct_and_answered']:.3f}"
+                    f" declines impossible={r['declines_impossible']:.3f}")
+    res["n_per_group"] = n
+    return res
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--report-only", action="store_true", help="rebuild evaluation.md from metrics.json")
+    ap.add_argument("--section", choices=["abstention21", "heldout", "business"], help="run one section with the stored calibration "
+                    "and print it (development; writes nothing to reports/)")
     args = ap.parse_args()
+    if args.section == "abstention21":
+        from arabicdoc.qa import _calibration
+
+        emb = get_embedder("e5")
+        cal = _calibration()[emb.name]
+        res = run_abstention_v21(emb, pd.read_parquet(EVAL / "arcd_val.parquet"),
+                                 pd.read_parquet(EVAL / "arcd_train.parquet"), pd.read_parquet(EVAL / "squad_val.parquet"),
+                                 60 if args.quick else 150, cal["dense_weight"], cal["threshold"], cal.get("abstain_model"), print)
+        print(json.dumps(res, indent=1, default=float))
+        return 0
+    if args.section in ("heldout", "business"):
+        res = et.eval_heldout(print) if args.section == "heldout" else et.eval_business_qa(print)
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+        return 0
     if args.report_only:
         write_markdown(json.loads((REPORTS / "metrics.json").read_text("utf-8")))
         return 0
@@ -603,6 +731,9 @@ def main() -> int:
     log("[3/12] abstention")
     m["abstention"] = eval_abstention(emb, arcd_val, arcd_train, squad, n_ab, log, w, with_ce=True)
     m["abstention_hashing"] = ab_h = eval_abstention(hashing, arcd_val, arcd_train, squad, n_ab, log, w_h)
+    log("[3b/12] abstention v2.1: sentence-level signals, hard negatives, SQuAD 2.0 check")
+    m["abstention_v21"] = run_abstention_v21(emb, arcd_val, arcd_train, squad, n_ab, w, m["abstention"]["threshold"],
+                                             m["abstention"]["v2_model"], log)
     log("[4/12] classification")
     m["classification"] = eval_classification(emb, log)
     log("[5/12] safety")
@@ -619,11 +750,13 @@ def main() -> int:
     m["tables"] = et.eval_tables(log)
     m["router"] = et.eval_router(log)
     cal = {emb.name: {"threshold": m["abstention"]["threshold"], "dense_weight": w,
-                      "abstain_model": m["abstention"]["v2_model"]},
+                      "abstain_model": m["abstention"]["v2_model"], "abstain_model_v21": m["abstention_v21"]["model"]},
            hashing.name: {"threshold": ab_h["threshold"], "dense_weight": w_h}}
     (REPORTS / "calibration.json").write_text(json.dumps(cal, indent=2), encoding="utf-8")
     log("[11/12] business documents (uses the calibration just written)")
     m["business_qa"] = et.eval_business_qa(log)
+    log("[11b/12] held-out business set (written before the system was run on it)")
+    m["heldout_qa"] = et.eval_heldout(log)
     log("[12/12] resources (fresh process)")
     m["resources"] = et.eval_resources(log)
     m["meta"]["seconds"] = round(time.time() - t0)

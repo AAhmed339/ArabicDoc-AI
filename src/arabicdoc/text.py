@@ -9,7 +9,9 @@ ARABIC_CHARS = re.compile(r"[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]")
 LATIN_CHARS = re.compile(r"[A-Za-z]")
 TASHKEEL = re.compile(r"[ؐ-ًؚ-ٰٟۖ-ۭ]")
 TATWEEL = "ـ"
-TOKEN_RE = re.compile(r"[\w؀-ۿ]+", re.UNICODE)
+# Letters and digits only: the Arabic block U+0600-U+06FF also holds punctuation (، ؛ ؟ ٪ ۔), which
+# used to stick to the last word of every Arabic question ("تقنية؟") and break its keyword match.
+TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 # Sentence ends: Latin/Arabic full stop, question marks (incl. Arabic ؟), exclamation, Arabic semicolon, newlines.
 SENT_SPLIT = re.compile(r"(?<=[.!?؟。])\s+|(?<=[؛])\s+|\n{2,}|\n(?=[-•*\d])")
 

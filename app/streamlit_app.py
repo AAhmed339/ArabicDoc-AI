@@ -332,7 +332,8 @@ def render_answer(res: dict) -> None:
     st.markdown(f"<div class='answer' dir='auto'>{txt}</div>", unsafe_allow_html=True)
     mode = {"extractive": L("إجابة مقتبسة حرفياً من المستند", "Quoted verbatim from the documents"),
             "llm": L("إجابة مولدة ومتحقق منها", "Generated and grounding-checked"),
-            "abstain": L("امتنع النظام: لا يوجد دليل كافٍ في المستندات", "Not answered: not enough evidence in the documents")}[a["mode"]]
+            "field": L("قيمة متحقق من صيغتها مقتبسة من المستند", "Format-validated value quoted from the documents"),
+            "abstain": L("امتنع النظام: لا يوجد دليل كافٍ في المستندات", "Not answered: not enough evidence in the documents")}.get(a["mode"], a["mode"])
     st.caption(f"{mode} · {L('درجة التطابق', 'match score')} {a['confidence']:.2f}"
                + (f" · {L('أعيد الترتيب', 'reranked')}" if a.get("reranked") else ""))
     for w in a["warnings"]:
@@ -385,6 +386,16 @@ def page_chat() -> None:
         return
     scope = st.multiselect(L("ابحث في", "Search in"), list(names), format_func=names.get,
                            placeholder=L("كل المستندات", "All documents"))
+    strict = st.toggle(L("إجابات صارمة: امتنع إذا لم تكن الجملة المقتبسة تجيب فعلاً",
+                         "Strict answers: decline unless the quoted sentence really answers"),
+                       value=lib().settings.answer_policy == "strict", key="strict-answers",
+                       help=L("الوضع الصارم يقلل الإجابات الخاطئة ويمتنع أكثر؛ الوضع المتوازن يجيب أكثر. "
+                              "النتائج المقاسة لكل وضع في صفحة التقييم.",
+                              "Strict gives fewer wrong answers and declines more; balanced answers more often. "
+                              "Measured results for both are on the Evaluation page."))
+    policy = "strict" if strict else "balanced"
+    if lib().settings.answer_policy != policy:
+        lib().settings = dataclasses.replace(lib().settings, answer_policy=policy)
     left, right = st.columns([3, 2], gap="medium")
     with left:
         for i, msg in enumerate(st.session_state.chat):

@@ -49,6 +49,10 @@ class Settings:
         default_factory=lambda: float(v) if (v := _env("ARABICDOC_DENSE_WEIGHT")) else None
     )
     ocr_min_chars: int = 20
+    # When to answer. "strict": the v2.1 model that also judges the sentence that would be quoted, so it
+    # declines more often when the topic is there but the answer is not (fewer wrong answers, fewer answers).
+    # "balanced": the v2 passage-level model. Both are fitted in scripts/evaluate.py.
+    answer_policy: str = field(default_factory=lambda: _env("ARABICDOC_ANSWER_POLICY", "strict"))
 
 
 def get_settings() -> Settings:

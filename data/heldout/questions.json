@@ -1,0 +1,218 @@
+{
+ "note": "Written before the system was run on data/heldout. Evaluated once over the 13 sample documents plus these 5 (18 documents). expected=null means the right behaviour is to decline. 'any' lists accepted substrings. Disclosure: after these questions were written, the word 'trading' was added to the generic company words in grounding.py while the bank letter was in mind; names in questions were also matched against document words (a change prompted by a unit test). Nothing was changed after the run.",
+ "questions": [
+  {
+   "q": "ما الرقم الضريبي لشركة نخيل الشرق؟",
+   "any": [
+    "310245678900003"
+   ],
+   "kind": "field"
+  },
+  {
+   "q": "What is the VAT registration number of Tamarisk Foods?",
+   "any": [
+    "302118765400003"
+   ],
+   "kind": "field"
+  },
+  {
+   "q": "ما رقم السجل التجاري للمؤجر في عقد الإيجار؟",
+   "any": [
+    "1010654321"
+   ],
+   "kind": "field"
+  },
+  {
+   "q": "What is the IBAN of Tamarisk Foods Trading?",
+   "any": [
+    "SA8880000123456789012345"
+   ],
+   "kind": "field"
+  },
+  {
+   "q": "ما رقم أمر الشراء الخاص بمستشفى الواحة؟",
+   "any": [
+    "PO-2026-0391"
+   ],
+   "kind": "field"
+  },
+  {
+   "q": "ما البريد الإلكتروني لفريق الصيانة؟",
+   "any": [
+    "maintenance@alrayyan-plastics.example"
+   ],
+   "kind": "field"
+  },
+  {
+   "q": "ما رقم هاتف الطوارئ في تقرير الصيانة؟",
+   "any": [
+    "0138471122"
+   ],
+   "kind": "field"
+  },
+  {
+   "q": "What is the VAT number of Cedarline Logistics?",
+   "any": null,
+   "kind": "field-missing"
+  },
+  {
+   "q": "ما رقم الآيبان لمؤسسة قمم للاستشارات؟",
+   "any": null,
+   "kind": "field-missing"
+  },
+  {
+   "q": "ما قيمة الإيجار السنوي لمؤسسة قمم؟",
+   "any": [
+    "240,000",
+    "240000"
+   ],
+   "kind": "anchored"
+  },
+  {
+   "q": "What monthly salary does Cedarline offer?",
+   "any": [
+    "18,500"
+   ],
+   "kind": "anchored"
+  },
+  {
+   "q": "ما مدة التسليم في أمر الشراء من نخيل الشرق؟",
+   "any": [
+    "45"
+   ],
+   "kind": "anchored"
+  },
+  {
+   "q": "Which bank holds the account of Tamarisk Foods?",
+   "any": [
+    "Gulfstone"
+   ],
+   "kind": "anchored"
+  },
+  {
+   "q": "كم مبلغ التأمين في عقد إيجار شركة ساحل الريادة؟",
+   "any": [
+    "20,000",
+    "20000"
+   ],
+   "kind": "anchored"
+  },
+  {
+   "q": "How many days of annual leave are in the Cedarline offer?",
+   "any": [
+    "30 days"
+   ],
+   "kind": "anchored"
+  },
+  {
+   "q": "ما متوسط زمن الإصلاح في الربع الثالث؟",
+   "any": [
+    "3.2"
+   ],
+   "kind": "plain"
+  },
+  {
+   "q": "When does Omar Haddad start work?",
+   "any": [
+    "1 February 2026"
+   ],
+   "kind": "plain"
+  },
+  {
+   "q": "كم عدد الأعطال المسجلة في خطوط الإنتاج؟",
+   "any": [
+    "14"
+   ],
+   "kind": "plain"
+  },
+  {
+   "q": "How long is the probation period?",
+   "any": [
+    "90 days"
+   ],
+   "kind": "plain"
+  },
+  {
+   "q": "ما إجمالي قيمة أمر شراء الأجهزة الطبية؟",
+   "any": [
+    "418,600",
+    "418600"
+   ],
+   "kind": "plain"
+  },
+  {
+   "q": "What is the penalty for late delivery in the purchase order from Nakheel Al Sharq?",
+   "any": null,
+   "kind": "unanswerable"
+  },
+  {
+   "q": "ما اسم مدير مستشفى الواحة التخصصي؟",
+   "any": null,
+   "kind": "unanswerable"
+  },
+  {
+   "q": "What annual bonus does Cedarline offer?",
+   "any": null,
+   "kind": "unanswerable"
+  },
+  {
+   "q": "ما قيمة الإيجار لمؤسسة نجوم الصباح؟",
+   "any": null,
+   "kind": "unanswerable"
+  },
+  {
+   "q": "What interest rate does Gulfstone Bank pay on the Tamarisk account?",
+   "any": null,
+   "kind": "unanswerable"
+  },
+  {
+   "q": "من فاز بكأس العالم لكرة القدم 2022؟",
+   "any": null,
+   "kind": "unanswerable-near-miss"
+  },
+  {
+   "q": "What is the boiling point of ethanol?",
+   "any": null,
+   "kind": "off-topic"
+  },
+  {
+   "q": "ما عاصمة كندا؟",
+   "any": null,
+   "kind": "off-topic"
+  },
+  {
+   "q": "ما قيمة الإيجار السنوي لمؤسسة قمم؟",
+   "any": [
+    "240,000",
+    "240000"
+   ],
+   "kind": "anchored",
+   "reset": true
+  },
+  {
+   "q": "وما مدة العقد؟",
+   "any": [
+    "3",
+    "ثلاث"
+   ],
+   "kind": "follow-up",
+   "follow": true
+  },
+  {
+   "q": "What monthly salary does Cedarline offer?",
+   "any": [
+    "18,500"
+   ],
+   "kind": "anchored",
+   "reset": true
+  },
+  {
+   "q": "And when does the employment start?",
+   "any": [
+    "1 February 2026"
+   ],
+   "kind": "follow-up",
+   "follow": true
+  }
+ ]
+}

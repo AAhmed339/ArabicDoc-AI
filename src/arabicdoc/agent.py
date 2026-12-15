@@ -196,7 +196,10 @@ def run(lib, question: str, doc_ids: list[str] | None = None, history: list[str]
         if tab:  # data questions must mention a column or a cell value of some table in scope
             from .tabular import relevance
 
-            tab = [d for d in tab if any(relevance(question, f) > 0 for f in lib.frames(d.doc_id).values())]
+            # One shared cell value ("أجهزة" in "أمر شراء الأجهزة") is weak evidence when text documents are
+            # also in scope: then a column name or two cell values are needed.
+            need = 2 if any(not (d.frames or d.tables) for d in docs) else 1
+            tab = [d for d in tab if max((relevance(question, f) for f in lib.frames(d.doc_id).values()), default=0) >= need]
         intent = route(question, bool(tab), len(docs))
         t.detail = f"intent={intent}; documents in scope={len(docs)}; with tables={len(tab)}"
     res = AgentResult(intent, question, None, trace)
@@ -256,6 +259,13 @@ def run(lib, question: str, doc_ids: list[str] | None = None, history: list[str]
         res.answer = ans
         t.detail = (f"{len(ans.evidence)} passages ({'hybrid + cross-encoder rerank' if ans.reranked else 'hybrid'}); "
                     f"confidence={ans.confidence:.2f}; mode={ans.mode}")
+        if getattr(ans, "anchor", ""):
+            t.detail += f"; limited to documents that name {ans.anchor}"
+        sig = getattr(ans, "signals", None) or {}
+        if sig.get("field"):
+            t.detail += f"; identifier question ({sig['field']}): validated values only"
+        if sig.get("unknown_name"):
+            t.detail += "; the question names something not found in the documents"
     with _Timer(trace, "verify") as t:
         res.checks = verify_citations(ans, lib.index)
         res.conflicts = find_conflicts(ans, lib.embedder)

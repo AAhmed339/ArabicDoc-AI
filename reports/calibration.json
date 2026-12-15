@@ -1,12 +1,27 @@
 {
   "multilingual-e5-small-int8": {
     "threshold": 0.828,
-    "dense_weight": 0.95,
+    "dense_weight": 0.8,
     "abstain_model": {
-      "w_cosine": 0.408131917101304,
-      "w_rerank": 0.6013717576936506,
-      "bias": -0.13914832136373181,
-      "threshold": 0.403
+      "w_cosine": 0.422970276031277,
+      "w_rerank": 0.6007450032437587,
+      "bias": -0.14831969634840955,
+      "threshold": 0.407
+    },
+    "abstain_model_v21": {
+      "bias": -6.687716767468689,
+      "threshold": 0.469,
+      "features": [
+        "cosine",
+        "passage",
+        "sentence",
+        "unknown_name"
+      ],
+      "target": "correct",
+      "w_cosine": 6.923410764361792,
+      "w_rerank": -0.006784319451614827,
+      "w_sentence": 0.4482407141255759,
+      "w_unknown_name": 0.5127367772337635
     }
   },
   "hashing-char-ngrams": {

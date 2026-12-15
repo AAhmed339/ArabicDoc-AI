@@ -30,13 +30,21 @@ DEFAULT_THRESHOLDS = {"multilingual-e5-small-int8": 0.83, "intfloat/multilingual
                       "hashing-char-ngrams": 0.30}
 
 
-def _calibrated(embedder_name: str, key: str) -> float | None:
+_CAL: dict = {"mtime": None, "data": {}}
+
+
+def _calibration() -> dict:
+    """reports/calibration.json, re-read only when the file changes."""
     path = REPORTS_DIR / "calibration.json"
-    if path.exists():
-        cal = json.loads(path.read_text(encoding="utf-8")).get(embedder_name, {})
-        if key in cal:
-            return float(cal[key])
-    return None
+    mtime = path.stat().st_mtime if path.exists() else None
+    if mtime != _CAL["mtime"]:
+        _CAL["mtime"], _CAL["data"] = mtime, (json.loads(path.read_text(encoding="utf-8")) if mtime else {})
+    return _CAL["data"]
+
+
+def _calibrated(embedder_name: str, key: str) -> float | None:
+    cal = _calibration().get(embedder_name, {})
+    return float(cal[key]) if key in cal else None
 
 
 def threshold_for(embedder_name: str, settings: Settings) -> float:
@@ -48,15 +56,21 @@ def threshold_for(embedder_name: str, settings: Settings) -> float:
 
 def abstain_model_for(embedder_name: str) -> dict | None:
     """Logistic model over (best cosine, best cross-encoder logit), fitted by scripts/evaluate.py."""
-    path = REPORTS_DIR / "calibration.json"
-    if path.exists():
-        return json.loads(path.read_text(encoding="utf-8")).get(embedder_name, {}).get("abstain_model")
-    return None
+    return _calibration().get(embedder_name, {}).get("abstain_model")
 
 
-def answer_probability(model: dict, cosine: float, rerank_logit: float) -> float:
+def answer_probability(model: dict, cosine: float, rerank_logit: float, **extra: float) -> float:
+    """Logistic model fitted by scripts/evaluate.py. v2: cosine + best passage logit. v2.1 adds the
+    best answer-sentence logit and names absent from the documents (features absent from a model count 0)."""
     z = model["bias"] + model["w_cosine"] * cosine + model["w_rerank"] * rerank_logit
+    for k, v in extra.items():
+        z += model.get(f"w_{k}", 0.0) * v
     return float(1.0 / (1.0 + np.exp(-z)))
+
+
+def sentence_model_for(embedder_name: str) -> dict | None:
+    m = _calibration().get(embedder_name, {}).get("abstain_model_v21")
+    return m if isinstance(m, dict) and "threshold" in m else None
 
 
 def dense_weight_for(embedder_name: str, settings: Settings) -> float:
@@ -89,6 +103,8 @@ class Answer:
     warnings: list[str] = field(default_factory=list)
     retrieval_query: str = ""  # the query actually searched (differs after follow-up rewriting)
     reranked: bool = False
+    signals: dict = field(default_factory=dict)  # inputs of the abstention decision, for the trace and evaluation
+    anchor: str = ""  # set by the service when the search was limited to documents naming an entity
 
 
 def use_rerank(index: HybridIndex, settings: Settings) -> bool:
@@ -153,24 +169,64 @@ def has_type(sentence: str, kind: str | None) -> bool:
     return bool(kind) and bool(_A_TYPES[kind].search(sentence))
 
 
+FIELD_TOP = 3  # identifier values are taken only from the best-ranked passages
+
+
+def _field_answer(question, lang, ftype, usable, hits, conf, warnings, rq, reranked, unknown, thr) -> Answer:
+    """Answer an identifier question from validated values (VAT, IBAN, CR, ID, email, phone, reference).
+    Up to two distinct values are quoted with the line they appear in, so that, for example, a supplier's
+    and a customer's VAT number are both shown with their labels rather than one being guessed."""
+    from .grounding import find_fields
+
+    sig = {"field": ftype, "cosine": round(conf, 4), "unknown_name": float(bool(unknown))}
+    found: list[tuple[str, str, Hit]] = []
+    if not unknown:
+        for h in usable[:FIELD_TOP]:
+            for e in find_fields(h.chunk.text, ftype, h.chunk.page):
+                if all(e.value != v for v, _, _ in found):
+                    unit = next((u for line in h.chunk.text.split("\n") for u in split_sentences(line) if e.text in u),
+                                e.context or e.text)
+                    found.append((e.value, unit.strip(), h))
+            if len(found) >= 2:
+                break
+    sig["values"] = len(found)
+    if not found:
+        return Answer(question, NOT_FOUND[lang], False, "abstain", conf, evidence=hits, warnings=warnings,
+                      retrieval_query=rq, reranked=reranked, signals=sig)
+    tags: dict[str, str] = {}
+    citations, parts = [], []
+    for _value, unit, h in found[:2]:
+        key = f"{h.chunk.doc_id}:{h.chunk.page}"
+        if key not in tags:
+            tags[key] = f"S{len(tags) + 1}"
+            citations.append(Citation(tags[key], h.chunk.doc_id, h.chunk.filename, h.chunk.page, unit, h.score))
+        parts.append(f"{unit} [{tags[key]}]")
+    return Answer(question, " ".join(parts), True, "field", conf, citations, hits, warnings, rq, reranked, signals=sig)
+
+
 def _lang(q: str) -> str:
     return "ar" if detect_language(q) in ("ar", "mixed") else "en"
 
 
 def answer_question(index: HybridIndex, question: str, settings: Settings | None = None, k: int | None = None,
                     doc_ids: set[str] | None = None, max_sentences: int = 2, use_llm: bool = True,
-                    retrieval_query: str | None = None, rerank: bool | None = None) -> Answer:
+                    retrieval_query: str | None = None, rerank: bool | None = None,
+                    ce_query: str | None = None, scope_tokens: set[str] | None = None) -> Answer:
     """``retrieval_query`` lets a caller search with a rewritten follow-up question (see agent.py)
-    while sentence selection still uses the user's own words."""
+    while sentence selection still uses the user's own words. ``ce_query`` is what the cross-encoder
+    reads when it differs from the question (e.g. the question without an anchor name, see service.py).
+    ``scope_tokens``: tokens of the documents in scope, to notice names the documents never mention."""
+    from .grounding import field_type, unknown_names
+
     settings = settings or get_settings()
     question = question.strip()[:1000]
     lang = _lang(question)
     if not question or len(index) == 0:
         return Answer(question, NOT_FOUND[lang], False, "abstain", 0.0)
     rq = (retrieval_query or question).strip()[:1500]
-    ceq = rq  # what the cross-encoder reads
-    if rq != question and rq.endswith(question):
-        ceq = question  # the cross-encoder judges "does this answer the new question"; scope comes from the agent
+    follow_up = rq != question and rq.endswith(question)
+    ceq = ce_query or (question if follow_up else rq)  # what the cross-encoder reads
+    if follow_up:
         # Follow-up rewritten as "<previous question> <follow-up>": blend the two query vectors so the
         # new question dominates and the previous one only supplies the missing subject.
         prev = rq[: -len(question)].strip()
@@ -193,18 +249,34 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
         warnings.append(
             f"{len(flagged)} retrieved passage(s) look like prompt-injection attempts and were excluded from answers."
         )
+
+    def decline(**sig) -> Answer:
+        return Answer(question, NOT_FOUND[lang], False, "abstain", conf, evidence=hits, warnings=warnings,
+                      retrieval_query=rq, reranked=reranked, signals=sig)
+
     if not usable:
-        return Answer(question, NOT_FOUND[lang], False, "abstain", conf, evidence=hits, warnings=warnings)
+        return decline()
+    unknown = unknown_names(question, scope_tokens) if scope_tokens is not None else []
     top = max(h.score for h in usable) if reranked else None
+
+    # Identifier questions are answered from validated values only (see grounding.py).
+    ftype = field_type(question)
+    if ftype:
+        return _field_answer(question, lang, ftype, usable, hits, conf, warnings, rq, reranked, unknown, thr)
+
+    sent_model = (sentence_model_for(index.embedder.name)
+                  if reranked and settings.abstain_threshold is None and settings.answer_policy == "strict" else None)
     model = abstain_model_for(index.embedder.name) if reranked and settings.abstain_threshold is None else None
-    if model is not None and ceq == rq:
-        # Both signals: is it on topic (cosine) and does a passage read as an answer (cross-encoder)?
-        # A bare follow-up has no subject for the cross-encoder to judge, so it uses the cosine rule.
-        if answer_probability(model, conf, top) < model["threshold"]:
-            return Answer(question, NOT_FOUND[lang], False, "abstain", conf, evidence=hits, warnings=warnings,
-                          retrieval_query=rq, reranked=True)
-    elif conf < thr:
-        return Answer(question, NOT_FOUND[lang], False, "abstain", conf, evidence=hits, warnings=warnings)
+    if sent_model is None:
+        if model is not None and not follow_up:
+            # Both signals: is it on topic (cosine) and does a passage read as an answer (cross-encoder)?
+            # A bare follow-up has no subject for the cross-encoder to judge, so it uses the cosine rule.
+            if answer_probability(model, conf, top) < model["threshold"]:
+                return decline(cosine=conf, passage=top)
+        elif conf < thr:
+            return decline(cosine=conf)
+    elif follow_up and conf < thr:
+        return decline(cosine=conf)
     if reranked:
         usable = [h for h in usable if h.score >= top - settings.rerank_keep_margin]
 
@@ -222,15 +294,27 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
         # this" than cosine, which over-rewards sentences that merely repeat the question's names.
         from .rerank import get_reranker
 
-        score = get_reranker().scores(ceq, [f"{h.chunk.context}\n{s}" for s, h in cands]) + 0.2 * chunk_weight
+        raw = get_reranker().scores(ceq, [f"{h.chunk.context}\n{s}" for s, h in cands])
+        score = raw + 0.2 * chunk_weight
         margin = 1.0
     else:
+        raw = None
         score = sv @ qv + 0.05 * chunk_weight
         margin = 0.03
     atype = answer_type(question)
     if atype:
         score = score + (1.0 if selector == "ce" else 0.03) * np.array([has_type(c, atype) for c, _ in cands])
     order = np.argsort(-score)
+    best_sent, _ = cands[order[0]]
+    signals = {"cosine": round(conf, 4), "passage": None if top is None else round(float(top), 3),
+               "sentence": None if raw is None else round(float(raw[order[0]]), 3),
+               "type_missing": float(bool(atype) and not has_type(best_sent, atype)), "unknown_name": float(bool(unknown))}
+    if sent_model is not None and not follow_up and raw is not None:
+        p = answer_probability(sent_model, conf, top, sentence=float(raw[order[0]]),
+                               type_missing=signals["type_missing"], unknown_name=signals["unknown_name"])
+        signals["p_answer"] = round(p, 3)
+        if p < sent_model["threshold"]:
+            return decline(**signals)
     chosen = [order[0]]
     for i in order[1:]:
         if len(chosen) >= max_sentences or score[i] < score[order[0]] - margin:
@@ -248,7 +332,8 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
             tags[key] = f"S{len(tags) + 1}"
             citations.append(Citation(tags[key], h.chunk.doc_id, h.chunk.filename, h.chunk.page, sent, float(score[i])))
         parts.append(f"{sent} [{tags[key]}]")
-    extractive = Answer(question, " ".join(parts), True, "extractive", conf, citations, hits, warnings, rq, reranked)
+    extractive = Answer(question, " ".join(parts), True, "extractive", conf, citations, hits, warnings, rq, reranked,
+                        signals=signals)
 
     if use_llm and settings.llm_base_url:
         sources = [(f"S{j + 1}", h.chunk.text) for j, h in enumerate(usable)]

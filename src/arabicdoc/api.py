@@ -58,6 +58,8 @@ class AnswerOut(BaseModel):
     confidence: float
     citations: list[CitationOut]
     warnings: list[str]
+    anchor: str = ""  # entity the search was limited to, if any
+    signals: dict = {}  # inputs of the answer/decline decision
 
 
 @app.get("/health", tags=["meta"])
@@ -101,7 +103,8 @@ def query(body: QueryIn) -> AnswerOut:
     a = get_library().ask(body.question, body.doc_ids)
     return AnswerOut(answer=a.text, answered=a.answered, mode=a.mode, confidence=round(a.confidence, 4),
                      citations=[CitationOut(tag=c.tag, doc_id=c.doc_id, filename=c.filename, page=c.page,
-                                            quote=c.quote) for c in a.citations], warnings=a.warnings)
+                                            quote=c.quote) for c in a.citations], warnings=a.warnings,
+                     anchor=a.anchor, signals={k: v for k, v in a.signals.items() if not isinstance(v, list)})
 
 
 def _known(doc_id: str) -> DocumentLibrary:

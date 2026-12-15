@@ -76,20 +76,43 @@ flowchart LR
     RT -->|summarise / compare / contract / extract / translate| TOOL[matching feature]
     RT -->|otherwise| FU{Follow-up?}
     FU -->|yes| SC[search the documents cited last time,<br/>blend question vectors]
-    FU -->|no| H
+    FU -->|no| AN{Names a party that only<br/>some documents mention?}
+    AN -->|yes| LIM[search only those documents;<br/>pick the sentence on the rest of the question]
+    AN -->|no| H
+    LIM --> H
     SC --> H[Hybrid retrieval top 20:<br/>E5 cosine + BM25, weighted RRF]
     H --> CE[Cross-encoder reranks the 20]
-    CE --> AB{P(answerable) from a logistic model<br/>of cosine + cross-encoder ≥ threshold?}
+    CE --> FT{Asks for an identifier?<br/>VAT, IBAN, CR, ID, e-mail, phone, reference}
+    FT -->|yes| FV[Quote only values that pass the format check<br/>in the top 3 passages, else decline]
+    FT -->|no| SEL[Pick sentences from passages within 4 logits of the best:<br/>cross-encoder score + answer-type cue]
+    SEL --> AB{Strict: P(answer is right) from cosine, passage score,<br/>chosen-sentence score, unknown names ≥ threshold?<br/>Balanced: P from cosine + passage score}
     AB -->|no| NO[Decline: not in the documents]
-    AB -->|yes| SEL[Pick sentences from passages within 4 logits of the best:<br/>cross-encoder score + answer-type cue]
-    SEL --> ANS[Quoted answer + S-tags → file, page]
+    AB -->|yes| ANS[Quoted answer + S-tags → file, page]
     ANS --> VF[Verify: each quote found in its source;<br/>conflicting values across sources flagged]
 ```
 
-The logistic model (two weights, a bias and a probability threshold) is fitted by `scripts/evaluate.py`
+Both logistic models (weights, a bias and a probability threshold) are fitted by `scripts/evaluate.py`
 on the calibration half of the questions, measured on the other half, and stored in
-`reports/calibration.json`; the app reads it at runtime. For follow-up questions, and when the
-reranker is off, the cosine threshold alone is used.
+`reports/calibration.json`; the app reads them at runtime. The balanced model (v2) sees the best cosine and
+the best passage score. The strict model (v2.1, default) is trained to tell "the sentence it would quote
+contains the answer" from "the answer is not there", including **hard negatives**: questions whose own
+paragraph was removed while the rest of the article stays indexed. It adds the score of the chosen sentence
+and whether the question names something that occurs in no document. The chat page has a switch between the
+two; `ARABICDOC_ANSWER_POLICY` sets the default. For follow-up questions, and when the reranker is off, the
+cosine threshold alone is used.
+
+`grounding.py` holds the three question-side mechanisms. None of them lists particular documents or questions:
+
+- **Identifier questions** are recognised from cue words in Arabic and English and answered only from values
+  the entity extractor has validated (Saudi VAT format, IBAN mod-97, 10-digit CR, Luhn-checked IDs, e-mail and
+  phone patterns). No valid value in the best passages means "not found", never a nearby number.
+- **Entity anchors** handle two-step questions ("the contract value with company X"): the name is matched to
+  the documents that mention it, the search is limited to them, and the sentence is chosen on the question
+  without the name, so a sentence that only repeats the name does not win. Other questions fall back to the
+  full scope if the anchored search finds nothing; identifier questions do not, because another party's
+  number would be a wrong answer.
+- **Unknown names**: a capitalised English name, or an Arabic name after شركة/وزارة/مؤسسة..., that occurs in no
+  document in scope is one input of the strict model.
 
 ## 4. Modules
 
@@ -103,6 +126,7 @@ reranker is off, the cosine threshold alone is used.
 | `index.py` | Exact cosine scan + BM25, weighted RRF, delete, save/load |
 | `rerank.py` | mMiniLMv2 cross-encoder (mMARCO), int8 ONNX |
 | `qa.py` | Retrieval, reranking, abstention, sentence choice, citations, optional local LLM with grounding check |
+| `grounding.py` | Identifier questions, entity anchors for two-step questions, names absent from the documents |
 | `agent.py` | Router, follow-up handling, execution trace, citation and conflict checks, suggested questions |
 | `extract.py` | Dates (Gregorian/Hijri), amounts, percentages, durations, IDs, IBAN, VAT, CR, phones, e-mails, organisations, people, places |
 | `contracts.py` | Parties, term, value, payment, obligations, risk flags with evidence, internal contradictions |

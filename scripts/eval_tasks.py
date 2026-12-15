@@ -408,3 +408,241 @@ def eval_resources(log) -> dict:
         return {"error": r.stderr[-500:]}
     log(f"  resources: {res}")
     return res
+
+
+# ---------------------------------------------------------------- abstention v2.1 (sentence-level signals)
+FEATURES = ["cosine", "passage", "sentence", "unknown_name"]
+
+
+class _ScopeTokens:
+    """Membership test for 'token occurs in some document in scope' without building a set per question."""
+
+    def __init__(self, df: dict, excluded: set | None = None) -> None:
+        self.df, self.excluded = df, excluded or set()
+
+    def __contains__(self, tok: str) -> bool:
+        return self.df.get(tok, 0) - (tok in self.excluded) > 0
+
+
+def _signals(idx, question: str, settings, doc_ids=None, scope=None):
+    from arabicdoc.qa import answer_question
+
+    a = answer_question(idx, question, settings, use_llm=False, doc_ids=doc_ids, scope_tokens=scope)
+    s = a.signals
+    row = [s.get("cosine", a.confidence), s.get("passage") if s.get("passage") is not None else -12.0,
+           s.get("sentence") if s.get("sentence") is not None else -12.0, s.get("unknown_name", 0.0)]
+    return row, a.text
+
+
+def abstention_sets(docs, ids, df_in, df_out, n: int, seed: int, norm_answer):
+    """Answerable questions, easy negatives (other articles) and hard negatives: a question about an
+    indexed article whose answer paragraph is removed from the search scope (skipped when the answer
+    string also occurs in another paragraph). Returns lists of (question, scope_doc_ids|None, excluded
+    doc tokens, gold answers)."""
+    from arabicdoc.text import tokenize
+
+    toks = {d.doc_id: set(tokenize(d.text)) for d in docs}
+    text_norm = {d.doc_id: norm_answer(d.text) for d in docs}
+    all_ids = set(toks)
+    q = df_in.sample(frac=1.0, random_state=seed)
+    ans = [(r.question, None, None, [a for a in r.answers["text"] if a.strip()]) for r in q.head(n).itertuples()]
+    hard = []
+    for r in q.iloc[n:].itertuples():
+        gold = ids[r.context]
+        golds = [norm_answer(a) for a in r.answers["text"] if a.strip()]
+        if not golds or any(g and g in text_norm[d] for d in all_ids - {gold} for g in golds):
+            continue
+        hard.append((r.question, all_ids - {gold}, toks[gold], []))
+        if len(hard) >= n:
+            break
+    easy = [(r.question, None, None, []) for r in df_out.sample(min(n, len(df_out)), random_state=seed).itertuples()]
+    return ans, easy, hard, toks
+
+
+def eval_abstention_v21(idx, sets, toks, settings, log, lang: str) -> dict:
+    """Signals for every question with abstention switched off (settings.abstain_threshold=0)."""
+    from collections import Counter
+
+    df = Counter(t for s in toks.values() for t in s)
+    out = {}
+    for kind, items in zip(("answerable", "easy", "hard"), sets):
+        rows, texts = [], []
+        for qtext, scope, excl, _g in items:
+            r, t = _signals(idx, qtext, settings, scope, _ScopeTokens(df, excl))
+            rows.append(r)
+            texts.append(t)
+        out[kind] = {"X": np.array(rows), "text": texts, "gold": [g for *_, g in items]}
+        log(f"  abstain v2.1 {lang} {kind}: {len(rows)} questions")
+    return out
+
+
+def fit_abstention_v21(data: dict, v1_thr: float, v2_model: dict | None, norm_answer, seed: int,
+                       target: str = "correct", C: float = 1.0) -> tuple[dict, dict]:
+    """Fit the logistic model on a calibration half (AR+EN pooled; easy and hard negatives), choose the
+    probability cut-off there by balanced accuracy, report on the other half next to the v1 and v2 rules.
+
+    target="correct": the positive class is an answerable question whose chosen sentence contains the gold
+    answer, so the model also learns to decline when the sentence it would quote is wrong.
+    Features are standardised for the fit and the weights mapped back to raw units for the app."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import roc_auc_score
+    from sklearn.model_selection import train_test_split
+
+    def p_v2(X):
+        if not v2_model:
+            return None
+        z = v2_model["bias"] + v2_model["w_cosine"] * X[:, 0] + v2_model["w_rerank"] * X[:, 1]
+        return 1 / (1 + np.exp(-z))
+
+    def is_correct(d, idx):
+        return np.array([any(norm_answer(g) in norm_answer(d["answerable"]["text"][i]) for g in d["answerable"]["gold"][i]
+                             if g.strip()) for i in idx], dtype=bool)
+
+    split = {}
+    Xc, yc = [], []
+    for lang, d in data.items():
+        for kind in ("answerable", "easy", "hard"):
+            X = d[kind]["X"]
+            cal, test = train_test_split(np.arange(len(X)), test_size=0.5, random_state=seed)
+            split[(lang, kind)] = test
+            Xc.append(X[cal])
+            if kind != "answerable":
+                yc.append(np.zeros(len(cal)))
+            else:
+                yc.append(is_correct(d, cal).astype(float) if target == "correct" else np.ones(len(cal)))
+    Xc, yc = np.vstack(Xc), np.concatenate(yc)
+    mu, sd = Xc.mean(0), Xc.std(0)
+    sd[sd == 0] = 1.0
+    lr = LogisticRegression(class_weight="balanced", C=C, max_iter=1000).fit((Xc - mu) / sd, yc)
+    w = lr.coef_[0] / sd
+    b = float(lr.intercept_[0] - (lr.coef_[0] * mu / sd).sum())
+
+    def prob(X):
+        return 1 / (1 + np.exp(-(b + X @ w)))
+
+    pc = prob(Xc)
+
+    def bal(pred, y):
+        return (pred[y == 1].mean() + (~pred[y == 0]).mean()) / 2
+
+    grid = np.unique(np.round(pc, 3))
+    thr = float(grid[int(np.argmax([bal(pc >= t, yc) for t in grid]))])
+    model = {"bias": b, "threshold": thr, "features": FEATURES, "target": target,
+             **{("w_rerank" if f == "passage" else f"w_{f}"): float(w[i]) for i, f in enumerate(FEATURES)}}
+    res = {"model": model, "n_calibration": int(len(yc))}
+    for lang, d in data.items():
+        r = {}
+        Xa, Xe, Xh = (d[k]["X"][split[(lang, k)]] for k in ("answerable", "easy", "hard"))
+        golds = [d["answerable"]["gold"][i] for i in split[(lang, "answerable")]]
+        texts = [d["answerable"]["text"][i] for i in split[(lang, "answerable")]]
+        correct = np.array([any(norm_answer(g) in norm_answer(t) for g in gs if g.strip()) for gs, t in zip(golds, texts)])
+        for name, keep in (("v1_cosine", lambda X: X[:, 0] >= v1_thr),
+                           ("v2_passage", (lambda X: p_v2(X) >= v2_model["threshold"]) if v2_model else None),
+                           ("v21_sentence", lambda X: prob(X) >= thr)):
+            if keep is None:
+                continue
+            ka, ke, kh = keep(Xa), keep(Xe), keep(Xh)
+            score = {"v1_cosine": lambda X: X[:, 0], "v2_passage": p_v2,
+                     "v21_sentence": prob}[name]
+            y = np.r_[np.ones(len(Xa)), np.zeros(len(Xe) + len(Xh))]
+            r[name] = {"answers_answerable": float(ka.mean()), "correct_and_answered": float((ka & correct).mean()),
+                       "wrong_answers": float((ka & ~correct).mean()),
+                       "declines_easy": float((~ke).mean()), "declines_hard": float((~kh).mean()),
+                       "auroc": float(roc_auc_score(y, score(np.vstack([Xa, Xe, Xh]))))}
+        r["n_test"] = {"answerable": len(Xa), "easy": len(Xe), "hard": len(Xh)}
+        res[lang] = r
+    return model, res
+
+
+def eval_squad2(corpus_docs, idx_builder, sq2, titles: set, n: int, settings, seed: int, norm_answer, log) -> dict:
+    """External check, never used for fitting: SQuAD 2.0 questions on articles not used for calibration.
+    Index = all paragraphs of those articles; impossible questions were written by crowd workers to look
+    answerable from the same paragraph."""
+    from collections import Counter
+
+    from arabicdoc.text import tokenize
+
+    df = sq2[sq2.title.isin(titles)]
+    docs, _ids = corpus_docs(df, "s2")
+    idx = idx_builder(docs)
+    dfreq = Counter(t for d in docs for t in set(tokenize(d.text)))
+    imp = df[df.answers.apply(lambda a: len(a["text"]) == 0)].sample(n, random_state=seed)
+    pos = df[df.answers.apply(lambda a: len(a["text"]) > 0)].sample(n, random_state=seed)
+    out = {}
+    for kind, q in (("answerable", pos), ("impossible", imp)):
+        rows, texts = [], []
+        for r in q.itertuples():
+            row, t = _signals(idx, r.question, settings, None, _ScopeTokens(dfreq))
+            rows.append(row)
+            texts.append(t)
+        out[kind] = {"X": np.array(rows), "text": texts, "gold": [list(r.answers["text"]) for r in q.itertuples()]}
+    log(f"  SQuAD 2.0: {len(pos)} answerable + {len(imp)} impossible on {df.title.nunique()} unseen articles")
+    return out
+
+
+def score_squad2(sq, v1_thr: float, v2_model: dict | None, v21: dict, norm_answer) -> dict:
+    def prob(m, X, extra):
+        z = m["bias"] + m["w_cosine"] * X[:, 0] + m["w_rerank"] * X[:, 1]
+        if extra:
+            z = z + m["w_sentence"] * X[:, 2] + m["w_unknown_name"] * X[:, 3]
+        return 1 / (1 + np.exp(-z))
+
+    Xa, Xi = sq["answerable"]["X"], sq["impossible"]["X"]
+    correct = np.array([any(norm_answer(g) in norm_answer(t) for g in gs) for gs, t in
+                        zip(sq["answerable"]["gold"], sq["answerable"]["text"])])
+    res = {"n": {"answerable": len(Xa), "impossible": len(Xi)}}
+    rules = {"v1_cosine": lambda X: X[:, 0] >= v1_thr,
+             "v21_sentence": lambda X: prob(v21, X, True) >= v21["threshold"]}
+    if v2_model:
+        rules["v2_passage"] = lambda X: prob(v2_model, X, False) >= v2_model["threshold"]
+    for name, keep in rules.items():
+        ka, ki = keep(Xa), keep(Xi)
+        res[name] = {"answers_answerable": float(ka.mean()), "correct_and_answered": float((ka & correct).mean()),
+                     "wrong_answers": float((ka & ~correct).mean()), "declines_impossible": float((~ki).mean())}
+    return res
+
+
+# ---------------------------------------------------------------- held-out business set
+def eval_heldout(log) -> dict:
+    """Questions in data/heldout/questions.json over the 13 samples plus the 5 held-out documents.
+    Written before the system was run on them; reported once, as measured."""
+    from arabicdoc import agent
+    from arabicdoc.service import DocumentLibrary
+
+    spec = json.loads((ROOT / "data/heldout/questions.json").read_text(encoding="utf-8"))
+    lib = DocumentLibrary()
+    files = [p for p in sorted((ROOT / "data/samples").glob("*")) if p.suffix.lower() != ".md"]
+    files += sorted((ROOT / "data/heldout").glob("*_*.*"))
+    for p in files:
+        lib.add_file(p.name, p.read_bytes())
+    hist: list[str] = []
+    prev = None
+    rows = []
+    for item in spec["questions"]:
+        if item.get("reset"):
+            hist, prev = [], None
+        follow = bool(item.get("follow"))
+        t0 = time.time()
+        r = agent.run(lib, item["q"], history=hist if follow else [], use_llm=False,
+                      prev_docs=prev if follow else None)
+        a = r.answer
+        text = getattr(a, "text", "").replace("٬", ",")
+        answered = bool(getattr(a, "answered", False))
+        exp = item["any"]
+        ok = (not answered) if exp is None else (answered and any(e in text for e in exp))
+        rows.append({"question": item["q"], "kind": item["kind"], "expected": " | ".join(exp) if exp else "(decline)",
+                     "correct": bool(ok), "answered": answered, "mode": getattr(a, "mode", ""),
+                     "answer": text[:200], "seconds": round(time.time() - t0, 2)})
+        prev = [c.doc_id for c in a.citations] if getattr(a, "citations", None) else None
+        hist.append(item["q"])
+    by_kind: dict[str, list[bool]] = {}
+    for r in rows:
+        by_kind.setdefault(r["kind"], []).append(r["correct"])
+    should = [r for r in rows if r["expected"] != "(decline)"]
+    out = {"n": len(rows), "documents": len(files), "accuracy": round(float(np.mean([r["correct"] for r in rows])), 3),
+           "answerable_correct": round(float(np.mean([r["correct"] for r in should])), 3),
+           "declines_correct": round(float(np.mean([r["correct"] for r in rows if r["expected"] == "(decline)"])), 3),
+           "by_kind": {k: f"{sum(v)}/{len(v)}" for k, v in by_kind.items()}, "cases": rows,
+           "set": spec["note"]}
+    log(f"  held-out QA: {sum(r['correct'] for r in rows)}/{len(rows)}  {out['by_kind']}")
+    return out

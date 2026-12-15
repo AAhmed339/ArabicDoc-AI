@@ -1,6 +1,6 @@
 [project]
 name = "arabicdoc"
-version = "2.0.0"
+version = "2.1.0"
 description = "Arabic/English document intelligence: OCR, grounded Q&A with citations, extraction, contract review, comparison, table analysis, translation and reports, on CPU with no paid services."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -54,6 +54,7 @@ ignore = ["S101", "N803", "N806", "B905", "B008"]
 "src/arabicdoc/classify.py" = ["E501"]
 # Arabic/English cue lists and regular expressions: one pattern per line reads better than wrapping
 "src/arabicdoc/extract.py" = ["E501"]
+"src/arabicdoc/grounding.py" = ["E501"]  # long Arabic/English cue patterns
 "src/arabicdoc/contracts.py" = ["E501"]
 "src/arabicdoc/tabular.py" = ["E501"]
 "src/arabicdoc/agent.py" = ["E501"]

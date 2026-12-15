@@ -1,19 +1,19 @@
 {
   "meta": {
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "embedder": "multilingual-e5-small-int8",
     "seed": 42,
     "python": "3.13.18",
     "quick": false,
     "cpu_threads": 2,
-    "seconds": 2312
+    "seconds": 4090
   },
   "retrieval": {
     "arcd": {
       "n_questions": 702,
       "n_contexts": 234,
       "n_chunks": 278,
-      "index_seconds": 7.8,
+      "index_seconds": 7.2,
       "dense": {
         "recall@1": 0.6709401709401709,
         "recall@3": 0.8945868945868946,
@@ -30,74 +30,74 @@
         ]
       },
       "bm25": {
-        "recall@1": 0.5313390313390314,
-        "recall@3": 0.7207977207977208,
-        "recall@5": 0.7749287749287749,
-        "recall@10": 0.8162393162393162,
-        "mrr@10": 0.6363180029846697,
+        "recall@1": 0.6709401709401709,
+        "recall@3": 0.8746438746438746,
+        "recall@5": 0.9102564102564102,
+        "recall@10": 0.9373219373219374,
+        "mrr@10": 0.7779117487450821,
         "mrr@10_ci95": [
-          0.6059930385972052,
-          0.6659452160493826
+          0.7520251944557499,
+          0.802383397209786
         ],
         "recall@5_ci95": [
-          0.7435897435897436,
-          0.8048433048433048
+          0.8888888888888888,
+          0.9287749287749287
         ]
       },
       "hybrid_equal": {
-        "recall@1": 0.6481481481481481,
-        "recall@3": 0.8490028490028491,
-        "recall@5": 0.886039886039886,
-        "recall@10": 0.9259259259259259,
-        "mrr@10": 0.7548563062451951,
+        "recall@1": 0.707977207977208,
+        "recall@3": 0.9188034188034188,
+        "recall@5": 0.9415954415954416,
+        "recall@10": 0.9601139601139601,
+        "mrr@10": 0.8140132501243612,
         "mrr@10_ci95": [
-          0.7280527432957987,
-          0.7810776607651607
+          0.7913092553023109,
+          0.8356432726224394
         ],
         "recall@5_ci95": [
-          0.8632122507122507,
-          0.9074074074074074
+          0.9244658119658119,
+          0.9573005698005698
         ]
       },
       "hybrid": {
-        "recall@1": 0.6752136752136753,
-        "recall@3": 0.8974358974358975,
-        "recall@5": 0.9245014245014245,
-        "recall@10": 0.9529914529914529,
-        "mrr@10": 0.7885141093474426,
+        "recall@1": 0.6851851851851852,
+        "recall@3": 0.9102564102564102,
+        "recall@5": 0.9401709401709402,
+        "recall@10": 0.9629629629629629,
+        "mrr@10": 0.7995048161714828,
         "mrr@10_ci95": [
-          0.7671295024420025,
-          0.8121275663636774
+          0.7759840506715506,
+          0.8220988926197259
         ],
         "recall@5_ci95": [
-          0.905982905982906,
-          0.9444444444444444
+          0.9230769230769231,
+          0.9572649572649573
         ]
       },
       "hybrid_subset": {
-        "recall@1": 0.6266666666666667,
-        "recall@3": 0.89,
-        "recall@5": 0.92,
-        "recall@10": 0.95,
-        "mrr@10": 0.7611891534391535,
+        "recall@1": 0.64,
+        "recall@3": 0.91,
+        "recall@5": 0.9366666666666666,
+        "recall@10": 0.9566666666666667,
+        "mrr@10": 0.7752777777777778,
         "mrr@10_ci95": [
-          0.7271947751322752,
-          0.796605324074074
+          0.7383034722222223,
+          0.8100840277777778
         ],
         "recall@5_ci95": [
-          0.89,
-          0.95
+          0.91,
+          0.9633333333333334
         ]
       },
       "rerank": {
-        "recall@1": 0.7566666666666667,
-        "recall@3": 0.9133333333333333,
-        "recall@5": 0.9333333333333333,
+        "recall@1": 0.76,
+        "recall@3": 0.9166666666666666,
+        "recall@5": 0.9366666666666666,
         "recall@10": 0.9566666666666667,
-        "mrr@10": 0.8384616402116402,
+        "mrr@10": 0.8410555555555556,
         "mrr@10_ci95": [
-          0.8039146494708996,
-          0.8688158730158732
+          0.8071381944444445,
+          0.8707229166666667
         ],
         "recall@5_ci95": [
           0.9066666666666666,
@@ -105,48 +105,48 @@
         ]
       },
       "rerank_vs_hybrid": {
-        "mrr_diff": 0.07727248677248677,
+        "mrr_diff": 0.06577777777777778,
         "ci95": [
-          0.05000644841269841,
-          0.10367681878306878
+          0.03699652777777778,
+          0.09456111111111111
         ]
       },
       "rerank_n": 300,
       "hybrid_vs_dense": {
-        "mrr_diff": 0.00470537692759915,
+        "mrr_diff": 0.01569608375163931,
         "ci95": [
-          -0.004440416836250169,
-          0.01285659171075838
+          0.004773803871026092,
+          0.0265760949441505
         ]
       },
       "hybrid_vs_bm25": {
-        "mrr_diff": 0.15219610636277306,
+        "mrr_diff": 0.02159306742640076,
         "ci95": [
-          0.12164638730610952,
-          0.18505432324876772
+          -0.00345255053588387,
+          0.04972961323655768
         ]
       },
-      "dense_weight": 0.95,
+      "dense_weight": 0.8,
       "bm25_no_normalisation": {
-        "recall@1": 0.4415954415954416,
-        "recall@3": 0.6253561253561254,
-        "recall@5": 0.6666666666666666,
-        "recall@10": 0.7222222222222222,
-        "mrr@10": 0.5415411748745083,
+        "recall@1": 0.5754985754985755,
+        "recall@3": 0.7891737891737892,
+        "recall@5": 0.8447293447293447,
+        "recall@10": 0.8732193732193733,
+        "mrr@10": 0.6897616786505675,
         "mrr@10_ci95": [
-          0.5077883767467101,
-          0.5735182782752227
+          0.6631601885768551,
+          0.7174714251797586
         ],
         "recall@5_ci95": [
-          0.6324786324786325,
-          0.6994658119658119
+          0.8148148148148148,
+          0.8689814814814814
         ]
       },
       "normalisation_gain": {
-        "mrr_diff": 0.09477682811016144,
+        "mrr_diff": 0.08815007009451453,
         "ci95": [
-          0.07321229310812645,
-          0.1157168012029123
+          0.06661283803644916,
+          0.11113773572106905
         ]
       }
     },
@@ -154,7 +154,7 @@
       "n_questions": 1000,
       "n_contexts": 2067,
       "n_chunks": 2684,
-      "index_seconds": 49.2,
+      "index_seconds": 49.6,
       "dense": {
         "recall@1": 0.744,
         "recall@3": 0.903,
@@ -201,73 +201,73 @@
         ]
       },
       "hybrid": {
-        "recall@1": 0.756,
-        "recall@3": 0.911,
-        "recall@5": 0.945,
-        "recall@10": 0.973,
-        "mrr@10": 0.8396150793650794,
+        "recall@1": 0.783,
+        "recall@3": 0.927,
+        "recall@5": 0.951,
+        "recall@10": 0.974,
+        "mrr@10": 0.8582373015873015,
         "mrr@10_ci95": [
-          0.821669513888889,
-          0.8574598214285714
+          0.8429125992063493,
+          0.8762953869047618
         ],
         "recall@5_ci95": [
-          0.931,
-          0.9580249999999999
+          0.937975,
+          0.964
         ]
       },
       "hybrid_subset": {
-        "recall@1": 0.79,
-        "recall@3": 0.9233333333333333,
-        "recall@5": 0.9566666666666667,
+        "recall@1": 0.8066666666666666,
+        "recall@3": 0.9366666666666666,
+        "recall@5": 0.9633333333333334,
         "recall@10": 0.9833333333333333,
-        "mrr@10": 0.8635806878306879,
+        "mrr@10": 0.8764854497354497,
         "mrr@10_ci95": [
-          0.832819246031746,
-          0.8946359457671957
+          0.8465930886243387,
+          0.9056468584656084
         ],
         "recall@5_ci95": [
-          0.9333333333333333,
-          0.9766666666666667
+          0.94,
+          0.9833333333333333
         ]
       },
       "rerank": {
-        "recall@1": 0.92,
-        "recall@3": 0.98,
-        "recall@5": 0.9833333333333333,
-        "recall@10": 0.99,
-        "mrr@10": 0.9492777777777777,
+        "recall@1": 0.9233333333333333,
+        "recall@3": 0.9833333333333333,
+        "recall@5": 0.9866666666666667,
+        "recall@10": 0.9866666666666667,
+        "mrr@10": 0.9519444444444446,
         "mrr@10_ci95": [
-          0.9278805555555555,
-          0.968726388888889
+          0.9308263888888888,
+          0.9711111111111113
         ],
         "recall@5_ci95": [
-          0.9666666666666667,
+          0.9733333333333334,
           0.9966666666666667
         ]
       },
       "rerank_vs_hybrid": {
-        "mrr_diff": 0.08569708994708994,
+        "mrr_diff": 0.07545899470899471,
         "ci95": [
-          0.05674279100529101,
-          0.11335532407407407
+          0.04695092592592593,
+          0.10345287698412699
         ]
       },
       "rerank_n": 300,
       "hybrid_vs_dense": {
-        "mrr_diff": 0.010558730158730158,
+        "mrr_diff": 0.029180952380952384,
         "ci95": [
-          0.005392470238095239,
-          0.01588644841269841
+          0.018863819444444447,
+          0.039860823412698414
         ]
       },
       "hybrid_vs_bm25": {
-        "mrr_diff": 0.008092460317460318,
+        "mrr_diff": 0.02671468253968254,
         "ci95": [
-          -0.01360313492063492,
-          0.028489791666666663
+          0.00897920634920635,
+          0.045467410714285714
         ]
       },
-      "dense_weight": 0.95
+      "dense_weight": 0.8
     },
     "hashing": {
       "dense": {
@@ -286,55 +286,55 @@
         ]
       },
       "hybrid": {
-        "recall@1": 0.5783475783475783,
-        "recall@3": 0.7877492877492878,
-        "recall@5": 0.8418803418803419,
-        "recall@10": 0.8817663817663818,
-        "mrr@10": 0.6941657622213178,
+        "recall@1": 0.6111111111111112,
+        "recall@3": 0.8475783475783476,
+        "recall@5": 0.896011396011396,
+        "recall@10": 0.9316239316239316,
+        "mrr@10": 0.7368776285442954,
         "mrr@10_ci95": [
-          0.6654443653054763,
-          0.7199676378148601
+          0.7110798794826573,
+          0.7623631885090218
         ],
         "recall@5_ci95": [
-          0.8162393162393162,
-          0.8675213675213675
+          0.874608262108262,
+          0.9173789173789174
         ]
       }
     },
     "fusion_tuning_arcd_train": {
-      "0.5": 0.7736,
-      "0.6": 0.7848,
-      "0.7": 0.7957,
-      "0.8": 0.8002,
-      "0.9": 0.8112,
-      "0.95": 0.8202
+      "0.5": 0.8234,
+      "0.6": 0.8291,
+      "0.7": 0.8294,
+      "0.8": 0.8313,
+      "0.9": 0.8202,
+      "0.95": 0.819
     }
   },
   "answers": {
     "v1": {
       "arcd": {
         "n": 200,
-        "answer_contains_gold": 0.68,
+        "answer_contains_gold": 0.69,
         "answer_contains_gold_ci95": [
-          0.615,
-          0.745
+          0.625,
+          0.755
         ],
-        "first_citation_is_gold_passage": 0.615,
+        "first_citation_is_gold_passage": 0.625,
         "gold_in_retrieved_context": 0.94,
-        "median_latency_s": 0.014150381088256836,
-        "p95_latency_s": 0.1306882619857788
+        "median_latency_s": 0.011803030967712402,
+        "p95_latency_s": 0.12759721279144287
       },
       "squad": {
         "n": 200,
-        "answer_contains_gold": 0.845,
+        "answer_contains_gold": 0.84,
         "answer_contains_gold_ci95": [
-          0.795,
-          0.895
+          0.785,
+          0.89
         ],
         "first_citation_is_gold_passage": 0.85,
-        "gold_in_retrieved_context": 0.955,
-        "median_latency_s": 0.1336221694946289,
-        "p95_latency_s": 0.21070911884307858
+        "gold_in_retrieved_context": 0.965,
+        "median_latency_s": 0.1303246021270752,
+        "p95_latency_s": 0.21190646886825562
       }
     },
     "v2": {
@@ -345,22 +345,22 @@
           0.705,
           0.8201249999999999
         ],
-        "first_citation_is_gold_passage": 0.75,
-        "gold_in_retrieved_context": 0.93,
-        "median_latency_s": 1.1929248571395874,
-        "p95_latency_s": 1.5052451729774474
+        "first_citation_is_gold_passage": 0.755,
+        "gold_in_retrieved_context": 0.935,
+        "median_latency_s": 1.2411860227584839,
+        "p95_latency_s": 1.6303213834762573
       },
       "squad": {
         "n": 200,
-        "answer_contains_gold": 0.895,
+        "answer_contains_gold": 0.9,
         "answer_contains_gold_ci95": [
-          0.85,
-          0.935
+          0.859875,
+          0.935125
         ],
-        "first_citation_is_gold_passage": 0.905,
-        "gold_in_retrieved_context": 0.975,
-        "median_latency_s": 0.9755032062530518,
-        "p95_latency_s": 1.333777952194213
+        "first_citation_is_gold_passage": 0.91,
+        "gold_in_retrieved_context": 0.98,
+        "median_latency_s": 1.1094695329666138,
+        "p95_latency_s": 1.4922265887260433
       }
     }
   },
@@ -369,28 +369,28 @@
     "selection": "max balanced accuracy on the calibration half (AR+EN pooled)",
     "n_per_side": 150,
     "v2_model": {
-      "w_cosine": 0.408131917101304,
-      "w_rerank": 0.6013717576936506,
-      "bias": -0.13914832136373181,
-      "threshold": 0.403
+      "w_cosine": 0.422970276031277,
+      "w_rerank": 0.6007450032437587,
+      "bias": -0.14831969634840955,
+      "threshold": 0.407
     },
     "ar": {
       "n_answerable_test": 75,
       "n_unanswerable_test": 75,
-      "auroc": 0.8757333333333333,
+      "auroc": 0.8771555555555556,
       "answer_rate_on_answerable": 0.8266666666666667,
       "abstain_rate_on_unanswerable": 0.7333333333333333,
       "v2": {
-        "auroc_ce": 0.9205333333333334,
-        "auroc_combined": 0.9212444444444445,
+        "auroc_ce": 0.9210666666666667,
+        "auroc_combined": 0.9217777777777778,
         "answer_rate_on_answerable": 0.8533333333333334,
-        "abstain_rate_on_unanswerable": 0.84
+        "abstain_rate_on_unanswerable": 0.8533333333333334
       }
     },
     "en": {
       "n_answerable_test": 75,
       "n_unanswerable_test": 75,
-      "auroc": 0.9866666666666667,
+      "auroc": 0.9868444444444445,
       "answer_rate_on_answerable": 0.8933333333333333,
       "abstain_rate_on_unanswerable": 0.9733333333333334,
       "v2": {
@@ -408,9 +408,9 @@
     "ar": {
       "n_answerable_test": 75,
       "n_unanswerable_test": 75,
-      "auroc": 0.4874666666666666,
+      "auroc": 0.4887111111111111,
       "answer_rate_on_answerable": 0.56,
-      "abstain_rate_on_unanswerable": 0.41333333333333333
+      "abstain_rate_on_unanswerable": 0.4
     },
     "en": {
       "n_answerable_test": 75,
@@ -419,6 +419,111 @@
       "answer_rate_on_answerable": 0.7866666666666666,
       "abstain_rate_on_unanswerable": 0.29333333333333333
     }
+  },
+  "abstention_v21": {
+    "model": {
+      "bias": -6.687716767468689,
+      "threshold": 0.469,
+      "features": [
+        "cosine",
+        "passage",
+        "sentence",
+        "unknown_name"
+      ],
+      "target": "correct",
+      "w_cosine": 6.923410764361792,
+      "w_rerank": -0.006784319451614827,
+      "w_sentence": 0.4482407141255759,
+      "w_unknown_name": 0.5127367772337635
+    },
+    "n_calibration": 450,
+    "ar": {
+      "v1_cosine": {
+        "answers_answerable": 0.7866666666666666,
+        "correct_and_answered": 0.6,
+        "wrong_answers": 0.18666666666666668,
+        "declines_easy": 0.7866666666666666,
+        "declines_hard": 0.44,
+        "auroc": 0.7674666666666666
+      },
+      "v2_passage": {
+        "answers_answerable": 0.88,
+        "correct_and_answered": 0.6666666666666666,
+        "wrong_answers": 0.21333333333333335,
+        "declines_easy": 0.76,
+        "declines_hard": 0.64,
+        "auroc": 0.8666666666666668
+      },
+      "v21_sentence": {
+        "answers_answerable": 0.76,
+        "correct_and_answered": 0.5866666666666667,
+        "wrong_answers": 0.17333333333333334,
+        "declines_easy": 0.88,
+        "declines_hard": 0.8266666666666667,
+        "auroc": 0.8800888888888889
+      },
+      "n_test": {
+        "answerable": 75,
+        "easy": 75,
+        "hard": 75
+      }
+    },
+    "en": {
+      "v1_cosine": {
+        "answers_answerable": 0.9066666666666666,
+        "correct_and_answered": 0.7866666666666666,
+        "wrong_answers": 0.12,
+        "declines_easy": 0.9866666666666667,
+        "declines_hard": 0.4666666666666667,
+        "auroc": 0.8643555555555555
+      },
+      "v2_passage": {
+        "answers_answerable": 0.9066666666666666,
+        "correct_and_answered": 0.8,
+        "wrong_answers": 0.10666666666666667,
+        "declines_easy": 0.9866666666666667,
+        "declines_hard": 0.6133333333333333,
+        "auroc": 0.9244444444444444
+      },
+      "v21_sentence": {
+        "answers_answerable": 0.8,
+        "correct_and_answered": 0.72,
+        "wrong_answers": 0.08,
+        "declines_easy": 0.9866666666666667,
+        "declines_hard": 0.7733333333333333,
+        "auroc": 0.920711111111111
+      },
+      "n_test": {
+        "answerable": 75,
+        "easy": 75,
+        "hard": 75
+      }
+    },
+    "squad2": {
+      "n": {
+        "answerable": 150,
+        "impossible": 150
+      },
+      "v1_cosine": {
+        "answers_answerable": 0.8733333333333333,
+        "correct_and_answered": 0.78,
+        "wrong_answers": 0.09333333333333334,
+        "declines_impossible": 0.42
+      },
+      "v21_sentence": {
+        "answers_answerable": 0.76,
+        "correct_and_answered": 0.6933333333333334,
+        "wrong_answers": 0.06666666666666667,
+        "declines_impossible": 0.4866666666666667
+      },
+      "v2_passage": {
+        "answers_answerable": 0.88,
+        "correct_and_answered": 0.7866666666666666,
+        "wrong_answers": 0.09333333333333334,
+        "declines_impossible": 0.21333333333333335
+      }
+    },
+    "n_per_group": 150
   },
   "classification": {
     "n_train": 700,
@@ -595,7 +700,7 @@
       "pages": 1,
       "ocr_pages": 1,
       "cer": 0.1158,
-      "seconds": 2.6,
+      "seconds": 3.0,
       "warnings": [
         "OCR used on 1 page(s); check quotes against the original."
       ]
@@ -604,7 +709,7 @@
       "pages": 3,
       "ocr_pages": 3,
       "cer": 0.007,
-      "seconds": 7.8,
+      "seconds": 8.5,
       "warnings": [
         "3 page(s) had a damaged Arabic text layer and were read with OCR instead.",
         "OCR used on 3 page(s); check quotes against the original."
@@ -700,12 +805,12 @@
     "ar-en": {
       "bleu": 48.9,
       "chrf": 67.6,
-      "ms_per_sentence": 933
+      "ms_per_sentence": 981
     },
     "en-ar": {
       "bleu": 28.2,
       "chrf": 54.8,
-      "ms_per_sentence": 824
+      "ms_per_sentence": 913
     }
   },
   "tables": {
@@ -824,14 +929,14 @@
   },
   "business_qa": {
     "n": 12,
-    "accuracy": 0.833,
+    "accuracy": 0.917,
     "cases": [
       {
         "question": "What is the total contract value with Bluepeak?",
         "expected": "180,000",
         "correct": true,
         "answer": "The total contract value is USD 180,000, payable quarterly in advance. [S1]",
-        "seconds": 1.02
+        "seconds": 0.32
       },
       {
         "question": "And how long does it run?",
@@ -843,130 +948,470 @@
       {
         "question": "ما مدة العقد مع شركة رواسي؟",
         "expected": "12",
-        "correct": true,
-        "answer": "الطرف الثاني: شركة رواسي للحلول التقنية المحدودة، سجل تجاري رقم 1010999999، الرقم الضريبي 300000000000003. [S1] مدة هذا العقد (12) شهراً تبدأ من تاريخ 1 يناير 2025 وتنتهي في 31 ديسمبر 2025. [S1]",
-        "seconds": 1.28
+        "correct": false,
+        "answer": "مدة هذا العقد (18) شهراً تبدأ من تاريخ 1 يناير 2025 وتنتهي في 30 يونيو 2026. [S1]",
+        "seconds": 0.44
       },
       {
         "question": "ما قيمة الدفعة المقدمة؟",
         "expected": "600,000",
         "correct": true,
         "answer": "يدفع الطرف الأول دفعة مقدمة بمبلغ 600,000 ريال خلال 30 يوماً من توقيع العقد. [S1]",
-        "seconds": 1.17
+        "seconds": 1.23
       },
       {
         "question": "ما الرقم الضريبي في الفاتورة؟",
         "expected": "300000000000003",
-        "correct": false,
-        "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
-        "seconds": 0.86
+        "correct": true,
+        "answer": "الرقم الضريبي: 300000000000003 — سجل تجاري: 1010999999 [S1]",
+        "seconds": 0.92
       },
       {
         "question": "متى وقعت معركة اليرموك؟",
         "expected": "636",
         "correct": true,
         "answer": "معركة اليرموك, وقعت عام 15 ه (636) بين المسلمين والروم (الإمبراطورية البيزنطية), [S1]",
-        "seconds": 1.38
+        "seconds": 1.45
       },
       {
         "question": "When did Nikola Tesla die?",
         "expected": "1943",
         "correct": true,
         "answer": "(Serbian Cyrillic: Никола Тесла; 10 July 1856 – 7 January 1943) was a Serbian American inventor, electrical engineer, mechanical engineer, physicist, and futurist best known for his contributions to t",
-        "seconds": 1.02
+        "seconds": 0.45
       },
       {
         "question": "What dataset was used in the hybrid retrieval paper?",
         "expected": "600",
         "correct": true,
         "answer": "The dataset is a synthetic corpus of 600 Arabic service pages and 300 questions written by two annotators. [S1]",
-        "seconds": 0.61
+        "seconds": 0.64
       },
       {
         "question": "ما الغرامة عند التأخير؟",
         "expected": "1%",
         "correct": true,
         "answer": "في حال التأخير يدفع الطرف الثاني غرامة قدرها 1% من قيمة العقد عن كل أسبوع تأخير، بحد أقصى 10% من قيمة العقد. [S1]",
-        "seconds": 0.96
+        "seconds": 0.82
       },
       {
         "question": "من فاز بكأس العالم للرجبي؟",
         "expected": "(abstain)",
         "correct": true,
         "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
-        "seconds": 1.17
+        "seconds": 1.58
       },
       {
         "question": "ما هي عاصمة موريتانيا؟",
         "expected": "(abstain)",
-        "correct": false,
-        "answer": "موريتانيا أو (رسميًا: الجمهورية الإسلامية الموريتانية)، هي دولة عربية وأفريقية، تقع في شمال غرب أفريقيا وعلى شاطئ المحيط الأطلسي، يحدها من الشمال كل من المغرب والجزائر، ومن الجنوب السنغال، ومن الشرق و",
-        "seconds": 1.47
+        "correct": true,
+        "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
+        "seconds": 1.71
       },
       {
         "question": "Who won the 2019 Rugby World Cup?",
         "expected": "(abstain)",
         "correct": true,
         "answer": "I could not find an answer to this question in the uploaded documents.",
-        "seconds": 0.77
+        "seconds": 1.68
       }
     ],
     "set": "hand-written questions over the 13 sample documents (3 should be declined, 1 is a follow-up)"
   },
+  "heldout_qa": {
+    "n": 32,
+    "documents": 18,
+    "accuracy": 0.875,
+    "answerable_correct": 0.864,
+    "declines_correct": 0.9,
+    "by_kind": {
+      "field": "6/7",
+      "field-missing": "2/2",
+      "anchored": "8/8",
+      "plain": "3/5",
+      "unanswerable": "5/5",
+      "unanswerable-near-miss": "0/1",
+      "off-topic": "2/2",
+      "follow-up": "2/2"
+    },
+    "cases": [
+      {
+        "question": "ما الرقم الضريبي لشركة نخيل الشرق؟",
+        "kind": "field",
+        "expected": "310245678900003",
+        "correct": true,
+        "answered": true,
+        "mode": "field",
+        "answer": "المورد: شركة نخيل الشرق للتجهيزات الطبية، الرقم الضريبي للمورد 310245678900003، والسجل التجاري 2050112233. [S1]",
+        "seconds": 0.2
+      },
+      {
+        "question": "What is the VAT registration number of Tamarisk Foods?",
+        "kind": "field",
+        "expected": "302118765400003",
+        "correct": true,
+        "answered": true,
+        "mode": "field",
+        "answer": "The company's VAT registration number on ﬁle is 302118765400003. [S1]",
+        "seconds": 0.06
+      },
+      {
+        "question": "ما رقم السجل التجاري للمؤجر في عقد الإيجار؟",
+        "kind": "field",
+        "expected": "1010654321",
+        "correct": true,
+        "answered": true,
+        "mode": "field",
+        "answer": "سجل تجاري رقم 1010654321, ومقرها جدة [S1] المورد: شركة نخيل الشرق للتجهيزات الطبية، الرقم الضريبي للمورد 310245678900003، والسجل التجاري 2050112233. [S2]",
+        "seconds": 0.48
+      },
+      {
+        "question": "What is the IBAN of Tamarisk Foods Trading?",
+        "kind": "field",
+        "expected": "SA8880000123456789012345",
+        "correct": true,
+        "answered": true,
+        "mode": "field",
+        "answer": "Account IBAN: SA8880000123456789012345. [S1]",
+        "seconds": 0.06
+      },
+      {
+        "question": "ما رقم أمر الشراء الخاص بمستشفى الواحة؟",
+        "kind": "field",
+        "expected": "PO-2026-0391",
+        "correct": false,
+        "answered": true,
+        "mode": "extractive",
+        "answer": "المشتري: مستشفى الواحة التخصصي، الرياض. [S1]",
+        "seconds": 1.19
+      },
+      {
+        "question": "ما البريد الإلكتروني لفريق الصيانة؟",
+        "kind": "field",
+        "expected": "maintenance@alrayyan-plastics.example",
+        "correct": true,
+        "answered": true,
+        "mode": "field",
+        "answer": "فريق الصيانة: maintenance@alrayyan-plastics.example [S1]",
+        "seconds": 1.25
+      },
+      {
+        "question": "ما رقم هاتف الطوارئ في تقرير الصيانة؟",
+        "kind": "field",
+        "expected": "0138471122",
+        "correct": true,
+        "answered": true,
+        "mode": "field",
+        "answer": "هاتف الطوارئ: 0138471122 [S1]",
+        "seconds": 1.23
+      },
+      {
+        "question": "What is the VAT number of Cedarline Logistics?",
+        "kind": "field-missing",
+        "expected": "(decline)",
+        "correct": true,
+        "answered": false,
+        "mode": "abstain",
+        "answer": "I could not find an answer to this question in the uploaded documents.",
+        "seconds": 0.08
+      },
+      {
+        "question": "ما رقم الآيبان لمؤسسة قمم للاستشارات؟",
+        "kind": "field-missing",
+        "expected": "(decline)",
+        "correct": true,
+        "answered": false,
+        "mode": "abstain",
+        "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
+        "seconds": 0.01
+      },
+      {
+        "question": "ما قيمة الإيجار السنوي لمؤسسة قمم؟",
+        "kind": "anchored",
+        "expected": "240,000 | 240000",
+        "correct": true,
+        "answered": true,
+        "mode": "extractive",
+        "answer": ".الإيجار السنوي 240,000 ريال تدفع على أقساط ربع سنوية مقدمًا [S1]",
+        "seconds": 0.06
+      },
+      {
+        "question": "What monthly salary does Cedarline offer?",
+        "kind": "anchored",
+        "expected": "18,500",
+        "correct": true,
+        "answered": true,
+        "mode": "extractive",
+        "answer": "The monthly basic salary is SAR 18,500, with a housing allowance of 25% of the basic salary and a transport allowance of SAR 1,200 per month. [S1]",
+        "seconds": 0.13
+      },
+      {
+        "question": "ما مدة التسليم في أمر الشراء من نخيل الشرق؟",
+        "kind": "anchored",
+        "expected": "45",
+        "correct": true,
+        "answered": true,
+        "mode": "extractive",
+        "answer": "يلتزم المورد بالتسليم خلال 45 يومًا من تاريخ اعتماد أمر الشراء إلى مستودع المستشفى. [S1]",
+        "seconds": 0.18
+      },
+      {
+        "question": "Which bank holds the account of Tamarisk Foods?",
+        "kind": "anchored",
+        "expected": "Gulfstone",
+        "correct": true,
+        "answered": true,
+        "mode": "extractive",
+        "answer": "Account conﬁrmation letter Gulfstone Bank conﬁrms that Tamarisk Foods Trading Co. [S1]",
+        "seconds": 0.92
+      },
+      {
+        "question": "كم مبلغ التأمين في عقد إيجار شركة ساحل الريادة؟",
+        "kind": "anchored",
+        "expected": "20,000 | 20000",
+        "correct": true,
+        "answered": true,
+        "mode": "extractive",
+        "answer": ".يدفع المستأجر مبلغ تأمين قدره 20,000 ريال يُسترد عند انتهاء العقد بعد خصم أي أضرار [S1] .المؤجر: شركة ساحل الريادة العقارية. [S1]",
+        "seconds": 0.01
+      },
+      {
+        "question": "How many days of annual leave are in the Cedarline offer?",
+        "kind": "anchored",
+        "expected": "30 days",
+        "correct": true,
+        "answered": true,
+        "mode": "extractive",
+        "answer": "The employee is entitled to 30 days of paid annual leave per year. [S1]",
+        "seconds": 0.15
+      },
+      {
+        "question": "ما متوسط زمن الإصلاح في الربع الثالث؟",
+        "kind": "plain",
+        "expected": "3.2",
+        "correct": false,
+        "answered": false,
+        "mode": "abstain",
+        "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
+        "seconds": 2.16
+      },
+      {
+        "question": "When does Omar Haddad start work?",
+        "kind": "plain",
+        "expected": "1 February 2026",
+        "correct": true,
+        "answered": true,
+        "mode": "extractive",
+        "answer": "The employment starts on 1 February 2026. [S1]",
+        "seconds": 0.15
+      },
+      {
+        "question": "كم عدد الأعطال المسجلة في خطوط الإنتاج؟",
+        "kind": "plain",
+        "expected": "14",
+        "correct": true,
+        "answered": true,
+        "mode": "extractive",
+        "answer": "سُجل خلال الربع 14 عطلًا في خطوط الإنتاج، منها 9 أعطال في آلات الحقن و5 في السيور الناقلة. [S1]",
+        "seconds": 1.28
+      },
+      {
+        "question": "How long is the probation period?",
+        "kind": "plain",
+        "expected": "90 days",
+        "correct": true,
+        "answered": true,
+        "mode": "extractive",
+        "answer": "The probation period is 90 days from the start date. [S1]",
+        "seconds": 0.55
+      },
+      {
+        "question": "ما إجمالي قيمة أمر شراء الأجهزة الطبية؟",
+        "kind": "plain",
+        "expected": "418,600 | 418600",
+        "correct": false,
+        "answered": false,
+        "mode": "",
+        "answer": "",
+        "seconds": 0.05
+      },
+      {
+        "question": "What is the penalty for late delivery in the purchase order from Nakheel Al Sharq?",
+        "kind": "unanswerable",
+        "expected": "(decline)",
+        "correct": true,
+        "answered": false,
+        "mode": "abstain",
+        "answer": "I could not find an answer to this question in the uploaded documents.",
+        "seconds": 0.79
+      },
+      {
+        "question": "ما اسم مدير مستشفى الواحة التخصصي؟",
+        "kind": "unanswerable",
+        "expected": "(decline)",
+        "correct": true,
+        "answered": false,
+        "mode": "abstain",
+        "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
+        "seconds": 1.46
+      },
+      {
+        "question": "What annual bonus does Cedarline offer?",
+        "kind": "unanswerable",
+        "expected": "(decline)",
+        "correct": true,
+        "answered": false,
+        "mode": "abstain",
+        "answer": "I could not find an answer to this question in the uploaded documents.",
+        "seconds": 0.96
+      },
+      {
+        "question": "ما قيمة الإيجار لمؤسسة نجوم الصباح؟",
+        "kind": "unanswerable",
+        "expected": "(decline)",
+        "correct": true,
+        "answered": false,
+        "mode": "abstain",
+        "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
+        "seconds": 3.75
+      },
+      {
+        "question": "What interest rate does Gulfstone Bank pay on the Tamarisk account?",
+        "kind": "unanswerable",
+        "expected": "(decline)",
+        "correct": true,
+        "answered": false,
+        "mode": "abstain",
+        "answer": "I could not find an answer to this question in the uploaded documents.",
+        "seconds": 0.9
+      },
+      {
+        "question": "من فاز بكأس العالم لكرة القدم 2022؟",
+        "kind": "unanswerable-near-miss",
+        "expected": "(decline)",
+        "correct": false,
+        "answered": true,
+        "mode": "extractive",
+        "answer": "فاز كل من المنتخب الأرجنتيني والمنتخب الأوروغوياني والمنتخب الفرنسي باللقب مرتين، بينما فازت منتخبات إنجلترا وإسبانيا بلقب البطولة مرة واحدة. [S1]",
+        "seconds": 1.55
+      },
+      {
+        "question": "What is the boiling point of ethanol?",
+        "kind": "off-topic",
+        "expected": "(decline)",
+        "correct": true,
+        "answered": false,
+        "mode": "abstain",
+        "answer": "I could not find an answer to this question in the uploaded documents.",
+        "seconds": 1.02
+      },
+      {
+        "question": "ما عاصمة كندا؟",
+        "kind": "off-topic",
+        "expected": "(decline)",
+        "correct": true,
+        "answered": false,
+        "mode": "abstain",
+        "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
+        "seconds": 1.53
+      },
+      {
+        "question": "ما قيمة الإيجار السنوي لمؤسسة قمم؟",
+        "kind": "anchored",
+        "expected": "240,000 | 240000",
+        "correct": true,
+        "answered": true,
+        "mode": "extractive",
+        "answer": ".الإيجار السنوي 240,000 ريال تدفع على أقساط ربع سنوية مقدمًا [S1]",
+        "seconds": 0.01
+      },
+      {
+        "question": "وما مدة العقد؟",
+        "kind": "follow-up",
+        "expected": "3 | ثلاث",
+        "correct": true,
+        "answered": true,
+        "mode": "extractive",
+        "answer": ".مدة العقد ثلاث (3) سنوات تبدأ من 1 مارس 2026 وتنتهي في 28 فبراير 2029 [S1]",
+        "seconds": 0.01
+      },
+      {
+        "question": "What monthly salary does Cedarline offer?",
+        "kind": "anchored",
+        "expected": "18,500",
+        "correct": true,
+        "answered": true,
+        "mode": "extractive",
+        "answer": "The monthly basic salary is SAR 18,500, with a housing allowance of 25% of the basic salary and a transport allowance of SAR 1,200 per month. [S1]",
+        "seconds": 0.11
+      },
+      {
+        "question": "And when does the employment start?",
+        "kind": "follow-up",
+        "expected": "1 February 2026",
+        "correct": true,
+        "answered": true,
+        "mode": "extractive",
+        "answer": "The employment starts on 1 February 2026. [S1]",
+        "seconds": 0.18
+      }
+    ],
+    "set": "Written before the system was run on data/heldout. Evaluated once over the 13 sample documents plus these 5 (18 documents). expected=null means the right behaviour is to decline. 'any' lists accepted substrings. Disclosure: after these questions were written, the word 'trading' was added to the generic company words in grounding.py while the bank letter was in mind; names in questions were also matched against document words (a change prompted by a unit test). Nothing was changed after the run."
+  },
   "resources": {
     "python_mb": 15,
-    "embedder_load_s": 1.19,
+    "embedder_load_s": 1.32,
     "after_embedder_mb": 483,
-    "reranker_load_s": 0.34,
+    "reranker_load_s": 0.4,
     "after_reranker_mb": 614,
-    "ingest_samples_s": 14.0,
+    "ingest_samples_s": 15.8,
     "samples": 13,
-    "after_ingest_mb": 795,
-    "first_question_s": 0.75,
-    "mt_load_s": 1.35,
-    "after_translation_mb": 956
+    "after_ingest_mb": 783,
+    "first_question_s": 0.88,
+    "mt_load_s": 1.31,
+    "after_translation_mb": 957
   },
   "summary_table": [
     {
       "metric": "ARCD retrieval MRR@10 (hybrid)",
       "v1": 0.778,
-      "v2": 0.789,
+      "v2": 0.8,
       "test set": "ARCD validation, 702 questions"
     },
     {
       "metric": "ARCD retrieval MRR@10 (+ cross-encoder)",
-      "v1": 0.761,
-      "v2": 0.838,
+      "v1": 0.775,
+      "v2": 0.841,
       "test set": "first 300 ARCD questions; v1 column = hybrid on the same questions"
     },
     {
       "metric": "SQuAD retrieval MRR@10 (+ cross-encoder)",
-      "v1": 0.864,
-      "v2": 0.949,
+      "v1": 0.876,
+      "v2": 0.952,
       "test set": "first 300 SQuAD questions; v1 column = hybrid"
     },
     {
       "metric": "ARCD answer contains gold",
-      "v1": 0.68,
+      "v1": 0.69,
       "v2": 0.765,
       "test set": "200 ARCD questions, same questions for both"
     },
     {
       "metric": "SQuAD answer contains gold",
-      "v1": 0.845,
-      "v2": 0.895,
+      "v1": 0.84,
+      "v2": 0.9,
       "test set": "200 SQuAD questions"
     },
     {
       "metric": "Median answer latency, SQuAD (s)",
-      "v1": 0.134,
-      "v2": 0.976,
+      "v1": 0.13,
+      "v2": 1.109,
       "test set": "per question on CPU, index already built"
     },
     {
       "metric": "Abstains on unanswerable (AR)",
       "v1": 0.733,
-      "v2": 0.84,
+      "v2": 0.853,
       "test set": "held-out half; v1 = cosine only, v2 = cosine + cross-encoder"
     },
     {
@@ -1038,8 +1483,109 @@
     {
       "metric": "Business documents QA",
       "v1": null,
-      "v2": 0.833,
+      "v2": 0.917,
       "test set": "12 hand-written questions"
+    },
+    {
+      "metric": "Held-out business QA (new documents)",
+      "v1": null,
+      "v2": 0.875,
+      "test set": "32 questions over 18 documents, written before the run"
+    },
+    {
+      "metric": "Declines when the answer paragraph is missing (AR)",
+      "v1": 0.44,
+      "v2": 0.827,
+      "test set": "hard negatives, test half; v1 column = v1 cosine rule"
+    },
+    {
+      "metric": "Answered and correct, answerable (AR, strict policy)",
+      "v1": 0.6,
+      "v2": 0.587,
+      "test set": "same test half; balanced policy: 0.667"
+    },
+    {
+      "metric": "Declines when the answer paragraph is missing (EN)",
+      "v1": 0.467,
+      "v2": 0.773,
+      "test set": "hard negatives, test half; v1 column = v1 cosine rule"
+    },
+    {
+      "metric": "Answered and correct, answerable (EN, strict policy)",
+      "v1": 0.787,
+      "v2": 0.72,
+      "test set": "same test half; balanced policy: 0.800"
+    },
+    {
+      "metric": "SQuAD 2.0 unanswerable declined",
+      "v1": 0.42,
+      "v2": 0.487,
+      "test set": "150 answerable + 150 unanswerable, unseen articles"
     }
-  ]
+  ],
+  "heldout_after_fixes": {
+    "note": "Re-run of the same held-out questions after two general fixes prompted by the first run (identifier cue for 'order number'; table routing needs a column name or two cell values when text documents are in scope). Not an independent result: shown to describe the strict/balanced trade-off.",
+    "strict": {
+      "correct": 29,
+      "n": 32,
+      "by_kind": {
+        "field": "7/7",
+        "field-missing": "2/2",
+        "anchored": "8/8",
+        "plain": "3/5",
+        "unanswerable": "5/5",
+        "unanswerable-near-miss": "0/1",
+        "off-topic": "2/2",
+        "follow-up": "2/2"
+      },
+      "errors": [
+        {
+          "question": "ما متوسط زمن الإصلاح في الربع الثالث؟",
+          "kind": "plain",
+          "mode": "abstain",
+          "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة."
+        },
+        {
+          "question": "ما إجمالي قيمة أمر شراء الأجهزة الطبية؟",
+          "kind": "plain",
+          "mode": "abstain",
+          "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة."
+        },
+        {
+          "question": "من فاز بكأس العالم لكرة القدم 2022؟",
+          "kind": "unanswerable-near-miss",
+          "mode": "extractive",
+          "answer": "فاز كل من المنتخب الأرجنتيني والمنتخب الأوروغوياني والمنتخب الفرنسي باللقب مرتين، بينما فازت منتخبات إنجلترا وإسبانيا بل"
+        }
+      ]
+    },
+    "balanced": {
+      "correct": 30,
+      "n": 32,
+      "by_kind": {
+        "field": "7/7",
+        "field-missing": "2/2",
+        "anchored": "8/8",
+        "plain": "5/5",
+        "unanswerable": "3/5",
+        "unanswerable-near-miss": "1/1",
+        "off-topic": "2/2",
+        "follow-up": "2/2"
+      },
+      "errors": [
+        {
+          "question": "What is the penalty for late delivery in the purchase order from Nakheel Al Sharq?",
+          "kind": "unanswerable",
+          "mode": "extractive",
+          "answer": "تشمل الضمان سنتين على جميع الأجهزة من تاريخ التركيب. [S1] في حال التأخير يدفع الطرف الثاني غرامة قدرها 1% من قيمة العقد "
+        },
+        {
+          "question": "What interest rate does Gulfstone Bank pay on the Tamarisk account?",
+          "kind": "unanswerable",
+          "mode": "extractive",
+          "answer": "Account conﬁrmation letter Gulfstone Bank conﬁrms that Tamarisk Foods Trading Co. [S1]"
+        }
+      ]
+    }
+  }
 }

@@ -2,6 +2,7 @@
 
 - ARCD (Arabic Reading Comprehension Dataset; Mozannar et al., 2019), MIT licence: hsseinmz/arcd
 - SQuAD v1.1 validation (Rajpurkar et al., 2016), CC BY-SA 4.0: rajpurkar/squad
+- SQuAD 2.0 validation (Rajpurkar et al., 2018), CC BY-SA 4.0: rajpurkar/squad_v2 (unanswerable questions)
 - SANAD Arabic news (Einea et al., 2019), CC BY 4.0: khalidalt/SANAD (test.json; a stratified sample is kept)
 """
 
@@ -20,6 +21,8 @@ FILES = {
     "arcd_val.parquet": f"{HF}/hsseinmz/arcd/resolve/main/plain_text/validation-00000-of-00001.parquet",
     "arcd_train.parquet": f"{HF}/hsseinmz/arcd/resolve/main/plain_text/train-00000-of-00001.parquet",
     "squad_val.parquet": f"{HF}/rajpurkar/squad/resolve/main/plain_text/validation-00000-of-00001.parquet",
+    # SQuAD 2.0: written-to-be-unanswerable questions on the same paragraphs (abstention check).
+    "squad_v2_val.parquet": f"{HF}/rajpurkar/squad_v2/resolve/main/squad_v2/validation-00000-of-00001.parquet",
     # OPUS-100 Arabic-English test split (2,000 sentence pairs), for translation BLEU/chrF.
     "opus100_ar_en_test.parquet": f"{HF}/Helsinki-NLP/opus-100/resolve/main/ar-en/test-00000-of-00001.parquet",
 }

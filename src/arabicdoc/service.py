@@ -109,9 +109,50 @@ class DocumentLibrary:
 
     # ---------- tasks ----------
     def ask(self, question: str, doc_ids: list[str] | None = None, use_llm: bool = True,
-            retrieval_query: str | None = None) -> Answer:
-        return answer_question(self.index, question, self.settings, doc_ids=set(doc_ids) if doc_ids else None,
-                               use_llm=use_llm, retrieval_query=retrieval_query)
+            retrieval_query: str | None = None, anchors: bool = True) -> Answer:
+        """Answer from the documents. When the question names an organisation or person that only some
+        documents mention, the search is limited to those documents and the answer sentence is chosen on
+        the rest of the question (see grounding.py); if that finds nothing, the full scope is searched."""
+        from .grounding import field_type, match_anchors, name_terms, question_names, strip_anchor
+
+        scope = [d for d in (doc_ids or self.docs) if d in self.docs]
+        tokens = set().union(*(self._tokens(d) for d in scope)) if scope else set()
+        kw = {"use_llm": use_llm, "retrieval_query": retrieval_query, "scope_tokens": tokens}
+        idx = self._name_index(scope)
+        # Names written as names in the question (capitalised, or after شركة/مؤسسة...) count even when the
+        # entity extractor did not tag them in the document: the document only has to contain the word.
+        for n in question_names(question):
+            for t in name_terms(n):
+                have = {d for d in scope if t in self._tokens(d)}
+                if have:
+                    idx[t] = idx.get(t, set()) | have
+        terms, adocs = match_anchors(question, idx, set(scope)) if anchors else ([], set())
+        if adocs:
+            ans = answer_question(self.index, question, self.settings, doc_ids=adocs,
+                                  ce_query=strip_anchor(question, terms), **kw)
+            names = ", ".join(sorted(self.docs[d].filename for d in adocs))
+            ans.anchor = f"{' '.join(terms)} → {names}"
+            # An identifier of a named party is either in that party's documents or not known: another
+            # document's value would be a wrong answer, so there is no fallback for field questions.
+            if ans.answered or field_type(question):
+                return ans
+        return answer_question(self.index, question, self.settings, doc_ids=set(doc_ids) if doc_ids else None, **kw)
+
+    def _tokens(self, doc_id: str) -> set[str]:
+        from .text import tokenize
+
+        return self._cached(("tokens", doc_id), lambda: set(tokenize(self.docs[doc_id].text)))
+
+    def _name_index(self, scope: list[str]) -> dict[str, set[str]]:
+        from .grounding import name_terms
+
+        idx: dict[str, set[str]] = {}
+        for d in scope:
+            terms = self._cached(("names", d), lambda d=d: {t for e in self.entities(d) if e.type in ("ORG", "PERSON")
+                                                             for t in name_terms(e.text)})
+            for t in terms:
+                idx.setdefault(t, set()).add(d)
+        return idx
 
     def _cached(self, key: tuple, fn):
         if key not in self._cache:
@@ -134,6 +175,7 @@ class DocumentLibrary:
         """Store the user-reviewed entity list (after edits in the review table)."""
         self._doc(doc_id)
         self._entities[doc_id] = list(ents)
+        self._cache.pop(("names", doc_id), None)
 
     def contract(self, doc_id: str):
         from .contracts import analyse_contract

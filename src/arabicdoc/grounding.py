@@ -1,0 +1,148 @@
+"""Question analysis that ties a question to the documents before and after retrieval.
+
+Three general mechanisms, none of them written for a particular document or question:
+
+* **Field questions.** A question that asks for an identifier with a fixed, checkable format (VAT number,
+  IBAN, commercial registration, national ID, email, phone, reference number) is answered from the
+  validated values the extractor finds in the retrieved passages, never from free text. If no valid value
+  of that type is retrieved, the honest answer is "not found".
+* **Entity anchors (two-step questions).** "What is the contract value with company X?" needs two facts
+  that may sit in different clauses: which document is about X, and what the value is. When the question
+  names an organisation or person that appears in some (not all) documents, the search is limited to those
+  documents, and the sentence is chosen on the rest of the question, so a sentence that only repeats the
+  name no longer wins.
+* **Unknown names.** A capitalised English name or an Arabic name after an organisation word (شركة، وزارة،
+  ...) that occurs nowhere in the documents in scope is a strong sign the question is about something else.
+  It is one input of the abstention model, not a rule on its own.
+"""
+from __future__ import annotations
+
+import re
+
+from .text import normalize_arabic, tokenize
+
+# ------------------------------------------------------------------ field questions
+FIELD_CUES: dict[str, list[str]] = {
+    "VAT_NUMBER": [r"الرقم\s+الضريبي", r"رقم(?:ها|ه)?\s+الضريبي", r"الرقم\s+الضريبى", r"ضريبة\s+القيمة\s+المضافة\s+رقم",
+                   r"\bVAT\s*(?:number|no\.?|#|registration)", r"\btax\s+(?:number|id|registration)", r"\bTRN\b"],
+    "IBAN": [r"آيبان|ايبان|أيبان", r"\bIBAN\b", r"رقم\s+الحساب\s+(?:البنكي|المصرفي)", r"\bbank\s+account\s+(?:number|no)"],
+    "CR_NUMBER": [r"السجل\s+التجاري|سجل(?:ها|ه)?\s+التجاري|رقم\s+السجل", r"\bcommercial\s+registration\b", r"\bCR\s*(?:number|no\.?)"],
+    "NATIONAL_ID": [r"رقم\s+(?:ال)?هوية|رقم\s+(?:ال)?إقامة|رقم\s+(?:ال)?اقامة|السجل\s+المدني",
+                    r"\bnational\s+id\b", r"\biqama\b", r"\bid\s+number\b"],
+    "EMAIL": [r"البريد\s+(?:ال)?إلكتروني|البريد\s+(?:ال)?الكتروني|الإيميل|الايميل", r"\be-?mail\b"],
+    "PHONE": [r"رقم\s+(?:ال)?(?:هاتف|جوال|تواصل|اتصال)|هاتف|جوال", r"\bphone\b|\bmobile\b|\btelephone\b|\bcontact\s+number\b"],
+    "REFERENCE": [r"رقم\s+(?:ال)?فاتورة|رقم\s+(?:ال)?مرجع|الرقم\s+المرجعي|رقم\s+(?:ال)?عقد|رقم\s+(?:ال)?طلب|رقم\s+(?:ال)?أمر|رقم\s+(?:ال)?امر",
+                  r"\binvoice\s+(?:number|no\.?|#)|\breference\s+(?:number|no\.?)|\bcontract\s+(?:number|no\.?)|\bPO\s+number"
+                  r"|\b(?:purchase\s+)?order\s+(?:number|no\.?|#)"],
+}
+_FIELD_RX = {t: re.compile("|".join(cues), re.I) for t, cues in FIELD_CUES.items()}
+
+
+def field_type(question: str) -> str | None:
+    """The identifier type a question asks for, if any. The first cue in reading order wins, so
+    "the IBAN in the invoice" asks for an IBAN, not an invoice number."""
+    best = None
+    for typ, rx in _FIELD_RX.items():
+        m = rx.search(question)
+        if m and (best is None or m.start() < best[1]):
+            best = (typ, m.start())
+    return best[0] if best else None
+
+
+def find_fields(text: str, typ: str, page: int = 1) -> list:
+    """Validated entities of one type in a passage (the extractor only emits values that pass their check)."""
+    from .extract import extract_entities
+
+    return [e for e in extract_entities(text, page) if e.type == typ]
+
+
+# ------------------------------------------------------------------ names and anchors
+# Words that appear in organisation names but say nothing about which organisation it is.
+GENERIC = {normalize_arabic(w) for w in (
+    "شركة شركه مؤسسة مؤسسه هيئة هيئه وزارة وزاره جامعة جامعه بنك مصرف مجموعة مجموعه مكتب مركز إدارة اداره "
+    "المحدودة المحدوده محدودة القابضة القابضه للحلول حلول التقنية التقنيه تقنية للتجارة تجارة للمقاولات "
+    "العربية العربيه السعودية السعوديه الوطنية الوطنيه الدولية الدوليه المتحدة المتحده العامة العامه "
+    "للخدمات خدمات الرقمية الرقميه الذكية الذكيه التجريبية التجريبيه التجريبي المدينة المدينه "
+    "مساهمة مساهمه ذات مسؤولية مسؤوليه الأستاذ الاستاذ الدكتور السيد المهندس "
+    "company co ltd llc inc trading plc corp corporation group holdings holding limited the of and for demo "
+    "services solutions technologies technology analytics international national bank ministry authority "
+    "university center centre office mr mrs ms dr eng").split()}
+GENERIC |= {t for w in list(GENERIC) for t in tokenize(w)}
+
+_ORG_WORDS = r"(?:شركة|شركه|مؤسسة|مؤسسه|وزارة|وزاره|هيئة|هيئه|بنك|مصرف|جامعة|جامعه|مجموعة|مجموعه|مستشفى|نادي|منتخب)"
+_AR_ORG_NAME = re.compile(_ORG_WORDS + r"\s+([^\s؟?،,.]+(?:\s+[^\s؟?،,.]+)?)")
+_EN_NAME = re.compile(r"(?<![.?!]\s)(?<!^)\b([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})*)")
+_EN_NOT_NAMES = {"what", "when", "where", "which", "who", "whom", "whose", "why", "how", "does", "did", "is", "are",
+                 "the", "and", "according", "under", "in", "on", "for", "from", "with", "per"}
+
+
+def name_terms(name: str) -> list[str]:
+    """Distinctive tokens of a name ("شركة رواسي للحلول التقنية" -> ["رواسي"])."""
+    return [t for t in tokenize(name) if t not in GENERIC and len(t) >= 3 and not t.isdigit()]
+
+
+def match_anchors(question: str, name_index: dict[str, set[str]], scope: set[str]) -> tuple[list[str], set[str]]:
+    """Name terms of the question that belong to some documents in scope. Returns (terms, documents that
+    mention all of them). Nothing is returned when the terms are in every document (no narrowing)."""
+    q_terms = set(tokenize(question))
+    terms = [t for t in q_terms if t in name_index and name_index[t] & scope]
+    if not terms:
+        return [], set()
+    docs = set(scope)
+    for t in terms:
+        docs &= name_index[t]
+    if not docs or docs == scope:
+        return [], set()
+    return sorted(terms), docs
+
+
+def strip_anchor(question: str, terms: list[str]) -> str:
+    """Remove the anchor name, with the organisation words and 'with/مع' that lead up to it, so the
+    sentence is chosen on what is asked about the anchor."""
+    words = question.split()
+    drop = [bool((n := tokenize(w)) and n[0] in terms) for w in words]
+    for i in range(len(words)):
+        if drop[i]:
+            j = i - 1
+            while j >= 0 and not drop[j] and _connector(words[j]):
+                drop[j] = True
+                j -= 1
+            j = i + 1
+            while j < len(words) and not drop[j] and (n := tokenize(words[j])) and n[0] in GENERIC \
+                    and re.sub(r"[?؟.,،]", "", words[j]).lower() not in _QWORDS:
+                drop[j] = True
+                j += 1
+    res = " ".join(w for w, d in zip(words, drop) if not d).strip()
+    if res and question.rstrip()[-1:] in "?؟" and res[-1:] not in "?؟":
+        res += question.rstrip()[-1]
+    return res if len(tokenize(res)) >= 2 else question
+
+
+_LINKS = {"مع", "لدى", "عند", "من", "في", "with", "for", "of", "from", "by", "at", "to", "the"}
+_QWORDS = {"agreement", "contract", "invoice", "عقد", "العقد", "اتفاقية", "الاتفاقية", "فاتورة", "الفاتورة"}
+
+
+def _connector(word: str) -> bool:
+    w = re.sub(r"[?؟.,،]", "", word)
+    return normalize_arabic(w.lower()) in _LINKS or re.fullmatch(r"[وفلب]?" + _ORG_WORDS, w) is not None
+
+
+def question_names(question: str) -> list[str]:
+    """Names the question refers to: Arabic names after an organisation word, and capitalised English
+    words that are not the first word. Acronyms (VAT, IBAN) are not names."""
+    names = [m.group(1) for m in _AR_ORG_NAME.finditer(question)]
+    for m in _EN_NAME.finditer(question):
+        words = [w for w in m.group(1).split() if w.lower() not in _EN_NOT_NAMES]
+        if words:
+            names.append(" ".join(words))
+    return names
+
+
+def unknown_names(question: str, scope_text_tokens: set[str]) -> list[str]:
+    """Question names none of whose distinctive tokens occur in the documents in scope."""
+    out = []
+    for n in question_names(question):
+        terms = name_terms(n)
+        if terms and not any(t in scope_text_tokens for t in terms):
+            out.append(n)
+    return out
