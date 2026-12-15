@@ -210,3 +210,9 @@ two facts. The fixes are general rules with their own tests; no evaluation quest
   commits (dd59363 OCR-corrected IBAN; fb5648c trace note for follow-up scoping) were pushed to `main`, but the
   app had not picked them up after about 45 minutes of polling, so the invoice-IBAN follow-up is fixed in the
   repository and not yet verified live. Owner action if it stays old: share.streamlit.io → the app → Reboot.
+
+### 2026-12-15 (later)
+- Added: decline when a number in the question (year, amount) is in no retrieved passage; Latin↔Arabic name
+  matching by consonant skeleton, for identifier questions only (free-text use quoted a wrong clause in a check).
+- Regression checks (not independent): business 11/12, held-out 30/32 strict. 80 tests pass; ruff clean.
+- Not in the 68-min evaluation run; rerun `python scripts/evaluate.py` to refresh all numbers.

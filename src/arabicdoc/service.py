@@ -113,7 +113,7 @@ class DocumentLibrary:
         """Answer from the documents. When the question names an organisation or person that only some
         documents mention, the search is limited to those documents and the answer sentence is chosen on
         the rest of the question (see grounding.py); if that finds nothing, the full scope is searched."""
-        from .grounding import field_type, match_anchors, name_terms, question_names, strip_anchor
+        from .grounding import cross_script_matches, field_type, match_anchors, name_terms, question_names, strip_anchor
 
         scope = [d for d in (doc_ids or self.docs) if d in self.docs]
         tokens = set().union(*(self._tokens(d) for d in scope)) if scope else set()
@@ -126,6 +126,13 @@ class DocumentLibrary:
                 have = {d for d in scope if t in self._tokens(d)}
                 if have:
                     idx[t] = idx.get(t, set()) | have
+                elif field_type(question):
+                    # A Latin spelling of a name the documents write in Arabic ("Rawasi" / "رواسي"). Only for
+                    # identifier questions, whose answers are validated values: for free-text answers the
+                    # cross-encoder judges English questions against Arabic sentences too loosely.
+                    for a in cross_script_matches(t, list(idx)):
+                        idx[t] = idx.get(t, set()) | idx[a]
+                        kw["scope_tokens"].add(t)
         terms, adocs = match_anchors(question, idx, set(scope)) if anchors else ([], set())
         if adocs:
             ans = answer_question(self.index, question, self.settings, doc_ids=adocs,

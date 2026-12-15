@@ -218,7 +218,7 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
     while sentence selection still uses the user's own words. ``ce_query`` is what the cross-encoder
     reads when it differs from the question (e.g. the question without an anchor name, see service.py).
     ``scope_tokens``: tokens of the documents in scope, to notice names the documents never mention."""
-    from .grounding import field_type, unknown_names
+    from .grounding import field_type, missing_numbers, unknown_names
 
     settings = settings or get_settings()
     question = question.strip()[:1000]
@@ -265,6 +265,9 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
     ftype = field_type(question)
     if ftype:
         return _field_answer(question, lang, ftype, usable, hits, conf, warnings, rq, reranked, unknown, thr)
+    # A year or amount the question depends on that no usable passage contains: the answer is not there.
+    if not follow_up and (missing := missing_numbers(question, [h.chunk.text for h in usable])):
+        return decline(cosine=conf, number_missing=", ".join(missing))
 
     sent_model = (sentence_model_for(index.embedder.name)
                   if reranked and settings.abstain_threshold is None and settings.answer_policy == "strict" else None)

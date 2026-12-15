@@ -96,6 +96,10 @@ What the numbers do not say:
   The live check then showed that OCR had read the invoice IBAN as "$A44…"; IBAN country codes are now
   corrected for common OCR confusions, and kept only if the mod-97 check passes. These three fixes came after
   the full evaluation run, so the other numbers above do not include them.
+- Later general additions, also not in the full run: a question that depends on a number (year, amount) found in
+  no retrieved passage is declined (on SQuAD 2.0 this check fires for 139 of 5,945 unanswerable and 8 of 5,928
+  answerable questions); cross-script names for identifier questions. Same held-out questions afterwards:
+  30/32 (strict), not independent.
 - Strict still answers one near-miss (the 2022 World Cup winner, from a text that lists earlier winners), and
   declines two answerable held-out questions. Balanced answers both of those but also two questions whose
   answer is absent.
@@ -149,7 +153,7 @@ cp .env.example .env                                     # optional settings
 
 streamlit run app/streamlit_app.py                       # web app → "Load sample documents"
 uvicorn arabicdoc.api:app --app-dir src --port 8000      # API → http://localhost:8000/docs
-pytest                                                   # 76 tests, offline (hashing embedder)
+pytest                                                   # 80 tests, offline (hashing embedder)
 ```
 
 Models download once from Hugging Face on first use: the embedder and reranker (about 113 MB each) and,
@@ -202,8 +206,9 @@ outside service except the one-time model download. See [docs/PRIVACY.md](docs/P
   (for example, a value in one file and the condition for it in another) are not reasoned over.
 - Abstention is a trade-off, not solved: strict mode declines more unanswerable questions and also some
   answerable ones (see Results).
-- Names are not matched across scripts: "Rawasi" in an English question does not match "رواسي" in an Arabic
-  file, so an identifier question about that party is declined rather than guessed.
+- Names are matched across scripts ("Rawasi" ↔ "رواسي", by consonant skeleton) only for identifier questions,
+  whose answers are validated values. For free-text answers it is not used: the cross-encoder judges English
+  questions against Arabic sentences too loosely (it quoted a warranty clause for a penalty question).
 - Entity names and organisations come from patterns, not a trained NER model; review them before export.
 - Contract flags are rules, not legal advice.
 - OCR quality drops on low-resolution scans (11.6% character error at 200 dpi).
@@ -220,7 +225,7 @@ scripts/         prepare_eval_data · build_samples · build_business_samples ·
 data/            samples (13 files) · heldout (5 files + questions) · safety_eval · eval (downloaded, not committed)
 reports/         evaluation.md · metrics.json · calibration.json · v1/ (release-1 report)
 docs/            ARCHITECTURE · RESEARCH · PERFORMANCE · TESTING · PRIVACY · GUIDE_AR · CAREER_CONTENT
-tests/           76 pytest tests
+tests/           80 pytest tests
 ```
 
 ## Data and licences

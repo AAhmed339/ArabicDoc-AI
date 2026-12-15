@@ -78,3 +78,37 @@ def test_anchor_scopes_the_answer(lib):
     a = lib.ask("What is the total contract value with Lumen Trading?", use_llm=False)
     assert a.answered and "410,000" in a.text and "90,000" not in a.text
     assert "lumen" in a.anchor.lower()
+
+
+def test_missing_numbers():
+    from arabicdoc.grounding import missing_numbers
+
+    text = ["Brazil won the cup in 1958, 1962 and 2002. The final drew 715 million viewers."]
+    assert missing_numbers("Who won the cup in 2022?", text) == ["2022"]
+    assert missing_numbers("Who won the cup in 2002?", text) == []
+    assert missing_numbers("What happened in the 1700s?", text) == []  # decades are not checked
+    assert missing_numbers("كم بلغ المبلغ ٢٬٥٠٠ ريال؟", ["المبلغ 2,500 ريال"]) == []
+
+
+def test_question_number_absent_from_documents_is_declined(lib):
+    _lib_with(lib, {"cup.txt": "Brazil won the football world cup in 1958, 1962 and 2002. France won it in 2018."})
+    assert not lib.ask("Who won the football world cup in 2022?", use_llm=False).answered
+    assert lib.ask("Who won the football world cup in 2018?", use_llm=False).answered
+
+
+def test_cross_script_names():
+    from arabicdoc.grounding import cross_script_matches
+
+    ar = tokenize("رواسي الأفق نخيل")
+    assert cross_script_matches("rawasi", ar) == tokenize("رواسي")
+    assert cross_script_matches("nakheel", ar) == tokenize("نخيل")
+    assert cross_script_matches("harbor", ar) == []
+
+
+def test_latin_name_finds_arabic_party(lib):
+    _lib_with(lib, {
+        "a.txt": "عقد توريد. الطرف الثاني: شركة رواسي للحلول، سجل تجاري رقم 1010999999.",
+        "b.txt": "Agreement with Lumen Trading. Commercial Registration No. 2050112233 for the supplier.",
+    })
+    a = lib.ask("What is the commercial registration of Rawasi?", use_llm=False)
+    assert a.answered and "1010999999" in a.text and "2050112233" not in a.text

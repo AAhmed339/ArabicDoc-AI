@@ -4,7 +4,7 @@ Three levels, each answering a different question.
 
 | Level | Question it answers | Where | When it runs |
 |---|---|---|---|
-| Unit and integration tests | Does each module do what it says? | `tests/` (pytest, 76 tests) | Every push to `main` and every pull request (GitHub Actions, Python 3.12 and 3.13) |
+| Unit and integration tests | Does each module do what it says? | `tests/` (pytest, 80 tests) | Every push to `main` and every pull request (GitHub Actions, Python 3.12 and 3.13) |
 | Clean-install check | Do the pinned requirements install from wheels and does the app start, as on Streamlit Cloud? | `.github/workflows/cloud-install.yml` | Pushes that touch code or requirements; Python 3.12, 3.13, 3.14, from both `requirements.txt` and `pyproject.toml` |
 | Measured evaluation | How good is it, on data it was not tuned on? | `scripts/evaluate.py` → `reports/evaluation.md` | By hand (about an hour on a 4-core CPU) |
 | Held-out business set | Does it work on documents and questions nobody tuned it on? | `data/heldout/` (5 documents, 32 questions), section 11b of the report | Part of the evaluation run |

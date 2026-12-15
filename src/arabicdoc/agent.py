@@ -264,6 +264,8 @@ def run(lib, question: str, doc_ids: list[str] | None = None, history: list[str]
         sig = getattr(ans, "signals", None) or {}
         if sig.get("field"):
             t.detail += f"; identifier question ({sig['field']}): validated values only"
+        if sig.get("number_missing"):
+            t.detail += f"; the question's number(s) {sig['number_missing']} appear in no retrieved passage"
         if sig.get("unknown_name"):
             t.detail += "; the question names something not found in the documents"
     with _Timer(trace, "verify") as t:
