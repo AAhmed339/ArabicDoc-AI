@@ -116,6 +116,9 @@ class DocumentLibrary:
         from .grounding import cross_script_matches, field_type, match_anchors, name_terms, question_names, strip_anchor
 
         scope = [d for d in (doc_ids or self.docs) if d in self.docs]
+        named = self._named_docs(question, scope)
+        if named:  # "the service agreement", "the employment contract": search the document the question names
+            scope, doc_ids = named, named
         tokens = set().union(*(self._tokens(d) for d in scope)) if scope else set()
         kw = {"use_llm": use_llm, "retrieval_query": retrieval_query, "scope_tokens": tokens}
         idx = self._name_index(scope)
@@ -144,6 +147,22 @@ class DocumentLibrary:
             if ans.answered or field_type(question):
                 return ans
         return answer_question(self.index, question, self.settings, doc_ids=set(doc_ids) if doc_ids else None, **kw)
+
+    _FILE_STOP = {"ar", "en", "v1", "v2", "v3", "final", "draft", "copy", "new", "doc", "file", "scan", "sample"}
+
+    def _named_docs(self, question: str, scope: list[str]) -> list[str]:
+        """Documents whose file name the question spells out: every word of the name (at least two words
+        of 4+ letters, ignoring version and language tags) appears in the question."""
+        import re as _re
+
+        qw = set(_re.findall(r"[a-z]+", question.lower()))
+        out = []
+        for d in scope:
+            stem = self.docs[d].filename.rsplit(".", 1)[0].lower()
+            words = [w for w in _re.split(r"[^a-z]+", stem) if w and w not in self._FILE_STOP]
+            if len(words) >= 2 and all(len(w) >= 4 for w in words) and set(words) <= qw:
+                out.append(d)
+        return out
 
     def _tokens(self, doc_id: str) -> set[str]:
         from .text import tokenize

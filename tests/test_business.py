@@ -225,3 +225,13 @@ def test_brief_has_no_repeated_sentences():
     for f in ("meeting_minutes.pptx", "contract_v1.docx"):
         b = build_brief(load_path(S / f), get_embedder("hashing"))
         assert max(Counter(i.text.strip() for i in b.items).values()) == 1, f
+
+
+def test_question_naming_a_file_searches_that_file(lib):
+    for f in ("employment_contract_ar.docx", "service_agreement_en.docx", "contract_v1.docx"):
+        lib.add_file(f, (S / f).read_bytes())
+    ids = {r.filename: r.doc_id for r in lib.list_docs()}
+    assert lib._named_docs("When does the service agreement end?", list(ids.values())) == [ids["service_agreement_en.docx"]]
+    assert lib._named_docs("What is the contract value?", list(ids.values())) == []
+    a = lib.ask("When does the service agreement end?")
+    assert all(c.filename == "service_agreement_en.docx" for c in a.citations)
