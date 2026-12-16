@@ -229,4 +229,4 @@ Restore point: branch `claude/backup-pre-improvement-20261216` (= 7aa5f04). Full
   fonts/contrast/number formats; compare summary and unrelated-document warning; translation auto-detect and
   same-language guard; extraction verification levels and merged duplicates; graph relation types and sources;
   evaluation per task with sample sizes; briefs without repeated sentences.
-- Tests: 96 pass; ruff clean. The evaluation numbers are from the 2026-12-15 run (not re-run after this pass).
+- Tests: 99 pass; ruff clean. The evaluation numbers are from the 2026-12-15 run (not re-run after this pass).

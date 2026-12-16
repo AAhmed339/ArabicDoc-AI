@@ -149,7 +149,7 @@ cp .env.example .env                                     # إعدادات اخت
 
 streamlit run app/streamlit_app.py                       # التطبيق ← "تحميل المستندات التجريبية"
 uvicorn arabicdoc.api:app --app-dir src --port 8000      # الواجهة ← http://localhost:8000/docs
-pytest                                                   # 96 اختباراً دون إنترنت
+pytest                                                   # 99 اختباراً دون إنترنت
 ```
 
 تُنزَّل النماذج مرة واحدة من Hugging Face عند أول استخدام: نموذج التضمين ونموذج إعادة الترتيب (نحو 113 ميغابايت لكل منهما)،

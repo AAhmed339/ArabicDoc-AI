@@ -155,7 +155,7 @@ cp .env.example .env                                     # optional settings
 
 streamlit run app/streamlit_app.py                       # web app → "Load sample documents"
 uvicorn arabicdoc.api:app --app-dir src --port 8000      # API → http://localhost:8000/docs
-pytest                                                   # 96 tests, offline (hashing embedder)
+pytest                                                   # 99 tests, offline (hashing embedder)
 ```
 
 Models download once from Hugging Face on first use: the embedder and reranker (about 113 MB each) and,
