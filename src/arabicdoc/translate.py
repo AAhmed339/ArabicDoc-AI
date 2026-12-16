@@ -91,3 +91,16 @@ def translate_text(text: str, target: str, source: str | None = None) -> list[tu
     for i, t in zip(todo, tr):
         out[i] = (sents[i], t)
     return out
+
+
+def number_mismatches(pairs: list[tuple[str, str]]) -> list[int]:
+    """Indices of pairs whose translation lost or changed a number (digits compared after unifying
+    Arabic-Indic digits and dropping thousands separators). Shown to the user for review."""
+    import re
+
+    from .extract import ascii_digits
+
+    def nums(t: str) -> list[str]:
+        return sorted(re.sub(r"(?<=\d)[,٬](?=\d{3})", "", m) for m in re.findall(r"\d[\d,٬.]*\d|\d", ascii_digits(t)))
+
+    return [i for i, (a, b) in enumerate(pairs) if a != b and nums(a) != nums(b)]

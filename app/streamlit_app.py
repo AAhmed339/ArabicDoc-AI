@@ -610,11 +610,33 @@ def page_extract() -> None:
     types = st.multiselect(L("الأنواع", "Types"), TYPES, default=sorted({e.type for e in ents}),
                            format_func={t: f"{TYPE_AR.get(t, t)} ({t})" if lang() == "ar" else t for t in TYPES}.get,
                            key=f"types-{did}-{lang()}")
-    df = pd.DataFrame([{"type": e.type, "value": e.value, "text": e.text, "page": e.page, "rule": e.rule,
-                        "context": e.context} for e in ents if e.type in types])
+    from arabicdoc.extract import verification
+
+    vlab = {"checksum": L("✓ رقم تحقق", "✓ checksum"), "format": L("صيغة صحيحة", "valid format"),
+            "cue": L("كلمة دالة", "context cue"), "heuristic": L("تقديري — راجعه", "heuristic — review")}
+    merge = st.toggle(L("دمج القيم المكررة", "Merge duplicate values"), value=True,
+                      help=L("القيمة نفسها من النوع نفسه تظهر مرة واحدة مع كل صفحاتها.", "The same value of the same type is shown once with all its pages."))
+    rows, seen = [], {}
+    for e in ents:
+        if e.type not in types:
+            continue
+        key = (e.type, e.value)
+        if merge and key in seen:
+            r = seen[key]
+            r["count"] += 1
+            if str(e.page) not in r["pages"].split(", "):
+                r["pages"] += f", {e.page}"
+            continue
+        r = {"type": e.type, "value": e.value, "text": e.text, "page": e.page, "pages": str(e.page), "count": 1,
+             "check": vlab[verification(e.rule)], "rule": e.rule, "context": e.context}
+        rows.append(r)
+        seen[key] = r
+    df = pd.DataFrame(rows)
     if df.empty:
         st.info(L("لا توجد كيانات من الأنواع المختارة.", "No entities of the selected types."))
-        df = pd.DataFrame(columns=["type", "value", "text", "page", "rule", "context"])
+        df = pd.DataFrame(columns=["type", "value", "text", "page", "pages", "count", "check", "rule", "context"])
+    st.caption(L("عمود «التحقق» يبيّن كيف فُحصت القيمة: رقم تحقق (آيبان، هوية) هو الأقوى، والأسماء والجهات تقديرية ويجب مراجعتها. لا تُعرض نسب ثقة رقمية غير معايرة.",
+                 "The “check” column shows how a value was verified: a checksum (IBAN, ID) is strongest; names and organisations are heuristic and need review. No uncalibrated confidence percentages are shown."))
     counts = df["type"].value_counts()
     cols = st.columns(min(6, max(1, len(counts))))
     for col, (t, n) in zip(cols, counts.head(6).items()):
@@ -625,6 +647,9 @@ def page_extract() -> None:
                             column_config={"type": st.column_config.SelectboxColumn(options=TYPES, required=True),
                                            "page": st.column_config.NumberColumn(min_value=1, step=1),
                                            "rule": st.column_config.TextColumn(disabled=True),
+                                           "check": st.column_config.TextColumn(L("التحقق", "check"), disabled=True),
+                                           "pages": st.column_config.TextColumn(L("الصفحات", "pages"), disabled=True),
+                                           "count": st.column_config.NumberColumn(L("التكرار", "count"), disabled=True),
                                            "context": st.column_config.TextColumn(width="large")})
     if st.button(L("حفظ المراجعة", "Save review"), type="primary"):
         kept_other = [e for e in ents if e.type not in types]
@@ -633,7 +658,7 @@ def page_extract() -> None:
         lib().set_entities(did, kept_other + new)
         st.success(L(f"تم حفظ {len(new)} كياناً بعد المراجعة.", f"Saved {len(new)} reviewed entities."))
     rep = Report(L("البيانات المستخرجة", "Extracted data") + f" — {names[did]}", lang(), {"file": names[did]})
-    rep.add(L("الكيانات", "Entities"), table=frame_table(edited[["type", "value", "page", "context"]]))
+    rep.add(L("الكيانات", "Entities"), table=frame_table(edited[["type", "value", "pages", "check", "context"]]))
     export_buttons(rep, f"ext-{did}", ("xlsx", "pdf", "docx", "json"))
     from arabicdoc.export import to_csv
 
@@ -896,17 +921,39 @@ def page_translate() -> None:
     else:
         text = st.text_area(L("النص", "Text"), height=160, max_chars=8000,
                             value=L("تلتزم الشركة بتسليم المشروع خلال ثلاثين يوماً من تاريخ توقيع العقد.", ""))
-    target = st.radio(L("إلى", "Into"), ["en", "ar"], horizontal=True,
-                      format_func=lambda x: "English" if x == "en" else "العربية", key=f"trtgt-{lang()}")
-    if st.button(L("ترجم", "Translate"), type="primary") and text.strip():
+    from arabicdoc.text import detect_language
+
+    src_lang = detect_language(text) if text.strip() else "unknown"
+    src_label = {"ar": L("العربية", "Arabic"), "en": L("الإنجليزية", "English"), "mixed": L("مختلط", "mixed")}.get(src_lang, "—")
+    target = st.radio(L("إلى", "Into"), ["auto", "en", "ar"], horizontal=True, key=f"trtgt-{lang()}",
+                      format_func={"auto": "تلقائي · Auto", "en": "English", "ar": "العربية"}.get)
+    if target == "auto":
+        target = "ar" if src_lang == "en" else "en"
+    st.caption(L(f"لغة النص المكتشفة: {src_label} ← الترجمة إلى: {'العربية' if target == 'ar' else 'الإنجليزية'}",
+                 f"Detected text language: {src_label} → translating into: {'Arabic' if target == 'ar' else 'English'}"))
+    same = src_lang == target
+    if same:
+        st.warning(L("لغة النص هي اللغة الهدف نفسها؛ لا حاجة للترجمة. اختر اللغة الأخرى.",
+                     "The text is already in the target language; there is nothing to translate. Choose the other language."))
+    if st.button(L("ترجم", "Translate"), type="primary", disabled=same) and text.strip():
         t0 = time.perf_counter()
         with st.spinner(L("تحميل النموذج والترجمة (أول مرة أبطأ)...", "Loading the model and translating (first run is slower)...")):
             pairs = lib().translate(text, target)
         st.session_state.tr = pairs
-        st.caption(f"{len(pairs)} {L('جملة', 'sentences')} · {time.perf_counter() - t0:.1f}s")
+        untranslated = sum(1 for a, b in pairs if a.strip() == b.strip())
+        st.caption(f"{len(pairs)} {L('جملة', 'sentences')} · {time.perf_counter() - t0:.1f}s"
+                   + (f" · {untranslated} {L('بقيت كما هي (أرقام أو أسماء أو بلغة الهدف)', 'left unchanged (numbers, names or already in the target language)')}"
+                      if untranslated else ""))
     pairs = st.session_state.get("tr")
     if pairs:
-        rows = "".join(f"<tr><td dir='auto'>{esc(s)}</td><td dir='auto'>{esc(t)}</td></tr>" for s, t in pairs)
+        from arabicdoc.translate import number_mismatches
+
+        bad = set(number_mismatches(pairs))
+        if bad:
+            st.warning(L(f"{len(bad)} جملة تغيّر فيها رقم أو فُقد في الترجمة؛ عُلّمت بـ ⚠️ للمراجعة.",
+                         f"{len(bad)} sentence(s) lost or changed a number in translation; marked ⚠️ for review."))
+        rows = "".join(f"<tr><td dir='auto'>{esc(s)}</td><td dir='auto'>{'⚠️ ' if i in bad else ''}{esc(t)}</td></tr>"
+                       for i, (s, t) in enumerate(pairs))
         st.markdown(f"<div class='scroll-x'><table class='cmp'><tr><th>{L('الأصل', 'Original')}</th><th>{L('الترجمة', 'Translation')}</th></tr>{rows}</table></div>",
                     unsafe_allow_html=True)
         rep = Report(L("ترجمة", "Translation"), target)

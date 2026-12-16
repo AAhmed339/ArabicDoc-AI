@@ -57,3 +57,13 @@ def test_iban_ocr_country_code_is_corrected_only_with_valid_checksum():
     assert [e.value for e in ok] == ["SA4420000001234567891234"]
     bad = [e for e in extract_entities("السداد إلى $A4420000001234567891235", 1) if e.type == "IBAN"]
     assert bad == []
+
+
+def test_verification_levels_and_translation_number_check():
+    from arabicdoc.extract import extract_entities, verification
+    from arabicdoc.translate import number_mismatches
+
+    lv = {e.type: verification(e.rule) for e in extract_entities(
+        "الآيبان SA4420000001234567891234 والرقم الضريبي 300000000000003 مبلغ 500 ريال شركة رواسي المحدودة")}
+    assert lv["IBAN"] == "checksum" and lv["VAT_NUMBER"] == "format" and lv["MONEY"] == "format" and lv["ORG"] == "heuristic"
+    assert number_mismatches([("مدة ٣٠ يوماً بقيمة 2,400,000", "30 days for 2400000"), ("في 2025", "in 2026")]) == [1]

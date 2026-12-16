@@ -28,6 +28,22 @@ def ascii_digits(text: str) -> str:
     return text.translate(_DIGITS)
 
 
+VERIFY_LEVELS = ("checksum", "format", "cue", "heuristic")
+
+
+def verification(rule: str) -> str:
+    """How a value was checked, from strongest to weakest: a checksum (IBAN mod-97, Saudi ID Luhn), a strict
+    format (VAT, email, phone, a valid calendar date, an amount with its currency), a context cue (a keyword
+    such as "سجل تجاري" or "لمدة" before it) or a heuristic (names and places; always review)."""
+    if rule.startswith(("iban_mod97", "saudi_id_luhn")):
+        return "checksum"
+    if rule in ("saudi_vat", "email", "url", "phone", "percent", "amount_currency", "currency_amount") or rule in {r for r, _ in _RX_DATE}:
+        return "format"
+    if rule.startswith(("cr_", "ref_", "dur_")):
+        return "cue"
+    return "heuristic"
+
+
 @dataclass
 class Entity:
     type: str
