@@ -122,7 +122,7 @@ Memory, measured in a fresh process (run of 2026-12-16): 483 MB after loading th
 <!-- gallery:start -->
 ## Screenshots
 
-Captured with Playwright from the app running the current code with the sample documents only (1440 px at 1.5×; phones at 390 px), 16 December 2026.
+Captured with Playwright from the app running the current code with the sample documents only (1440 px at 1.5×; phones at 390 px), 16 December 2026: all 14 sections, light and dark themes.
 
 ### English interface
 
@@ -132,7 +132,9 @@ Captured with Playwright from the app running the current code with the sample d
 <tr><td width="50%"><a href="assets/screenshots/en/06_extract.jpg"><img src="assets/screenshots/en/06_extract.jpg" alt="Entities from a scanned invoice (OCR), with validation"></a><br><sub>Entities from a scanned invoice (OCR), with validation</sub></td><td width="50%"><a href="assets/screenshots/en/07_tables.jpg"><img src="assets/screenshots/en/07_tables.jpg" alt="“Total cost in Riyadh only”: sheet, filter and plan shown, checked in pandas and DuckDB"></a><br><sub>“Total cost in Riyadh only”: sheet, filter and plan shown, checked in pandas and DuckDB</sub></td></tr>
 <tr><td width="50%"><a href="assets/screenshots/en/08_translate.jpg"><img src="assets/screenshots/en/08_translate.jpg" alt="Arabic to English translation"></a><br><sub>Arabic to English translation</sub></td><td width="50%"><a href="assets/screenshots/en/09_graph.jpg"><img src="assets/screenshots/en/09_graph.jpg" alt="Knowledge map of entities shared across documents"></a><br><sub>Knowledge map of entities shared across documents</sub></td></tr>
 <tr><td width="50%"><a href="assets/screenshots/en/10_evaluation.jpg"><img src="assets/screenshots/en/10_evaluation.jpg" alt="Evaluation page: v1 vs v2"></a><br><sub>Evaluation page: v1 vs v2</sub></td><td width="50%"><a href="assets/screenshots/en/01_home.jpg"><img src="assets/screenshots/en/01_home.jpg" alt="Home"></a><br><sub>Home</sub></td></tr>
-<tr><td width="50%"><a href="assets/screenshots/en/11_contract_employment.jpg"><img src="assets/screenshots/en/11_contract_employment.jpg" alt="Employment contract: basic salary (not contract value), both parties, computed end date"></a><br><sub>Employment contract: basic salary (not contract value), both parties, computed end date</sub></td><td width="50%"></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/en/11_contract_employment.jpg"><img src="assets/screenshots/en/11_contract_employment.jpg" alt="Employment contract: basic salary (not contract value), both parties, computed end date"></a><br><sub>Employment contract: basic salary (not contract value), both parties, computed end date</sub></td><td width="50%"><a href="assets/screenshots/en/12_documents.jpg"><img src="assets/screenshots/en/12_documents.jpg" alt="Documents: the session library with pages, OCR and tables"></a><br><sub>Documents: the session library with pages, OCR and tables</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/en/13_summaries.jpg"><img src="assets/screenshots/en/13_summaries.jpg" alt="Summaries & insights: key points, decisions, risks, actions"></a><br><sub>Summaries & insights: key points, decisions, risks, actions</sub></td><td width="50%"><a href="assets/screenshots/en/14_research.jpg"><img src="assets/screenshots/en/14_research.jpg" alt="Research assistant: paper sections and references"></a><br><sub>Research assistant: paper sections and references</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/en/15_reports.jpg"><img src="assets/screenshots/en/15_reports.jpg" alt="Reports & export: PDF, DOCX, XLSX, JSON, MD"></a><br><sub>Reports & export: PDF, DOCX, XLSX, JSON, MD</sub></td><td width="50%"><a href="assets/screenshots/en/16_privacy.jpg"><img src="assets/screenshots/en/16_privacy.jpg" alt="Privacy & security: what is kept and for how long"></a><br><sub>Privacy & security: what is kept and for how long</sub></td></tr>
 </table>
 
 ### Arabic interface (RTL)
@@ -143,8 +145,15 @@ Captured with Playwright from the app running the current code with the sample d
 <tr><td width="50%"><a href="assets/screenshots/ar/06_extract.jpg"><img src="assets/screenshots/ar/06_extract.jpg" alt="Entities from a scanned invoice (OCR), with validation"></a><br><sub>Entities from a scanned invoice (OCR), with validation</sub></td><td width="50%"><a href="assets/screenshots/ar/07_tables.jpg"><img src="assets/screenshots/ar/07_tables.jpg" alt="“Total cost in Riyadh only”: sheet, filter and plan shown, checked in pandas and DuckDB"></a><br><sub>“Total cost in Riyadh only”: sheet, filter and plan shown, checked in pandas and DuckDB</sub></td></tr>
 <tr><td width="50%"><a href="assets/screenshots/ar/08_translate.jpg"><img src="assets/screenshots/ar/08_translate.jpg" alt="Arabic to English translation"></a><br><sub>Arabic to English translation</sub></td><td width="50%"><a href="assets/screenshots/ar/09_graph.jpg"><img src="assets/screenshots/ar/09_graph.jpg" alt="Knowledge map of entities shared across documents"></a><br><sub>Knowledge map of entities shared across documents</sub></td></tr>
 <tr><td width="50%"><a href="assets/screenshots/ar/10_evaluation.jpg"><img src="assets/screenshots/ar/10_evaluation.jpg" alt="Evaluation page: v1 vs v2"></a><br><sub>Evaluation page: v1 vs v2</sub></td><td width="50%"><a href="assets/screenshots/ar/01_home.jpg"><img src="assets/screenshots/ar/01_home.jpg" alt="Home"></a><br><sub>Home</sub></td></tr>
-<tr><td width="50%"><a href="assets/screenshots/ar/11_contract_employment.jpg"><img src="assets/screenshots/ar/11_contract_employment.jpg" alt="Employment contract: basic salary (not contract value), both parties, computed end date"></a><br><sub>Employment contract: basic salary (not contract value), both parties, computed end date</sub></td><td width="50%"></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/ar/11_contract_employment.jpg"><img src="assets/screenshots/ar/11_contract_employment.jpg" alt="Employment contract: basic salary (not contract value), both parties, computed end date"></a><br><sub>Employment contract: basic salary (not contract value), both parties, computed end date</sub></td><td width="50%"><a href="assets/screenshots/ar/12_documents.jpg"><img src="assets/screenshots/ar/12_documents.jpg" alt="Documents: the session library with pages, OCR and tables"></a><br><sub>Documents: the session library with pages, OCR and tables</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/ar/13_summaries.jpg"><img src="assets/screenshots/ar/13_summaries.jpg" alt="Summaries & insights: key points, decisions, risks, actions"></a><br><sub>Summaries & insights: key points, decisions, risks, actions</sub></td><td width="50%"><a href="assets/screenshots/ar/14_research.jpg"><img src="assets/screenshots/ar/14_research.jpg" alt="Research assistant: paper sections and references"></a><br><sub>Research assistant: paper sections and references</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/ar/15_reports.jpg"><img src="assets/screenshots/ar/15_reports.jpg" alt="Reports & export: PDF, DOCX, XLSX, JSON, MD"></a><br><sub>Reports & export: PDF, DOCX, XLSX, JSON, MD</sub></td><td width="50%"><a href="assets/screenshots/ar/16_privacy.jpg"><img src="assets/screenshots/ar/16_privacy.jpg" alt="Privacy & security: what is kept and for how long"></a><br><sub>Privacy & security: what is kept and for how long</sub></td></tr>
 </table>
+
+### Dark theme
+
+<p><a href="assets/screenshots/dark/ar_chat.jpg"><img src="assets/screenshots/dark/ar_chat.jpg" width="420" alt="ar_chat"></a> <a href="assets/screenshots/dark/ar_contract.jpg"><img src="assets/screenshots/dark/ar_contract.jpg" width="420" alt="ar_contract"></a> <a href="assets/screenshots/dark/en_tables.jpg"><img src="assets/screenshots/dark/en_tables.jpg" width="420" alt="en_tables"></a> <a href="assets/screenshots/dark/en_contract.jpg"><img src="assets/screenshots/dark/en_contract.jpg" width="420" alt="en_contract"></a></p>
+<sub>Dark theme follows the browser or the ⋮ menu → Settings</sub>
 
 ### Phone (390 px)
 
@@ -161,7 +170,7 @@ cp .env.example .env                                     # optional settings
 
 streamlit run app/streamlit_app.py                       # web app → "Load sample documents"
 uvicorn arabicdoc.api:app --app-dir src --port 8000      # API → http://localhost:8000/docs
-pytest                                                   # 99 tests, offline (hashing embedder)
+pytest                                                   # 103 tests, offline (hashing embedder)
 ```
 
 Models download once from Hugging Face on first use: the embedder and reranker (about 113 MB each) and,

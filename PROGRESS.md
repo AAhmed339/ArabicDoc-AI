@@ -1,6 +1,6 @@
 # Progress log: five-project portfolio
 
-Last updated: 2026-12-15. A copy of this file is placed in every project repository.
+Last updated: 2026-12-16. A copy of this file is placed in every project repository.
 
 ## Blockers needing the owner
 
@@ -230,3 +230,13 @@ Restore point: branch `claude/backup-pre-improvement-20261216` (= 7aa5f04). Full
   same-language guard; extraction verification levels and merged duplicates; graph relation types and sources;
   evaluation per task with sample sizes; briefs without repeated sentences.
 - Tests: 99 pass; ruff clean. The evaluation numbers are from the 2026-12-15 run (not re-run after this pass).
+
+### 2026-12-16 (round 2)
+- Fixed: contract-term questions answered with the probation period; version conflicts hidden when both
+  versions share a start date (now compared per kind of value); OCR'd PDF prose split into half sentences;
+  accent colours below WCAG AA (now ≥ 4.5:1 in light and dark).
+- Full evaluation re-run (66 min): business 12/12 (was 11/12); held-out 29/32 (was 30/32, not independent;
+  cause in README); other numbers within noise. Python 3.14 memory peak 864 MB with 14 samples.
+- Browser check on Python 3.14: 46/46 in each language (14 pages, chat, tables, 25 exports). All 14 sections
+  captured, plus dark theme. Tests: 103 pass; ruff clean; CI green.
+- Live app: still 503 ("Error running app"); needs the owner to reboot it at share.streamlit.io and read the logs.
