@@ -696,8 +696,9 @@ def page_contract() -> None:
     else:  # an employment contract: the monthly salary is not a contract value
         kpi(cols[0], pay["basic_salary"]["value"], L("الراتب الأساسي الشهري", "Basic monthly salary"))
     kpi(cols[1], duration_label(r.duration), L("المدة", "Term"))
-    end = (r.end or "—") + (L(" (محسوب)", " (computed)") if r.end_computed else "")
-    kpi(cols[2], f"{r.start or '—'} → {end}", L("البداية والنهاية", "Start → end"))
+    end = r.end or "—"
+    kpi(cols[2], f"{r.start or '—'} → {end}", L("البداية والنهاية", "Start → end")
+        + (L(" (النهاية محسوبة)", " (end computed)") if r.end_computed else ""))
     kpi(cols[3], sum(f.severity == "high" for f in r.flags), L("تنبيهات عالية الخطورة", "High-severity flags"))
     if r.end_computed:
         st.caption(L("تاريخ الانتهاء غير مكتوب في العقد؛ حُسب من تاريخ البداية + المدة (ناقص يوم). راجعه.",
@@ -763,7 +764,7 @@ def page_contract() -> None:
             st.warning(f"{c['note_ar'] if lang() == 'ar' else c['note_en']}: {' ≠ '.join(map(str, c['values']))} · {L('صفحات', 'pages')} {pages}")
     rep = Report(L("مراجعة عقد", "Contract review") + f" — {names[did]}", lang(),
                  {L("القيمة", "value"): r.total_value or "—", L("المدة", "term"): duration_label(r.duration),
-                  L("البداية والنهاية", "start → end"): end if r.start or r.end else "—",
+                  L("البداية والنهاية", "start → end"): (f"{r.start or '—'} → {end}" + (L(" (محسوب)", " (computed)") if r.end_computed else "")) if r.start or r.end else "—",
                   **({L("الراتب الأساسي", "basic salary"): pay["basic_salary"]["value"]} if "basic_salary" in pay else {}),
                   L("الأطراف", "parties"): "، ".join(r.parties) if lang() == "ar" else ", ".join(r.parties)})
     rep.add(L("تنبيه", "Disclaimer"), [DISCLAIMER[lang()]])

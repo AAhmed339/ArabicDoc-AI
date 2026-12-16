@@ -110,7 +110,7 @@
 <!-- gallery:start -->
 ## لقطات الشاشة
 
-لُقطت بـ Playwright من التطبيق بالكود المنشور نفسه (1440 بكسل بدقة 1.5×، والجوال 390 بكسل).
+لُقطت بـ Playwright من التطبيق بالكود الحالي وبالمستندات التجريبية فقط (1440 بكسل بدقة 1.5×، والجوال 390 بكسل)، 16 ديسمبر 2026.
 
 ### الواجهة العربية
 
@@ -120,6 +120,7 @@
 <tr><td width="50%"><a href="assets/screenshots/ar/06_extract.jpg"><img src="assets/screenshots/ar/06_extract.jpg" alt="استخراج الكيانات من فاتورة ممسوحة مع التحقق"></a><br><sub>استخراج الكيانات من فاتورة ممسوحة مع التحقق</sub></td><td width="50%"><a href="assets/screenshots/ar/07_tables.jpg"><img src="assets/screenshots/ar/07_tables.jpg" alt="سؤال عن جدول مع الخطة، والتحقق في pandas وDuckDB"></a><br><sub>سؤال عن جدول مع الخطة، والتحقق في pandas وDuckDB</sub></td></tr>
 <tr><td width="50%"><a href="assets/screenshots/ar/08_translate.jpg"><img src="assets/screenshots/ar/08_translate.jpg" alt="الترجمة من العربية إلى الإنجليزية"></a><br><sub>الترجمة من العربية إلى الإنجليزية</sub></td><td width="50%"><a href="assets/screenshots/ar/09_graph.jpg"><img src="assets/screenshots/ar/09_graph.jpg" alt="خريطة الكيانات المشتركة بين المستندات"></a><br><sub>خريطة الكيانات المشتركة بين المستندات</sub></td></tr>
 <tr><td width="50%"><a href="assets/screenshots/ar/10_evaluation.jpg"><img src="assets/screenshots/ar/10_evaluation.jpg" alt="صفحة التقييم: الإصدار الأول مقابل الثاني"></a><br><sub>صفحة التقييم: الإصدار الأول مقابل الثاني</sub></td><td width="50%"><a href="assets/screenshots/ar/01_home.jpg"><img src="assets/screenshots/ar/01_home.jpg" alt="الصفحة الرئيسية"></a><br><sub>الصفحة الرئيسية</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/ar/11_contract_employment.jpg"><img src="assets/screenshots/ar/11_contract_employment.jpg" alt="عقد عمل: الراتب الأساسي (لا قيمة العقد)، الطرفان، تاريخ نهاية محسوب"></a><br><sub>عقد عمل: الراتب الأساسي (لا قيمة العقد)، الطرفان، تاريخ نهاية محسوب</sub></td><td width="50%"></td></tr>
 </table>
 
 ### الواجهة الإنجليزية
@@ -130,6 +131,7 @@
 <tr><td width="50%"><a href="assets/screenshots/en/06_extract.jpg"><img src="assets/screenshots/en/06_extract.jpg" alt="استخراج الكيانات من فاتورة ممسوحة مع التحقق"></a><br><sub>استخراج الكيانات من فاتورة ممسوحة مع التحقق</sub></td><td width="50%"><a href="assets/screenshots/en/07_tables.jpg"><img src="assets/screenshots/en/07_tables.jpg" alt="سؤال عن جدول مع الخطة، والتحقق في pandas وDuckDB"></a><br><sub>سؤال عن جدول مع الخطة، والتحقق في pandas وDuckDB</sub></td></tr>
 <tr><td width="50%"><a href="assets/screenshots/en/08_translate.jpg"><img src="assets/screenshots/en/08_translate.jpg" alt="الترجمة من العربية إلى الإنجليزية"></a><br><sub>الترجمة من العربية إلى الإنجليزية</sub></td><td width="50%"><a href="assets/screenshots/en/09_graph.jpg"><img src="assets/screenshots/en/09_graph.jpg" alt="خريطة الكيانات المشتركة بين المستندات"></a><br><sub>خريطة الكيانات المشتركة بين المستندات</sub></td></tr>
 <tr><td width="50%"><a href="assets/screenshots/en/10_evaluation.jpg"><img src="assets/screenshots/en/10_evaluation.jpg" alt="صفحة التقييم: الإصدار الأول مقابل الثاني"></a><br><sub>صفحة التقييم: الإصدار الأول مقابل الثاني</sub></td><td width="50%"><a href="assets/screenshots/en/01_home.jpg"><img src="assets/screenshots/en/01_home.jpg" alt="الصفحة الرئيسية"></a><br><sub>الصفحة الرئيسية</sub></td></tr>
+<tr><td width="50%"><a href="assets/screenshots/en/11_contract_employment.jpg"><img src="assets/screenshots/en/11_contract_employment.jpg" alt="عقد عمل: الراتب الأساسي (لا قيمة العقد)، الطرفان، تاريخ نهاية محسوب"></a><br><sub>عقد عمل: الراتب الأساسي (لا قيمة العقد)، الطرفان، تاريخ نهاية محسوب</sub></td><td width="50%"></td></tr>
 </table>
 
 ### الجوال (390 بكسل)
