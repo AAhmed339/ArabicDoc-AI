@@ -587,14 +587,20 @@ def page_brief() -> None:
 def export_buttons(rep: Report, key: str, fmts=("pdf", "docx", "xlsx", "json", "md")) -> None:
     st.markdown(f"**{L('تصدير', 'Export')}**")
     cols = st.columns(len(fmts))
+    fp = rep.fingerprint()
     for col, f in zip(cols, fmts):
+        k = f"exp-{key}-{f}"
+        if k in st.session_state and st.session_state[k][2] != fp:  # content changed since it was prepared
+            del st.session_state[k]
         if col.button(f.upper(), key=f"mk-{key}-{f}", width="stretch"):
             with st.spinner("..."):
-                st.session_state[f"exp-{key}-{f}"] = export(rep, f)
-        if f"exp-{key}-{f}" in st.session_state:
-            data, mime = st.session_state[f"exp-{key}-{f}"]
-            col.download_button("⬇ " + f.upper(), data, f"arabicdoc-{key}.{f}", mime, key=f"dl-{key}-{f}",
-                                width="stretch")
+                try:
+                    st.session_state[k] = (*export(rep, f), fp)
+                except Exception as exc:  # report, never a broken download
+                    col.error(L(f"تعذّر إنشاء {f.upper()}: {exc}", f"Could not create {f.upper()}: {exc}"))
+        if k in st.session_state:
+            data, mime, _ = st.session_state[k]
+            col.download_button("⬇ " + f.upper(), data, rep.filename(f), mime, key=f"dl-{key}-{f}", width="stretch")
 
 
 def page_extract() -> None:
@@ -974,7 +980,15 @@ def page_graph() -> None:
     ids = st.multiselect(L("المستندات", "Documents"), list(names), default=list(names)[:3], format_func=names.get)
     if not ids:
         return
-    g = lib().graph(ids)
+    from arabicdoc.graph import GRAPH_TYPES, edge_table
+
+    types = st.multiselect(L("أنواع الكيانات", "Entity types"), list(GRAPH_TYPES), default=list(GRAPH_TYPES),
+                           format_func=lambda t: f"{TYPE_AR.get(t, t)}" if lang() == "ar" else t, key=f"gtypes-{lang()}")
+    if not types:
+        return
+    g = lib().graph(ids, tuple(types))
+    st.caption(L("الروابط نوعان فقط: «المستند يذكر الكيان»، و«كيانان يظهران في الصفحة نفسها». لا تعني الثانية علاقة فعلية بينهما ولا يُستنتج نوع علاقة آخر. الأسماء المتشابهة إملائياً تُدمج في عقدة واحدة.",
+                 "Links are of two kinds only: “document mentions entity” and “two entities appear on the same page”. The second is not a proven relation, and no other relation type is inferred. Spelling variants of a name are merged into one node."))
     st.caption(L("للوضوح تظهر أسماء المستندات والكيانات المشتركة بين مستندين أو أكثر فقط؛ مرّر المؤشر أو المس العقدة لرؤية البقية.",
                  "For clarity only documents and entities shared by two or more documents are labelled; hover or tap for the rest."))
     c = st.columns(3)
@@ -993,6 +1007,11 @@ def page_graph() -> None:
     if nodes:
         pick = st.selectbox(L("استكشف كياناً", "Explore an entity"), sorted(nodes, key=lambda n: -g.degree(n)), format_func=nodes.get)
         st.dataframe(pd.DataFrame(neighbours(g, pick), columns=[L("النوع", "type"), L("مرتبط بـ", "linked to"), L("مرات", "times")]),
+                     width="stretch", hide_index=True)
+    with st.expander(L("كل الروابط مع نوعها ومصدرها", "All links with their type and source")):
+        et = edge_table(g, lang())
+        st.dataframe(pd.DataFrame(et).rename(columns={"from": L("من", "from"), "relation": L("نوع الرابط", "relation"), "to": L("إلى", "to"),
+                                                      "count": L("مرات", "count"), "source": L("المصدر", "source")}),
                      width="stretch", hide_index=True)
 
 
@@ -1017,6 +1036,8 @@ def page_research() -> None:
                 st.caption(L("لم تُعرف أقسام بحثية قياسية في هذا المستند.", "No standard paper sections were recognised."))
             for ref in pm.references[:30]:
                 st.markdown(f"- <span dir='auto'>{esc(ref)}</span>", unsafe_allow_html=True)
+            if len(pm.references) > 30:
+                st.caption(L(f"و{len(pm.references) - 30} مرجعاً آخر (كلها في ملف التصدير).", f"and {len(pm.references) - 30} more (all in the export)."))
     if len(ids) >= 1 and st.button(L("أنشئ مصفوفة المقارنة", "Build the comparison matrix"), type="primary"):
         with st.spinner("..."):
             st.session_state.matrix = (ids, comparison_matrix([lib().docs[d] for d in ids], lib().embedder))
@@ -1033,7 +1054,14 @@ def page_research() -> None:
         if lang() == "ar":
             tbl = tbl.rename(columns={"metric": "المقياس", "v1": "الإصدار 1", "v2": "الإصدار 2", "test set": "مجموعة الاختبار"})
         st.dataframe(tbl, width="stretch", hide_index=True)
-        st.caption(L("كل خلية اقتباس للتحقق، وليست حكماً آلياً على الورقة.", "Each cell is a quote to check, not an automatic judgement."))
+        st.caption(L("كل خلية اقتباس للتحقق، وليست حكماً آلياً على الورقة. الخلية الفارغة (-) تعني أنه لم تُعثر على جملة مناسبة، لا أن الورقة تفتقر لهذا الجانب.",
+                     "Each cell is a quote to check, not an automatic judgement. An empty cell (-) means no suitable sentence was found, not that the paper lacks this aspect."))
+        with st.expander(L("عرض النص الكامل لكل خلية", "Full text of every cell")):
+            for aspect, per in m.items():
+                st.markdown(f"**{esc(ASPECT_AR[aspect] if lang() == 'ar' else aspect)}**")
+                for fname, (sent, page, _score) in per.items():
+                    st.markdown(f"<div class='cite'><span class='src'>{esc(fname)} · {L('صفحة', 'page')} {page}</span>"
+                                f"<div dir='auto'>{esc(sent)}</div></div>", unsafe_allow_html=True)
         rep = Report(L("مصفوفة مقارنة الأوراق", "Paper comparison matrix"), lang())
         rep.add(L("المصفوفة", "Matrix"), table=frame_table(pd.DataFrame(rows)))
         export_buttons(rep, "matrix", ("xlsx", "docx", "pdf"))

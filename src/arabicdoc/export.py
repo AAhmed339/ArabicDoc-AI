@@ -50,6 +50,21 @@ class Report:
     def stamp(self) -> str:
         return datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
 
+    def fingerprint(self) -> str:
+        """Changes whenever the content changes (used to drop a stale prepared download)."""
+        import hashlib
+
+        blob = repr((self.title, self.lang, sorted(map(str, self.meta.items())),
+                     [(s.heading, s.paragraphs, s.bullets, s.table) for s in self.sections]))
+        return hashlib.sha1(blob.encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
+
+    def filename(self, ext: str) -> str:
+        """e.g. arabicdoc_مراجعة-عقد-contract_v1_2026-12-16.pdf (Arabic letters kept, unsafe characters removed)."""
+        import re
+
+        slug = re.sub(r"[^\w\-]+", "-", self.title.replace(".", "_"), flags=re.UNICODE).strip("-_")[:70] or "report"
+        return f"arabicdoc_{slug}_{datetime.now(UTC):%Y-%m-%d}.{ext}"
+
 
 def frame_table(df: pd.DataFrame, max_rows: int = 500) -> list[list]:
     df = df.head(max_rows)

@@ -15,6 +15,17 @@ from itertools import combinations
 import networkx as nx
 
 from .extract import Entity, extract_document
+from .text import normalize_arabic
+
+RELATIONS = {"mentions": ("يذكر", "mentions"), "co_occurs": ("يظهران في الصفحة نفسها", "appear on the same page")}
+
+
+def _key(e: Entity) -> str:
+    """One node per entity: names are merged across spelling variants (hamza, taa marbuta, case, spaces)."""
+    v = e.value
+    if e.type in ("ORG", "PERSON", "LOCATION"):
+        v = " ".join(normalize_arabic(v.lower()).split())
+    return f"{e.type}:{v}"
 
 GRAPH_TYPES = ("ORG", "PERSON", "LOCATION", "MONEY", "REFERENCE", "CR_NUMBER", "VAT_NUMBER")
 COLORS = {"DOC": "#1E2A38", "ORG": "#0E7C66", "PERSON": "#C9822B", "LOCATION": "#4C7BB5", "MONEY": "#B44B3A",
@@ -30,11 +41,11 @@ def build_graph(docs, entities: dict[str, list[Entity]] | None = None, types=GRA
         counts: dict[str, int] = defaultdict(int)
         for e in ents:
             if e.type in types:
-                counts[f"{e.type}:{e.value}"] += 1
+                counts[_key(e)] += 1
         keep = {k for k, _ in sorted(counts.items(), key=lambda x: -x[1])[:max_per_doc]}
         by_page: dict[int, set[str]] = defaultdict(set)
         for e in ents:
-            key = f"{e.type}:{e.value}"
+            key = _key(e)
             if key not in keep:
                 continue
             if key not in g:
@@ -46,7 +57,7 @@ def build_graph(docs, entities: dict[str, list[Entity]] | None = None, types=GRA
             if g.has_edge(f"doc:{d.doc_id}", key):
                 g[f"doc:{d.doc_id}"][key]["weight"] += 1
             else:
-                g.add_edge(f"doc:{d.doc_id}", key, weight=1, pages={e.page})
+                g.add_edge(f"doc:{d.doc_id}", key, weight=1, pages={e.page}, relation="mentions")
             g[f"doc:{d.doc_id}"][key]["pages"].add(e.page)
         for page, keys in by_page.items():
             for a, b in combinations(sorted(keys), 2):
@@ -54,8 +65,27 @@ def build_graph(docs, entities: dict[str, list[Entity]] | None = None, types=GRA
                     g[a][b]["weight"] += 1
                     g[a][b].setdefault("where", set()).add((d.filename, page))
                 else:
-                    g.add_edge(a, b, weight=1, where={(d.filename, page)})
+                    g.add_edge(a, b, weight=1, where={(d.filename, page)}, relation="co_occurs")
     return g
+
+
+def edge_table(g: nx.Graph, lang: str = "en", limit: int = 300) -> list[dict]:
+    """Every link with its relation type and where it comes from (document and pages). Links are
+    either "document mentions entity" or "two entities appear on the same page"; no other relation
+    type is inferred."""
+    rows = []
+    for a, b, data in g.edges(data=True):
+        kind = data.get("relation", "co_occurs")
+        rel = RELATIONS.get(kind, (kind, kind))[0 if lang == "ar" else 1]
+        if data.get("relation") == "mentions":
+            doc, ent = (a, b) if a.startswith("doc:") else (b, a)
+            src = f"{g.nodes[doc]['label']} · p. {', '.join(map(str, sorted(data.get('pages', []))))}"
+            left, right = g.nodes[doc]["label"], g.nodes[ent]["label"]
+        else:
+            src = "; ".join(f"{f} · p. {p}" for f, p in sorted(data.get("where", set()))[:6])
+            left, right = g.nodes[a]["label"], g.nodes[b]["label"]
+        rows.append({"from": left, "relation": rel, "to": right, "count": data.get("weight", 1), "source": src})
+    return sorted(rows, key=lambda r: -r["count"])[:limit]
 
 
 def shared_entities(g: nx.Graph) -> list[tuple[str, str, list[str]]]:

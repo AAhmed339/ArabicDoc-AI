@@ -214,12 +214,12 @@ class DocumentLibrary:
 
         return translate_text(text, target)
 
-    def graph(self, doc_ids: list[str] | None = None):
-        from .graph import build_graph
+    def graph(self, doc_ids: list[str] | None = None, types: tuple | None = None):
+        from .graph import GRAPH_TYPES, build_graph
 
         ids = doc_ids or list(self.docs)
         ids = [d for d in ids if d in self.docs]
-        return build_graph([self.docs[d] for d in ids], {d: self.entities(d) for d in ids})
+        return build_graph([self.docs[d] for d in ids], {d: self.entities(d) for d in ids}, types=types or GRAPH_TYPES)
 
     def redacted_text(self, doc_id: str, types=None) -> tuple[str, dict[str, int]]:
         from .safety import PII_TYPES

@@ -83,3 +83,15 @@ def test_macro_and_mismatched_office_files_rejected():
         z.writestr("xl/vbaProject.bin", b"\0" * 10)
     with pytest.raises(IngestError):
         load_document("t.xlsx", buf.getvalue())
+
+
+def test_report_filename_and_fingerprint():
+    from arabicdoc.export import Report
+
+    r = Report("مراجعة عقد — contract_v1.docx", "ar").add("قسم", ["نص"])
+    name = r.filename("pdf")
+    assert name.startswith("arabicdoc_مراجعة-عقد-contract_v1_docx_") and name.endswith(".pdf")
+    assert "/" not in name and " " not in name
+    fp = r.fingerprint()
+    r.add("قسم آخر", ["نص"])
+    assert r.fingerprint() != fp
