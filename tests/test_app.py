@@ -42,3 +42,13 @@ def test_data_page_answers_and_verifies():
     at.text_input(key="data_q").set_value("إجمالي التكلفة حسب المنطقة").run()
     assert not at.exception
     assert any("DuckDB" in s.value for s in at.success)
+
+
+def test_refresh_reloads_samples_only():
+    """A refresh starts a new session; with ?samples=1 the sample documents are loaded again."""
+    at = AppTest.from_file(APP, default_timeout=300)
+    at.query_params["samples"] = "1"
+    at.run()
+    assert not at.exception
+    assert len(at.session_state.lib.docs) >= 8
+    assert any("أُعيد تحميل الصفحة" in i.value for i in at.info)

@@ -1280,9 +1280,9 @@ def main() -> None:
         st.session_state.lang = "en" if st.query_params.get("lang") == "en" else "ar"
     if "goto" in st.session_state:
         st.session_state.nav = st.session_state.pop("goto")
+    fresh = "lib" not in st.session_state  # before the sidebar, which creates the session library
     page = sidebar()
     css()
-    fresh = "lib" not in st.session_state
     lib()
     if fresh and st.query_params.get("samples") == "1":  # a browser refresh starts a new session
         load_samples()
