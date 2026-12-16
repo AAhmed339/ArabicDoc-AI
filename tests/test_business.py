@@ -200,3 +200,17 @@ def test_chat_answers_pay_questions(lib, q, needle):
     res = agent.run(lib, q, use_llm=False)
     assert res.answer.answered and needle in res.answer.text
     assert res.answer.citations[0].filename == "employment_contract_ar.docx"
+
+
+def test_compare_ignores_formatting_and_flags_unrelated(v1):
+    from arabicdoc.compare import RELATED_MIN, Unit
+
+    assert Unit("قيمة العقد 2,400,000 ريال.", 1).key == Unit("قيمة  العقد ٢٤٠٠٠٠٠ ريال", 1).key
+    same = compare_documents(v1, v1)
+    assert not same.changes and same.relatedness == 1.0
+    other = compare_documents(v1, load_path(S / "employment_contract_ar.docx"))
+    assert other.relatedness < RELATED_MIN
+    v2 = load_path(S / "contract_v2.docx")
+    cmp = compare_documents(v1, v2)
+    assert cmp.relatedness >= RELATED_MIN
+    assert any("2,400,000" in s and "2,650,000" in s for s in cmp.summary("en"))

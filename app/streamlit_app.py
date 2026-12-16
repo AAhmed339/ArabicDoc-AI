@@ -762,12 +762,23 @@ def page_compare() -> None:
         st.warning(L("اختر مستندين مختلفين.", "Choose two different documents."))
         return
     cmp = lib().compare(a, b)
+    from arabicdoc.compare import RELATED_MIN
+
     c = cmp.counts
+    if not cmp.changes:
+        st.success(L("النصان متطابقان (بعد تجاهل فروق التنسيق والمسافات وعلامات الترقيم).",
+                     "The two texts are identical (ignoring formatting, spacing and punctuation)."))
+    elif cmp.relatedness < RELATED_MIN:
+        st.warning(L(f"يبدو أن المستندين غير مرتبطين (التشابه {cmp.relatedness:.0%})؛ المقارنة مفيدة بين إصدارين من المستند نفسه.",
+                     f"The two documents look unrelated (similarity {cmp.relatedness:.0%}); comparison is meant for two versions of one document."))
     cols = st.columns(5)
     for col, (k, lab) in zip(cols, [("added", L("مضاف", "added")), ("removed", L("محذوف", "removed")),
                                     ("modified", L("معدل", "modified")), ("value_changes", L("تغيّر قيم", "value changes")),
                                     ("unchanged", L("دون تغيير", "unchanged"))]):
         kpi(col, c[k], lab)
+    summ = cmp.summary(lang())
+    st.markdown(f"#### {L('ملخص التغييرات', 'Change summary')}")
+    st.markdown("\n".join(f"- {esc(x)}" for x in summ))
     vc = [(ch, v) for ch in cmp.changes for v in ch.value_changes]
     if vc:
         st.markdown(f"#### {L('القيم التي تغيّرت', 'Values that changed')}")
@@ -777,9 +788,10 @@ def page_compare() -> None:
 
     st.markdown(f"#### {L('التغييرات جنباً إلى جنب', 'Changes side by side')}")
     st.markdown(f"<div class='scroll-x' dir='auto'>{side_by_side_html(cmp, lang())}</div>", unsafe_allow_html=True)
-    rep = Report(L("مقارنة", "Comparison") + f": {names[a]} ↔ {names[b]}", lang(), c)
+    rep = Report(L("مقارنة", "Comparison") + f": {names[a]} ↔ {names[b]}", lang(), {**c, "similarity": f"{cmp.relatedness:.0%}"})
+    rep.add(L("ملخص التغييرات", "Change summary"), summ)
     rep.add(L("التغييرات", "Changes"), table=[["kind", "old", "new", "values"]] + [
-        [ch.kind, ch.old[:200], ch.new[:200], "; ".join(f"{v['type']}: {v['old']} → {v['new']}" for v in ch.value_changes)]
+        [ch.kind, ch.old, ch.new, "; ".join(f"{v['type']}: {v['old']} → {v['new']}" for v in ch.value_changes)]
         for ch in cmp.changes])
     export_buttons(rep, f"cmp-{a}-{b}")
 

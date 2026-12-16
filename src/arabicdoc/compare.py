@@ -23,6 +23,7 @@ from .contracts import CLAUSE_RX, split_clauses
 from .extract import ascii_digits, extract_entities
 from .text import normalize_arabic, split_sentences
 
+RELATED_MIN = 0.35  # below this the two documents are probably not versions of one text
 MODIFIED_MIN = 55.0  # rapidfuzz ratio (0-100) above which two units are "the same unit, edited"
 _NUM_RX = re.compile(r"\d+(?:[.,]\d+)*")
 
@@ -35,7 +36,10 @@ class Unit:
 
     @property
     def key(self) -> str:
-        return re.sub(r"\s+", " ", normalize_arabic(ascii_digits(self.text.lower()))).strip()
+        # Formatting-only differences (spacing, punctuation, diacritics, Arabic/Latin digits, case) are not changes.
+        t = normalize_arabic(ascii_digits(self.text.lower())).replace("،", ",").replace("؛", ";")
+        t = re.sub(r"(?<=\d),(?=\d{3})", "", t)  # 2,400,000 == 2400000
+        return re.sub(r"\s+", " ", re.sub(r"[^\w\s%.]|(?<!\d)\.|\.(?!\d)", " ", t)).strip()
 
 
 @dataclass
@@ -56,6 +60,31 @@ class Comparison:
     b_name: str
     unchanged: int
     changes: list[Change]
+    n_a: int = 0  # units in each document
+    n_b: int = 0
+
+    @property
+    def relatedness(self) -> float:
+        """Unchanged units plus half the modified ones, over the longer document (0 = unrelated, 1 = same text).
+        Two versions of one contract score about 0.75 here; unrelated documents of the same kind about 0.25."""
+        n = max(self.n_a, self.n_b)
+        return (self.unchanged + 0.5 * sum(c.kind == "modified" for c in self.changes)) / n if n else 0.0
+
+    def summary(self, lang: str = "en") -> list[str]:
+        """Plain-language change summary, value changes first (each with old and new values)."""
+        c = self.counts
+        ar = lang == "ar"
+        out = [f"مضاف {c['added']} · محذوف {c['removed']} · معدّل {c['modified']} · دون تغيير {c['unchanged']}"
+               if ar else f"{c['added']} added · {c['removed']} removed · {c['modified']} modified · "
+               f"{c['unchanged']} unchanged"]
+        names = {"MONEY": ("مبلغ", "amount"), "DATE": ("تاريخ", "date"), "PERCENT": ("نسبة", "percentage"),
+                 "DURATION": ("مدة", "duration"), "NUMBER": ("رقم", "number")}
+        for ch in self.changes:
+            for v in ch.value_changes:
+                n = names.get(v["type"], (v["type"], v["type"]))[0 if ar else 1]
+                where = f" ({ch.label})" if ch.label else ""
+                out.append(f"{n}{where}: {v['old']} ← {v['new']}" if ar else f"{n}{where}: {v['old']} → {v['new']}")
+        return out
 
     @property
     def counts(self) -> dict:
@@ -67,7 +96,8 @@ class Comparison:
         return out
 
     def to_dict(self) -> dict:
-        return {"a": self.a_name, "b": self.b_name, "counts": self.counts, "changes": [asdict(c) for c in self.changes]}
+        return {"a": self.a_name, "b": self.b_name, "counts": self.counts, "relatedness": round(self.relatedness, 3),
+                "changes": [asdict(c) for c in self.changes]}
 
 
 def units(doc) -> list[Unit]:
@@ -148,7 +178,7 @@ def compare_documents(doc_a, doc_b) -> Comparison:
         for j, n in enumerate(news):
             if j not in used_new:
                 changes.append(Change("added", "", n.text, None, n.page, n.label))
-    return Comparison(doc_a.filename, doc_b.filename, unchanged, changes)
+    return Comparison(doc_a.filename, doc_b.filename, unchanged, changes, len(ua), len(ub))
 
 
 # ------------------------------------------------------------------ rendering
