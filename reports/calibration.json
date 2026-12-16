@@ -1,16 +1,16 @@
 {
   "multilingual-e5-small-int8": {
-    "threshold": 0.828,
-    "dense_weight": 0.8,
+    "threshold": 0.829,
+    "dense_weight": 0.6,
     "abstain_model": {
-      "w_cosine": 0.422970276031277,
-      "w_rerank": 0.6007450032437587,
-      "bias": -0.14831969634840955,
-      "threshold": 0.407
+      "w_cosine": 0.45130965255317773,
+      "w_rerank": 0.6166517475990461,
+      "bias": -0.1376253732001741,
+      "threshold": 0.406
     },
     "abstain_model_v21": {
-      "bias": -6.502688595215578,
-      "threshold": 0.465,
+      "bias": -5.447241650017391,
+      "threshold": 0.414,
       "features": [
         "cosine",
         "passage",
@@ -18,10 +18,10 @@
         "unknown_name"
       ],
       "target": "correct",
-      "w_cosine": 6.727414965463781,
-      "w_rerank": 0.0018734025418014918,
-      "w_sentence": 0.4384329702558893,
-      "w_unknown_name": 0.4992659272529625
+      "w_cosine": 5.520361673303641,
+      "w_rerank": 0.0085112434696512,
+      "w_sentence": 0.4287344277401745,
+      "w_unknown_name": 0.40017582166060317
     }
   },
   "hashing-char-ngrams": {

@@ -50,21 +50,21 @@ A FastAPI service exposes the same functions (see [API](#api)).
 
 ## Results
 
-All numbers come from `scripts/evaluate.py` (seed 42, CPU, 2 ONNX threads) and are in
+All numbers come from `scripts/evaluate.py` (seed 42, CPU, 2 ONNX threads; full run of 2026-12-16, 66 min) and are in
 [reports/evaluation.md](reports/evaluation.md). The v1 column is the release-1 configuration run on the
 same questions in the same script.
 
 | Metric | v1 | v2.1 | Test set |
 |---|---|---|---|
-| Arabic retrieval MRR@10, with cross-encoder | 0.775 | **0.841** | ARCD, first 300 questions |
-| English retrieval MRR@10, with cross-encoder | 0.876 | **0.952** | SQuAD v1.1, first 300 questions |
-| Arabic answer contains the gold span | 0.690 | **0.765** | ARCD, 200 questions |
-| English answer contains the gold span | 0.840 | **0.900** | SQuAD, 200 questions |
-| Declines off-topic questions, AR / EN | 0.733 / 0.973 | **0.853 / 1.000** | held-out half, 75 + 75 per language (balanced policy) |
-| Declines when the answer paragraph is missing, AR / EN | 0.440 / 0.467 | **0.827 / 0.760** | hard negatives, test half (strict policy) |
-| Declines SQuAD 2.0 unanswerable questions | 0.420 | **0.507** | 150 + 150, articles not used for calibration (strict) |
-| Answered and correct, answerable, AR / EN | 0.600 / 0.787 | 0.587 / 0.720 | strict policy; balanced: 0.667 / 0.800 |
-| Median answer time, SQuAD | 0.13 s | 1.11 s | CPU, index built |
+| Arabic retrieval MRR@10, with cross-encoder | 0.793 | **0.851** | ARCD, first 300 questions |
+| English retrieval MRR@10, with cross-encoder | 0.888 | **0.949** | SQuAD v1.1, first 300 questions |
+| Arabic answer contains the gold span | 0.685 | **0.770** | ARCD, 200 questions |
+| English answer contains the gold span | 0.835 | **0.895** | SQuAD, 200 questions |
+| Declines off-topic questions, AR / EN | 0.760 / 0.973 | **0.853 / 1.000** | held-out half, 75 + 75 per language (balanced policy) |
+| Declines when the answer paragraph is missing, AR / EN | 0.493 / 0.480 | **0.760 / 0.747** | hard negatives, test half (strict policy) |
+| Declines SQuAD 2.0 unanswerable questions | 0.433 | **0.500** | 150 + 150, articles not used for calibration (strict) |
+| Answered and correct, answerable, AR / EN | 0.600 / 0.787 | 0.640 / 0.733 | strict policy; balanced: 0.680 / 0.800 |
+| Median answer time, SQuAD | 0.13 s | 1.12 s | CPU, index built |
 | Topic classification macro-F1 | 0.923 | 0.916 | SANAD, 7 classes, 700 articles |
 | OCR character error, scanned Arabic PDF | 0.142 | 0.116 | lower is better |
 
@@ -76,10 +76,10 @@ New in v2, measured on the sets described in the report:
 
 | Feature | Result | Set |
 |---|---|---|
-| Held-out business questions | **28 / 32** (first, independent run) | 5 new documents and 32 questions written before the run; its errors then led to general fixes (30/32 after, not independent) |
+| Held-out business questions | **28 / 32** (first, independent run) | 5 new documents and 32 questions written before the run; its errors then led to general fixes (29/32 in the run of 2026-12-16, not independent) |
 | Identifier questions (VAT, IBAN, CR, e-mail, phone) | 6 / 7, both absent identifiers declined | part of the held-out set |
 | Two-step questions naming a party | 8 / 8 | part of the held-out set |
-| End-to-end business questions | 11 / 12 | 13 sample documents |
+| End-to-end business questions | 12 / 12 (11/12 on 2026-12-15) | 13 sample documents |
 | Entity extraction | F1 0.989 | 108 template texts with distractor numbers |
 | Clause comparison | added 0.975 · removed 0.925 · modified 0.825 | 40 contract variants with planted edits |
 | Translation ar→en / en→ar | BLEU 48.9 / 28.2 · chrF 67.6 / 54.8 | OPUS-100 test, 200 pairs |
@@ -88,8 +88,8 @@ New in v2, measured on the sets described in the report:
 
 What the numbers do not say:
 - The cross-encoder costs about one second per question on CPU. v1 answered in 0.13 s.
-- The tuned hybrid weight is below equal fusion on both test sets in this run (ARCD 0.800 vs 0.814, SQuAD
-  0.858 vs 0.866 MRR); the weight is chosen on ARCD train and the test sets are not used to change it.
+- The tuned hybrid weight (0.6 in this run, 0.8 before: the tokenizer change of 2026-12-16 moved it) is below
+  equal fusion on ARCD (0.813 vs 0.818 MRR); the weight is chosen on ARCD train and the test sets are not used to change it.
 - The held-out run found two general faults, fixed afterwards: "order number" was not read as an identifier
   question, and a single shared word sent a document question to the table engine. Re-running the same
   questions after the fixes gives 29/32 (strict) and 30/32 (balanced); that re-run is not independent.
@@ -98,20 +98,26 @@ What the numbers do not say:
   the full evaluation run, so the other numbers above do not include them.
 - Later general additions (included in the final run of 2026-12-15, 62 min): a question that depends on a number (year, amount) found in
   no retrieved passage is declined (on SQuAD 2.0 this check fires for 139 of 5,945 unanswerable and 8 of 5,928
-  answerable questions); cross-script names for identifier questions. The held-out set now scores 30/32
-  (strict), which is not independent: 28/32 was the first run.
+  answerable questions); cross-script names for identifier questions. The held-out set scored 30/32 on
+  2026-12-15 and 29/32 on 2026-12-16 (strict), neither independent: 28/32 was the first run. The extra miss on
+  2026-12-16 is an English question naming "Nakheel Al Sharq", a supplier the document writes in Arabic, about a
+  late-delivery penalty the purchase order does not have: it should be declined but quotes the warranty sentence.
+  The decline model re-fitted on the training split gives the "name not found" signal less weight than before;
+  no rule was added for this one question.
 - Strict still answers one near-miss (the 2022 World Cup winner, from a text that lists earlier winners), and
   declines two answerable held-out questions. Balanced answers both of those but also two questions whose
   answer is absent.
-- The business question "contract duration with Rawasi" expects 12 months (contract v1); the system quotes
-  18 months from contract v2. Both files name the company; the expected answer was not changed after the run.
+- "Contract duration with Rawasi" has two true answers: contract v1 says 12 months and v2 says 18. Since
+  2026-12-16 a term question is answered from the term clause and the other version is shown as a conflict
+  (it used to be hidden because both versions share the start date). The set expects 12 (v1); which version is
+  quoted first depends on ranking, and the other value is always shown next to it.
 - Entity, comparison, table and router sets were written by me with the rules in view. They show the rules
   work; they do not measure real-world variety.
 - Topic classification dropped slightly (0.923 → 0.916) after moving the embedder to int8 ONNX.
 - Summaries, briefs and contract flags have no reference data, so they are not scored.
 
-Memory, measured in a fresh process: 483 MB after loading the embedder, 614 MB with the reranker,
-783 MB after ingesting the 13 samples, 957 MB with a translation model. Details in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+Memory, measured in a fresh process (run of 2026-12-16): 483 MB after loading the embedder, 615 MB with the reranker,
+798 MB after ingesting the 14 samples, 957 MB with a translation model. Details in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 <!-- gallery:start -->
 ## Screenshots

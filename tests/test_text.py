@@ -30,3 +30,17 @@ def test_tokenize_removes_stopwords_and_article():
 
 def test_clean_text_removes_controls_and_joins_hyphenation():
     assert clean_text("infor-\nmation‏  here\x07") == "information here"
+
+
+def test_wrapped_ocr_lines_are_joined_but_form_lines_are_not():
+    from arabicdoc.text import wrapped_lines
+
+    prose = "\n".join([
+        "مكة المكرمة هي مدينة مقدسة لدى المسلمين بها المسجد الحرام والكعبة التي تعد قبلة",
+        "المسلمين في صلاتهم. تقع غرب المملكة العربية السعودية وتبعد عن المدينة المنورة حوالي 400",
+        "كيلومتر في الاتجاه الجنوبي الغربي، وعن مدينة الطائف حوالي 120 كيلومترا في الاتجاه",
+        "الشرقي، وعلى بعد 72 كيلومترا من مدينة جدة وساحل البحر الأحمر وأقرب الموانئ لها هو",
+        "ميناء جدة الإسلامي، وأقرب المطارات الدولية لها هو مطار الملك عبد العزيز الدولي."])
+    form = "رقم الفاتورة: INV-2025-0042\nالتاريخ: 2025-01-15\nالمبلغ الإجمالي: 11,500 ريال\nالرقم الضريبي: 300000000000003\nالآيبان: SA4420000001234567891234"
+    assert wrapped_lines(prose)
+    assert not wrapped_lines(form)

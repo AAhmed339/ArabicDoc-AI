@@ -133,5 +133,21 @@ def page_units(text: str, by_line: bool) -> list[str]:
     return [s for line in text.split("\n") for s in split_sentences(line)]
 
 
+_UNIT_END = re.compile(r"[.!?؟:؛。]\s*$")
+
+
+def wrapped_lines(text: str) -> bool:
+    """True when the line breaks of a page are layout wraps inside sentences: most long lines are
+    full-width and do not end with punctuation (an OCR'd page of running text). Forms, invoices and
+    lists have short or punctuated lines, where a line break does end a unit."""
+    lines = [ln.strip() for ln in text.split("\n") if len(ln.strip()) >= 30]
+    if len(lines) < 4 or sum(map(len, lines)) / len(lines) < 50:
+        return False
+    return sum(bool(_UNIT_END.search(ln)) for ln in lines) / len(lines) < 0.4
+
+
 def by_line(doc, page) -> bool:
-    return doc.file_type != "pdf" or bool(getattr(page, "ocr", False))
+    if doc.file_type != "pdf":
+        return True
+    # A PDF text layer wraps lines inside sentences; an OCR'd PDF page does too when it is running text.
+    return bool(getattr(page, "ocr", False)) and not wrapped_lines(page.text)
