@@ -235,3 +235,9 @@ def test_question_naming_a_file_searches_that_file(lib):
     assert lib._named_docs("What is the contract value?", list(ids.values())) == []
     a = lib.ask("When does the service agreement end?")
     assert all(c.filename == "service_agreement_en.docx" for c in a.citations)
+
+
+def test_salary_and_allowance_are_not_a_conflict(lib):
+    lib.add_file("employment_contract_ar.docx", (S / "employment_contract_ar.docx").read_bytes())
+    res = agent.run(lib, "كم الراتب الأساسي في عقد العمل؟", use_llm=False)
+    assert res.answer.answered and not res.conflicts

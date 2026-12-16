@@ -142,6 +142,12 @@ def _conflicts_for(cited, answer, embedder, min_sim: float) -> list[dict]:
     if not c_vals:
         return []
     c_types = {t for t, _ in c_vals}
+    from .contracts import amounts_by_role
+
+    def roles(text: str) -> set[str]:
+        return {r for r, _ in amounts_by_role(text)} - {"other"}
+
+    c_roles = roles(cited.quote)
     others = []
     seen: set[str] = set()
     for h in answer.evidence:
@@ -153,6 +159,10 @@ def _conflicts_for(cited, answer, embedder, min_sim: float) -> list[dict]:
             seen.add(s.strip())
             vals = {(e.type, e.value) for e in extract_entities(s) if e.type in c_types}
             if vals and not vals & c_vals and _same_subject(cited.quote, s):
+                # Different kinds of amount (basic salary vs housing allowance) are not a conflict.
+                o_roles = roles(s)
+                if c_roles and o_roles and not c_roles & o_roles:
+                    continue
                 others.append((s, h, vals))
     if not others:
         return []
