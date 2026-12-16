@@ -81,6 +81,11 @@ class ContractReport:
     flags: list[Flag]
     contradictions: list[dict]
     entities: list[Entity]
+    party_roles: list[dict] = field(default_factory=list)  # [{position, role, name}]
+    compensation: list[dict] = field(default_factory=list)  # money amounts with their role
+    end_computed: bool = False  # True: end = start + duration (not written in the contract)
+    terms: list[dict] = field(default_factory=list)  # probation, leave, hours, notice, ... (quoted)
+    kind: str = "general"  # employment | general
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -232,7 +237,15 @@ def analyse_contract(doc) -> ContractReport:
 
     parties = _parties(doc, ents)
     start, end, duration = _term(doc, ents)
-    total, contradictions = _value_and_contradictions(doc, ents, clauses)
+    end_computed = False
+    if end is None and (ce := computed_end(start, duration)):
+        end, end_computed = ce, True
+    roles = money_roles(doc, ents)
+    kind = "employment" if re.search(r"عقد\s+عمل|نظام\s+العمل|صاحب\s+العمل|employment\s+(?:contract|agreement)|employer", full, re.I) else "general"
+    total, contradictions = _value_and_contradictions(doc, ents, clauses, roles)
+    contradictions += _pay_checks(roles)
+    if not start and not end and not duration:
+        flags.append(Flag("no_term", "medium", "لا توجد مدة أو تواريخ واضحة للعقد", "No clear term or dates", "", None))
     if start and end and end < start:
         contradictions.append({"item": "term", "values": [start, end], "pages": [],
                                "note_en": "End date is before start date", "note_ar": "تاريخ الانتهاء يسبق تاريخ البداية"})
@@ -241,18 +254,78 @@ def analyse_contract(doc) -> ContractReport:
         contradictions.append({"item": "duration", "values": sorted(durations), "pages": sorted({e.page for e in ents if e.value in durations}),
                                "note_en": "The contract term is stated with different durations",
                                "note_ar": "مدة العقد مذكورة بقيم مختلفة"})
-    return ContractReport(parties, start, end, duration, total, clauses, findings, flags, contradictions, ents)
+    return ContractReport(parties, start, end, duration, total, clauses, findings, flags, contradictions, ents,
+                          party_roles(doc), roles, end_computed, key_terms(doc), kind)
+
+
+def _amount(v: str) -> float | None:
+    m = re.match(r"([\d,]+(?:\.\d+)?)", v or "")
+    return float(m.group(1).replace(",", "")) if m else None
+
+
+def _pay_checks(roles: list[dict]) -> list[dict]:
+    """Different basic salaries, or a stated total salary that differs from basic + allowances."""
+    out = []
+    basics = sorted({r["value"] for r in roles if r["role"] == "basic_salary"})
+    if len(basics) > 1:
+        out.append({"item": "basic_salary", "values": basics, "pages": sorted({r["page"] for r in roles if r["role"] == "basic_salary"}),
+                    "note_en": "The basic salary is stated with different amounts", "note_ar": "الراتب الأساسي مذكور بمبالغ مختلفة"})
+    totals = [r for r in roles if r["role"] == "total_salary"]
+    parts = [r for r in roles if r["role"] in ("basic_salary", "housing_allowance", "transport_allowance", "other_allowance")]
+    if len(totals) == 1 and basics and len(basics) == 1 and len(parts) > 1:
+        tot, sm = _amount(totals[0]["value"]), sum(_amount(r["value"]) or 0 for r in parts)
+        if tot is not None and abs(tot - sm) > 0.5:
+            out.append({"item": "total_salary", "values": [totals[0]["value"], f"{sm:,.2f}"], "pages": [totals[0]["page"]],
+                        "note_en": "The stated total salary differs from basic salary + allowances",
+                        "note_ar": "إجمالي الراتب المذكور لا يساوي مجموع الراتب الأساسي والبدلات"})
+    return out
+
+
+_HONORIFIC = re.compile(r"^(?:السيد(?:ة)?|الأستاذ(?:ة)?|المهندس(?:ة)?|الدكتور(?:ة)?|Mr\.?|Mrs\.?|Ms\.?|Dr\.?)\s*/?\s*", re.I)
+_ORD = {"الأول": 1, "الاول": 1, "الثاني": 2, "الثالث": 3}
+_PARTY_LINE = re.compile(r"(?:^|\n)\s*(?:\d+\s*[-.)]\s*)?الطرف\s+(الأول|الاول|الثاني|الثالث)\s*(?:\(([^)]{2,30})\))?\s*[:：\-–]\s*([^\n،,:(]{3,90})")
+_PARTY_REF = re.compile(r"([^\n.:؛]{3,120}?)[،,]?\s*(?:و)?(?:يشار|يُشار)\s+(?:إليه|إليها|اليه|اليها)\s+(?:فيما\s+بعد\s+)?(?:في\s+هذا\s+العقد\s+)?ب(?:ـ)?\s*(?:ال)?طرف\s+(الأول|الاول|الثاني|الثالث)")
+_PARTY_LABEL = [
+    (re.compile(r"(?:اسم\s+)?(?:صاحب\s+العمل|المنشأة|الشركة)\s*[:：]\s*([^\n،,:]{3,80})"), "صاحب العمل", 1),
+    (re.compile(r"(?:اسم\s+)(?:العامل|الموظف|الموظفة)\s*[:：]\s*([^\n،,:]{3,80})"), "العامل", 2),
+    (re.compile(r"^\s*Employer\s*[:：]\s*([^\n,;]{3,80})", re.I | re.M), "Employer", 1),
+    (re.compile(r"^\s*Employee\s*[:：]\s*([^\n,;]{3,80})", re.I | re.M), "Employee", 2),
+]
+
+
+def _clean_party(name: str) -> str:
+    name = re.split(r"\s+(?:ويمثل|ويمثله|ويمثلها|سجل\s+تجاري|represented|registered)", name.strip(), maxsplit=1)[0]
+    name = re.sub(r"^(?:بين\s+كل\s+من|بين|كل\s+من|و)\s*[:：]?\s*", "", name.strip())
+    return _HONORIFIC.sub("", name).strip(" .،,-–")
+
+
+def party_roles(doc) -> list[dict]:
+    """Contract parties with their position (first/second) and role, from the opening pages."""
+    head = "\n".join(p.text for p in doc.pages[:2])[:6000]
+    found: dict[int, dict] = {}
+    for m in _PARTY_LINE.finditer(head):
+        n = _ORD[m.group(1)]
+        found.setdefault(n, {"position": n, "role": (m.group(2) or "").strip(), "name": _clean_party(m.group(3))})
+    for m in _PARTY_REF.finditer(head):
+        n = _ORD[m.group(2)]
+        cand = _clean_party(re.split(r"بين\s+كل\s+من\s*[:：]?|[:：]", m.group(1))[-1])
+        if n not in found and len(cand) > 2:
+            found[n] = {"position": n, "role": "", "name": cand}
+    for rx, role, n in _PARTY_LABEL:
+        m = rx.search(head)
+        if m and n not in found:
+            found[n] = {"position": n, "role": role, "name": _clean_party(m.group(1))}
+    for m in re.finditer(r"between\s+(.{3,80}?)\s*(?:\([^)]{0,30}\)\s*)?(?:,\s*)?and\s+(.{3,80}?)\s*(?:\(|[,.;\n])", head, re.I):
+        for n, g in ((1, 1), (2, 2)):
+            found.setdefault(n, {"position": n, "role": "", "name": _clean_party(m.group(g))})
+        break
+    return [found[k] for k in sorted(found) if len(found[k]["name"]) > 2]
 
 
 def _parties(doc, ents: list[Entity]) -> list[str]:
-    first = doc.pages[0].text[:3000] if doc.pages else ""
-    out: list[str] = []
-    for m in re.finditer(r"^\s*(?:الطرف\s+(?:الأول|الاول|الثاني))\s*[:：\-–]\s*([^\n،,:]{3,80})", first, re.M):
-        out.append(m.group(1).strip())
-    for m in re.finditer(r"between\s+(.{3,80}?)\s*(?:\([^)]{0,30}\)\s*)?(?:,\s*)?and\s+(.{3,80}?)\s*(?:\(|[,.;\n])", first, re.I):
-        out += [m.group(1).strip(), m.group(2).strip()]
+    out = [r["name"] for r in party_roles(doc)]
     if not out:  # no explicit party lines: fall back to names in the opening text
-        out += [e.value for e in ents if e.page == doc.pages[0].number and e.type in ("ORG", "PERSON") and e.start < 1500]
+        out += [e.value for e in ents if doc.pages and e.page == doc.pages[0].number and e.type in ("ORG", "PERSON") and e.start < 1500]
     seen, uniq = set(), []
     for p in out:
         k = normalize_arabic(p.lower())[:40]
@@ -260,6 +333,112 @@ def _parties(doc, ents: list[Entity]) -> list[str]:
             seen.add(k)
             uniq.append(p)
     return uniq[:6]
+
+
+# Money roles: the cue closest before an amount decides what the amount is.
+PAY_CUES = [
+    ("basic_salary", re.compile(r"(?:ال)?راتب(?:اً|ا)?\s+(?:ال)?أساسي|(?:ال)?أجر\s+(?:ال)?أساسي|basic\s+(?:monthly\s+)?(?:salary|wage|pay)|base\s+salary", re.I)),
+    ("housing_allowance", re.compile(r"بدل\s+(?:ال)?سكن|housing\s+allowance", re.I)),
+    ("transport_allowance", re.compile(r"بدل\s+(?:ال)?(?:نقل|مواصلات|انتقال)|transport(?:ation)?\s+allowance", re.I)),
+    ("other_allowance", re.compile(r"بدل\s+\w+|allowance", re.I)),
+    ("total_salary", re.compile(r"إجمالي\s+(?:ال)?(?:راتب|أجر)(?:\s+(?:ال)?شهري)?|(?:ال)?(?:راتب|أجر)\s+(?:الشهري\s+)?(?:ال)?إجمالي|gross\s+(?:monthly\s+)?(?:salary|pay)|total\s+(?:monthly\s+)?(?:salary|compensation)", re.I)),
+    ("salary", re.compile(r"(?:ال)?راتب|(?:ال)?أجر\s+(?:ال)?شهري|salary|monthly\s+wage", re.I)),
+    ("contract_value", re.compile(r"قيمة\s+العقد|إجمالي\s+(?:قيمة\s+)?العقد|بمبلغ\s+إجمالي|contract\s+(?:price|value|sum)|total\s+(?:contract\s+)?(?:value|price)", re.I)),
+    ("penalty", re.compile(r"غرام(?:ة|ات)|penalt|liquidated", re.I)),
+    ("payment", re.compile(r"دفعة|سداد|يدفع|تدفع|payment|instal", re.I)),
+]
+
+
+def _role_before(before: str) -> str:
+    before = re.split(r"[.!؟?\n]", before)[-1]  # same sentence only
+    hits = [(m.start(), m.end(), i, role) for i, (role, rx) in enumerate(PAY_CUES) for m in rx.finditer(before)]
+    # A generic cue inside a more specific one ("الأجر الشهري" in "إجمالي الأجر الشهري") does not count.
+    hits = [h for h in hits if not any(o[2] < h[2] and o[0] <= h[0] and h[1] <= o[1] for o in hits)]
+    return max(hits, key=lambda h: (h[1], -h[2]))[3] if hits else "other"
+
+
+def amounts_by_role(text: str, page: int = 1, ents: list[Entity] | None = None) -> list[tuple[str, Entity]]:
+    """(role, MONEY entity) for each amount in ``text``; the cue closest before the amount decides."""
+    ents = ents if ents is not None else extract_entities(text, page)
+    return [(_role_before(text[max(0, e.start - 90):e.start]), e) for e in ents if e.type == "MONEY"]
+
+
+def money_roles(doc, ents: list[Entity]) -> list[dict]:
+    """Each MONEY amount with its role (basic salary, allowance, total salary, contract value, ...)."""
+    out = []
+    for p in doc.pages:
+        for role, e in amounts_by_role(p.text, p.number, [e for e in ents if e.page == p.number]):
+            out.append({"role": role, "value": e.value, "text": e.text, "page": e.page})
+    return out
+
+
+_ASKED = {"basic_salary": {"basic_salary"}, "housing_allowance": {"housing_allowance"}, "transport_allowance": {"transport_allowance"},
+          "other_allowance": {"housing_allowance", "transport_allowance", "other_allowance"}, "total_salary": {"total_salary"},
+          "salary": {"basic_salary", "total_salary", "salary"}}  # contract value: the normal QA path (conflict checks)
+_ALLOWANCES_Q = re.compile(r"(?:ال)?بدلات|allowances", re.I)
+
+
+def pay_question(question: str) -> set[str] | None:
+    """Amount roles a pay question asks for ("كم الراتب الأساسي؟" -> {basic_salary}); None if not one."""
+    if _ALLOWANCES_Q.search(question):
+        return _ASKED["other_allowance"]
+    role = _role_before(question.rstrip("؟?.!: \n"))
+    return _ASKED.get(role)
+
+
+_DUR_RX = re.compile(r"^(\d+)\s+(day|week|month|year)s?$")
+
+
+def computed_end(start: str | None, duration: str | None) -> str | None:
+    """End date = start + duration - 1 day (a one-year contract from 1 March ends on the last day of February)."""
+    import datetime as _dt
+
+    if not start or not duration or not (m := _DUR_RX.match(duration.strip())):
+        return None
+    try:
+        d = _dt.date.fromisoformat(start)
+    except ValueError:
+        return None
+    n, unit = int(m.group(1)), m.group(2)
+    if unit in ("day", "week"):
+        out = d + _dt.timedelta(days=n * (7 if unit == "week" else 1))
+    else:
+        months = n * (12 if unit == "year" else 1)
+        y, mo = divmod(d.month - 1 + months, 12)
+        y, mo = d.year + y, mo + 1
+        import calendar
+
+        out = _dt.date(y, mo, min(d.day, calendar.monthrange(y, mo)[1]))
+    return (out - _dt.timedelta(days=1)).isoformat()
+
+
+TERMS = [  # employment / service terms worth showing on their own line
+    ("probation", re.compile(r"فتر(?:ة|ه)\s+(?:ال)?تجرب|probation", re.I)),
+    ("annual_leave", re.compile(r"إجاز(?:ة|ه)\s+سنوي|annual\s+leave|paid\s+leave|vacation", re.I)),
+    ("working_hours", re.compile(r"ساعات\s+(?:ال)?عمل|working\s+hours|hours\s+of\s+work", re.I)),
+    ("notice", re.compile(r"إشعار|إخطار|يخطر|notice", re.I)),
+    ("renewal", re.compile(r"يتجدد|تجديد|renew", re.I)),
+    ("termination", re.compile(r"إنهاء|فسخ|terminat", re.I)),
+    ("non_compete", re.compile(r"عدم\s+(?:ال)?منافس|non-?compete", re.I)),
+    ("confidentiality", re.compile(r"سري(?:ة)?|confidential", re.I)),
+]
+
+
+def key_terms(doc) -> list[dict]:
+    """First sentence stating each term, with its page (shown as quoted, not interpreted)."""
+    out, seen = [], set()
+    for p in doc.pages:
+        for sent in split_sentences(p.text):
+            for code, rx in TERMS:
+                if code in seen:
+                    continue
+                # Quote the line of the sentence that states the term, not a clause heading above it.
+                line = next((ln for ln in sent.split("\n") if rx.search(ln) and len(ln.split()) >= 5 and not CLAUSE_RX.match(ln.strip())), None)
+                if line:
+                    seen.add(code)
+                    out.append({"term": code, "text": line.strip(), "page": p.number})
+    order = [c for c, _ in TERMS]
+    return sorted(out, key=lambda r: order.index(r["term"]))
 
 
 def _term(doc, ents: list[Entity]) -> tuple[str | None, str | None, str | None]:
@@ -277,13 +456,15 @@ def _term(doc, ents: list[Entity]) -> tuple[str | None, str | None, str | None]:
     return start, end, duration
 
 
-def _value_and_contradictions(doc, ents: list[Entity], clauses: list[Clause]) -> tuple[str | None, list[dict]]:
-    total_rx = re.compile(r"قيمة\s+العقد|إجمالي\s+(?:قيمة\s+)?العقد|المبلغ\s+الإجمالي|بمبلغ\s+إجمالي|contract\s+(?:price|value|sum)|total\s+(?:contract\s+)?(?:value|price|amount)", re.I)
-    totals = [e for e in ents if e.type == "MONEY" and total_rx.search(e.context)]
-    vals = sorted({e.value for e in totals})
+def _value_and_contradictions(doc, ents: list[Entity], clauses: list[Clause], roles: list[dict] | None = None) -> tuple[str | None, list[dict]]:
+    """Contract value = amounts whose nearest cue is a contract-value phrase. A salary or an allowance is
+    never reported as the contract value (an employment contract usually states no contract value)."""
+    roles = roles if roles is not None else money_roles(doc, ents)
+    totals = [r for r in roles if r["role"] == "contract_value"]
+    vals = sorted({r["value"] for r in totals})
     contradictions = []
     if len(vals) > 1:
-        contradictions.append({"item": "total_value", "values": vals, "pages": sorted({e.page for e in totals}),
+        contradictions.append({"item": "total_value", "values": vals, "pages": sorted({r["page"] for r in totals}),
                                "note_en": "The total contract value is stated with different amounts",
                                "note_ar": "قيمة العقد الإجمالية مذكورة بمبالغ مختلفة"})
-    return (totals[0].value if totals else None), contradictions
+    return (totals[0]["value"] if totals else None), contradictions

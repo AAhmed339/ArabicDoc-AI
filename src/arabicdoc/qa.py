@@ -206,6 +206,36 @@ def _field_answer(question, lang, ftype, usable, hits, conf, warnings, rq, reran
     return Answer(question, " ".join(parts), True, "field", conf, citations, hits, warnings, rq, reranked, signals=sig)
 
 
+def _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> Answer | None:
+    from .contracts import amounts_by_role, pay_question
+
+    roles = pay_question(question)
+    if not roles:
+        return None
+    found = []
+    for h in usable:  # a labelled amount ("راتب أساسي ... 3,000") is specific evidence wherever it ranks
+        for role, e in amounts_by_role(h.chunk.text, h.chunk.page):
+            if role in roles and all(e.value != f[1].value for f in found):
+                unit = next((u for line in h.chunk.text.split("\n") for u in split_sentences(line) if e.text in u), e.context or e.text)
+                found.append((role, e, h, unit.strip()))
+        if found:
+            break  # amounts from the best-ranked passage that has any; do not mix documents
+    if not found:
+        return None  # the normal answer path decides
+    tags: dict[str, str] = {}
+    citations, parts, units = [], [], set()
+    for _, _, h, unit in found[:3]:
+        key = f"{h.chunk.doc_id}:{h.chunk.page}"
+        if key not in tags:
+            tags[key] = f"S{len(tags) + 1}"
+            citations.append(Citation(tags[key], h.chunk.doc_id, h.chunk.filename, h.chunk.page, unit, h.score))
+        if unit not in units:
+            units.add(unit)
+            parts.append(f"{unit} [{tags[key]}]")
+    sig = {"field": "pay:" + ",".join(sorted({f[0] for f in found})), "cosine": round(conf, 4), "values": len(found)}
+    return Answer(question, " ".join(parts), True, "field", conf, citations, hits, warnings, rq, reranked, signals=sig)
+
+
 def _lang(q: str) -> str:
     return "ar" if detect_language(q) in ("ar", "mixed") else "en"
 
@@ -265,6 +295,10 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
     ftype = field_type(question)
     if ftype:
         return _field_answer(question, lang, ftype, usable, hits, conf, warnings, rq, reranked, unknown, thr)
+    # Pay questions (basic salary, allowances, total salary, contract value): an amount whose own label
+    # matches, so a monthly salary is never given as a contract value and vice versa.
+    if not unknown and (pay := _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked)):
+        return pay
     # A year or amount the question depends on that no usable passage contains: the answer is not there.
     if not follow_up and (missing := missing_numbers(question, [h.chunk.text for h in usable])):
         return decline(cosine=conf, number_missing=", ".join(missing))

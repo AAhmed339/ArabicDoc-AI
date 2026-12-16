@@ -105,7 +105,8 @@ def strip_prefix(tok: str) -> str:
 
 def tokenize(text: str, normalize: bool = True, remove_stopwords: bool = True) -> list[str]:
     if normalize:
-        text = normalize_arabic(text.lower())
+        # Tanween alef ("راتباً أساسياً") is a case ending, not part of the word: "راتب أساسي".
+        text = normalize_arabic(re.sub(r"(?<=\w)(?:اً|ًا)(?!\w)", "", text.lower()))
     else:
         text = text.lower()
     toks = TOKEN_RE.findall(text)

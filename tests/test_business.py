@@ -164,3 +164,39 @@ def test_agent_conflict_and_trace(lib):
 def test_same_subject_overlap():
     assert agent._same_subject("قيمة العقد الإجمالية 2,500,000 ريال.", "قيمة العقد الإجمالية 2,650,000 ريال شاملة الضريبة.")
     assert not agent._same_subject("قيمة العقد الإجمالية 2,500,000 ريال.", "يدفع الطرف الأول دفعة مقدمة 600,000 ريال.")
+
+
+def test_employment_contract_pay_parties_and_end_date():
+    """The monthly salary is not the contract value; both parties; end date computed and marked as such."""
+    r = analyse_contract(load_path(S / "employment_contract_ar.docx"))
+    assert r.kind == "employment" and r.total_value is None
+    roles = {c["role"]: c["value"] for c in r.compensation}
+    assert roles["basic_salary"].startswith("3,000") and roles["housing_allowance"].startswith("750")
+    assert roles["transport_allowance"].startswith("300") and roles["total_salary"].startswith("4,050")
+    assert [p["position"] for p in r.party_roles] == [1, 2]
+    assert "نسيم الشرق" in r.party_roles[0]["name"] and "فهد" in r.party_roles[1]["name"]
+    assert (r.start, r.end, r.end_computed) == ("2025-03-01", "2026-02-28", True)
+    assert {"probation", "annual_leave", "working_hours"} <= {t["term"] for t in r.terms}
+    assert any(f.severity == "high" for f in r.flags)  # termination without notice
+
+
+def test_pay_checks_and_computed_end():
+    from arabicdoc.contracts import _pay_checks, computed_end, pay_question
+
+    assert computed_end("2025-01-31", "1 month") == "2025-02-27"
+    assert computed_end("2025-03-01", "90 days") == "2025-05-29"
+    assert pay_question("كم الراتب الأساسي؟") == {"basic_salary"} and pay_question("ما قيمة العقد؟") is None
+    bad = [{"role": "basic_salary", "value": "3,000.00 SAR", "page": 1}, {"role": "housing_allowance", "value": "750.00 SAR", "page": 1},
+           {"role": "total_salary", "value": "4,500.00 SAR", "page": 1}]
+    assert [c["item"] for c in _pay_checks(bad)] == ["total_salary"]
+
+
+# English questions over the Arabic contract need the multilingual embedder (checked with it, not in CI's hashing setup).
+@pytest.mark.parametrize("q,needle", [("كم الراتب الأساسي في عقد العمل؟", "3,000"),
+                                      ("كم بدل السكن؟", "750"), ("كم إجمالي الراتب الشهري؟", "4,050")])
+def test_chat_answers_pay_questions(lib, q, needle):
+    for f in ("employment_contract_ar.docx", "contract_v1.docx", "project_budget.xlsx"):
+        lib.add_file(f, (S / f).read_bytes())
+    res = agent.run(lib, q, use_llm=False)
+    assert res.answer.answered and needle in res.answer.text
+    assert res.answer.citations[0].filename == "employment_contract_ar.docx"

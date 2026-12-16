@@ -610,17 +610,53 @@ def page_contract() -> None:
     did = st.selectbox(L("العقد", "Contract"), ranked(names, CONTRACT_HINT), format_func=names.get)
     with st.spinner("..."):
         r = lib().contract(did)
+    pay = {c["role"]: c for c in reversed(r.compensation)}  # first stated amount of each role
     cols = st.columns(4)
-    kpi(cols[0], r.total_value or "—", L("قيمة العقد", "Contract value"))
+    if r.total_value or "basic_salary" not in pay:
+        kpi(cols[0], r.total_value or "—", L("قيمة العقد", "Contract value"))
+    else:  # an employment contract: the monthly salary is not a contract value
+        kpi(cols[0], pay["basic_salary"]["value"], L("الراتب الأساسي الشهري", "Basic monthly salary"))
     kpi(cols[1], duration_label(r.duration), L("المدة", "Term"))
-    kpi(cols[2], f"{r.start or '—'} → {r.end or '—'}", L("البداية والنهاية", "Start → end"))
+    end = (r.end or "—") + (L(" (محسوب)", " (computed)") if r.end_computed else "")
+    kpi(cols[2], f"{r.start or '—'} → {end}", L("البداية والنهاية", "Start → end"))
     kpi(cols[3], sum(f.severity == "high" for f in r.flags), L("تنبيهات عالية الخطورة", "High-severity flags"))
-    st.markdown(f"**{L('الأطراف', 'Parties')}:** " + (" · ".join(esc(p) for p in r.parties) or "—"), unsafe_allow_html=True)
-    t1, t2, t3, t4 = st.tabs([L("التنبيهات", "Flags"), L("الالتزامات والحقوق", "Obligations & rights"),
-                              L("البنود", "Clauses"), L("التناقضات", "Contradictions")])
+    if r.end_computed:
+        st.caption(L("تاريخ الانتهاء غير مكتوب في العقد؛ حُسب من تاريخ البداية + المدة (ناقص يوم). راجعه.",
+                     "The end date is not written in the contract; it was computed as start + term (minus one day). Check it."))
+    pos = {1: L("الطرف الأول", "First party"), 2: L("الطرف الثاني", "Second party"), 3: L("الطرف الثالث", "Third party")}
+    if r.party_roles:
+        for p in r.party_roles:
+            role = f" ({esc(p['role'])})" if p["role"] else ""
+            st.markdown(f"**{pos.get(p['position'], '')}{role}:** <span dir='auto'>{esc(p['name'])}</span>", unsafe_allow_html=True)
+        if len(r.party_roles) < 2:
+            st.warning(L("لم يُعثر إلا على طرف واحد بصيغة واضحة؛ راجع ديباجة العقد.", "Only one party was found in a clear form; check the preamble."))
+    else:
+        st.markdown(f"**{L('الأطراف', 'Parties')}:** " + (" · ".join(esc(p) for p in r.parties) or "—"), unsafe_allow_html=True)
+    t1, t5, t2, t3, t4 = st.tabs([L("التنبيهات", "Flags"), L("الأجر والشروط", "Pay & terms"), L("الالتزامات والحقوق", "Obligations & rights"),
+                                  L("البنود", "Clauses"), L("التناقضات", "Contradictions")])
+    with t5:
+        role_l = {"basic_salary": L("راتب أساسي", "basic salary"), "housing_allowance": L("بدل سكن", "housing allowance"),
+                  "transport_allowance": L("بدل نقل", "transport allowance"), "other_allowance": L("بدل آخر", "other allowance"),
+                  "total_salary": L("إجمالي الأجر", "total salary"), "salary": L("أجر", "salary"),
+                  "contract_value": L("قيمة العقد", "contract value"), "penalty": L("غرامة", "penalty"),
+                  "payment": L("دفعة", "payment"), "other": L("مبلغ آخر", "other amount")}
+        if r.compensation:
+            st.dataframe(pd.DataFrame([{L("النوع", "type"): role_l.get(c["role"], c["role"]), L("المبلغ", "amount"): c["value"],
+                                        L("صفحة", "page"): c["page"]} for c in r.compensation]), width="stretch", hide_index=True)
+        term_l = {"probation": L("فترة التجربة", "Probation"), "annual_leave": L("الإجازة السنوية", "Annual leave"),
+                  "working_hours": L("ساعات العمل", "Working hours"), "notice": L("الإشعار", "Notice"), "renewal": L("التجديد", "Renewal"),
+                  "termination": L("الإنهاء", "Termination"), "non_compete": L("عدم المنافسة", "Non-compete"),
+                  "confidentiality": L("السرية", "Confidentiality")}
+        for t in r.terms:
+            st.markdown(f"<div class='card'><b>{esc(term_l.get(t['term'], t['term']))}</b> · {L('صفحة', 'page')} {t['page']}"
+                        f"<div dir='auto'>{esc(t['text'])}</div></div>", unsafe_allow_html=True)
+        missing = [term_l[k] for k in ("probation", "annual_leave", "working_hours") if r.kind == "employment" and k not in {t["term"] for t in r.terms}]
+        if missing:
+            st.info(L("لم يُعثر على: ", "Not found: ") + "، ".join(missing))
     with t1:
         if not r.flags:
-            st.success(L("لم تُرصد بنود من قائمة التنبيهات.", "No clauses from the flag list were found."))
+            st.info(L("لم تُرصد بنود من قائمة التنبيهات المحددة. هذا لا يعني أن العقد خالٍ من المخاطر؛ القائمة محدودة وتعتمد على صياغة النص.",
+                      "No clauses from the fixed flag list were found. This does not mean the contract has no risks; the list is limited and depends on wording."))
         order = {"high": 0, "medium": 1, "info": 2}
         for f in sorted(r.flags, key=lambda x: order.get(x.severity, 3)):
             sev = {"high": L("عالية", "high"), "medium": L("متوسطة", "medium"), "info": L("معلومة", "info")}[f.severity]
@@ -641,19 +677,30 @@ def page_contract() -> None:
                 st.markdown(f"<div dir='auto'>{esc(c.text)}</div>", unsafe_allow_html=True)
     with t4:
         if not r.contradictions:
-            st.success(L("لم تُرصد تناقضات في القيم أو المدد.", "No contradictions in values or durations were found."))
+            st.info(L("لم تُرصد تناقضات في القيم أو المدد أو الأجر (فُحصت القيم المذكورة صراحة فقط).",
+                      "No contradictions in values, terms or pay were found (only explicitly stated values are checked)."))
         for c in r.contradictions:
-            st.warning(json.dumps(c, ensure_ascii=False))
+            pages = "، ".join(map(str, c.get("pages") or [])) or "—"
+            st.warning(f"{c['note_ar'] if lang() == 'ar' else c['note_en']}: {' ≠ '.join(map(str, c['values']))} · {L('صفحات', 'pages')} {pages}")
     rep = Report(L("مراجعة عقد", "Contract review") + f" — {names[did]}", lang(),
                  {L("القيمة", "value"): r.total_value or "—", L("المدة", "term"): duration_label(r.duration),
+                  L("البداية والنهاية", "start → end"): end if r.start or r.end else "—",
+                  **({L("الراتب الأساسي", "basic salary"): pay["basic_salary"]["value"]} if "basic_salary" in pay else {}),
                   L("الأطراف", "parties"): "، ".join(r.parties) if lang() == "ar" else ", ".join(r.parties)})
     rep.add(L("تنبيه", "Disclaimer"), [DISCLAIMER[lang()]])
     rep.add(L("التنبيهات", "Flags"), table=[[L("الخطورة", "severity"), L("التنبيه", "flag"), L("الدليل", "evidence"), L("صفحة", "page")]]
-            + [[f.severity, f.title_ar if lang() == "ar" else f.title_en, f.evidence[:200], f.page or "—"] for f in r.flags])
+            + [[f.severity, f.title_ar if lang() == "ar" else f.title_en, f.evidence, f.page or "—"] for f in r.flags])
+    if r.compensation:
+        rep.add(L("الأجر والمبالغ", "Pay and amounts"), table=[[L("النوع", "type"), L("المبلغ", "amount"), L("صفحة", "page")]]
+                + [[role_l.get(c["role"], c["role"]), c["value"], c["page"]] for c in r.compensation])
+    if r.terms:
+        rep.add(L("الشروط", "Terms"), table=[[L("الشرط", "term"), L("النص", "text"), L("صفحة", "page")]]
+                + [[term_l.get(t["term"], t["term"]), t["text"], t["page"]] for t in r.terms])
     rep.add(L("الالتزامات والحقوق", "Obligations & rights"), table=[["kind", "party", "text", "page"]]
-            + [[f.kind, f.party, f.text[:240], f.page] for f in r.findings])
+            + [[f.kind, f.party, f.text, f.page] for f in r.findings])
     if r.contradictions:
-        rep.add(L("التناقضات", "Contradictions"), bullets=[json.dumps(c, ensure_ascii=False) for c in r.contradictions])
+        rep.add(L("التناقضات", "Contradictions"), bullets=[f"{c['note_ar'] if lang() == 'ar' else c['note_en']}: {' ≠ '.join(map(str, c['values']))}"
+                                                           for c in r.contradictions])
     export_buttons(rep, f"con-{did}")
 
 

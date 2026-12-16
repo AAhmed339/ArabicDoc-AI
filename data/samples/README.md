@@ -12,6 +12,7 @@ Built by `scripts/build_samples.py` (public-dataset excerpts) and `scripts/build
 | `injection_demo.txt` | UTF-8 text | Arabic paragraphs about موريتانيا with **two planted prompt-injection lines** | ARCD + 2 synthetic attack sentences written for this project |
 | `contract_v1.docx`, `contract_v2.docx` | Word (RTL) | Two versions of a fictitious Arabic supply contract; v1 has an internal value contradiction, v2 changes value, term, delivery and adds confidentiality | Synthetic, written for this project |
 | `service_agreement_en.docx` | Word | Fictitious English service agreement (Northwind Demo Holdings / Bluepeak Analytics) | Synthetic |
+| `employment_contract_ar.docx` | Word (RTL) | Fictitious Arabic fixed-term employment contract: basic salary, housing and transport allowances, total salary, probation, leave, hours; no written end date (it is computed from start + term) | Synthetic, written for this project |
 | `project_budget.xlsx` | Excel, 2 sheets | Fictitious project costs by region and project progress | Synthetic, generated with a fixed seed |
 | `invoice_scan.jpg` | Image | Fictitious bilingual tax invoice, blurred and rotated to test OCR | Synthetic |
 | `meeting_minutes.pptx` | PowerPoint | Fictitious meeting minutes: decisions, risks, actions with owners and dates | Synthetic |
