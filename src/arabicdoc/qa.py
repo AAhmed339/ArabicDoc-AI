@@ -236,6 +236,27 @@ def _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> A
     return Answer(question, " ".join(parts), True, "field", conf, citations, hits, warnings, rq, reranked, signals=sig)
 
 
+def _term_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> Answer | None:
+    """A contract-term question is answered from the sentence that states the term of the contract
+    itself, with its duration value as written, from the best-ranked passage that has one. A probation
+    period or a notice period in another sentence is not the contract term."""
+    from .contracts import term_question, term_sentence
+    from .extract import extract_entities
+
+    if not term_question(question):
+        return None
+    for h in usable:
+        for line in h.chunk.text.split("\n"):
+            for unit in split_sentences(line):
+                if term_sentence(unit) and any(e.type == "DURATION" for e in extract_entities(unit, h.chunk.page)):
+                    unit = unit.strip()
+                    cit = Citation("S1", h.chunk.doc_id, h.chunk.filename, h.chunk.page, unit, h.score)
+                    sig = {"field": "term", "cosine": round(conf, 4)}
+                    return Answer(question, f"{unit} [S1]", True, "field", conf, [cit], hits, warnings, rq, reranked,
+                                  signals=sig)
+    return None  # the normal answer path decides
+
+
 def _lang(q: str) -> str:
     return "ar" if detect_language(q) in ("ar", "mixed") else "en"
 
@@ -299,6 +320,8 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
     # matches, so a monthly salary is never given as a contract value and vice versa.
     if not unknown and (pay := _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked)):
         return pay
+    if not unknown and (term := _term_answer(question, lang, usable, hits, conf, warnings, rq, reranked)):
+        return term
     # A year or amount the question depends on that no usable passage contains: the answer is not there.
     if not follow_up and (missing := missing_numbers(question, [h.chunk.text for h in usable])):
         return decline(cosine=conf, number_missing=", ".join(missing))

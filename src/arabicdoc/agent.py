@@ -158,7 +158,15 @@ def _conflicts_for(cited, answer, embedder, min_sim: float) -> list[dict]:
                 continue
             seen.add(s.strip())
             vals = {(e.type, e.value) for e in extract_entities(s) if e.type in c_types}
-            if vals and not vals & c_vals and _same_subject(cited.quote, s):
+            # Compare per kind of value: two versions that share a start date but state different
+            # durations still conflict ("(12) شهراً تبدأ من 1 يناير" vs "(18) شهراً تبدأ من 1 يناير").
+            differ = set()
+            for t in {t for t, _ in vals}:
+                mine, theirs = {v for t2, v in c_vals if t2 == t}, {v for t2, v in vals if t2 == t}
+                if theirs.isdisjoint(mine):
+                    differ |= {(t, v) for v in theirs}
+            if differ and _same_subject(cited.quote, s):
+                vals = differ
                 # Different kinds of amount (basic salary vs housing allowance) are not a conflict.
                 o_roles = roles(s)
                 if c_roles and o_roles and not c_roles & o_roles:

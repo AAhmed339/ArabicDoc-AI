@@ -241,3 +241,28 @@ def test_salary_and_allowance_are_not_a_conflict(lib):
     lib.add_file("employment_contract_ar.docx", (S / "employment_contract_ar.docx").read_bytes())
     res = agent.run(lib, "كم الراتب الأساسي في عقد العمل؟", use_llm=False)
     assert res.answer.answered and not res.conflicts
+
+
+def test_contract_term_question_cites_the_term_not_probation(lib):
+    from arabicdoc.contracts import term_question, term_sentence
+
+    assert term_question("كم مدة عقد العمل؟") and term_question("ما مدة العقد مع شركة رواسي؟")
+    assert term_question("How long does the agreement run?")
+    assert not term_question("ما مدة فترة التجربة؟") and not term_question("What is the notice period?")
+    assert term_sentence("مدة هذا العقد (12) شهراً تبدأ من تاريخ 1 يناير 2025.")
+    assert not term_sentence("يخضع الموظف لفترة تجربة مدتها 90 يوماً.")
+    lib.add_file("employment_contract_ar.docx", (S / "employment_contract_ar.docx").read_bytes())
+    res = agent.run(lib, "كم مدة عقد العمل؟", use_llm=False)
+    assert res.answer.answered and "سنة واحدة" in res.answer.text and "تجربة" not in res.answer.text
+
+
+def test_versions_with_the_same_start_date_but_different_terms_conflict(lib):
+    lib.add_file("contract_v1.docx", (S / "contract_v1.docx").read_bytes())
+    lib.add_file("contract_v2.docx", (S / "contract_v2.docx").read_bytes())
+    res = agent.run(lib, "ما مدة العقد مع شركة رواسي؟", use_llm=False)
+    assert res.answer.answered
+    stated = {"12", "18"} - {res.answer.text.split("(")[1].split(")")[0]}
+    # The CI hashing embedder scores these two sentences 0.78 (the real E5 model: 0.96, above the 0.8
+    # threshold), so the conflict check is called directly with a lower similarity bar.
+    found = agent._conflicts_for(res.answer.citations[0], res.answer, lib.embedder, 0.5)
+    assert any(f"({v})" in c["other"] for c in found for v in stated)

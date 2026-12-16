@@ -386,6 +386,27 @@ def pay_question(question: str) -> set[str] | None:
     return _ASKED.get(role)
 
 
+# A question about how long the contract itself runs (not probation, notice or a payment deadline).
+_TERM_Q = re.compile(r"مد[ةه]\s+(?:هذا\s+)?(?:ال)?(?:عقد|اتفاقي[ةه])"
+                     r"|\b(?:term|duration|length)\s+of\s+(?:the\s+|this\s+)?(?:agreement|contract)"
+                     r"|\bcontract\s+(?:term|duration)\b|\bhow\s+long\s+(?:does|will|is)\b", re.I)
+_NOT_TERM_Q = re.compile(r"تجرب|إشعار|اشعار|إنذار|سداد|دفع|تسليم|ضمان|probation|notice|payment|deliver|warranty", re.I)
+# A sentence that states the term of the contract itself.
+_TERM_SENT = re.compile(r"مد[ةه]\s+(?:هذا\s+)?(?:ال)?(?:عقد|اتفاقي[ةه])|(?:العقد|الاتفاقي[ةه])\s+(?:لمد[ةه]|ساري)"
+                        r"|\b(?:term\s+of\s+(?:this\s+|the\s+)?(?:agreement|contract))\b"
+                        r"|\b(?:agreement|contract)\s+(?:shall\s+)?(?:runs?|lasts?|remains?\s+in\s+force|is\s+valid)\s+for\b", re.I)
+
+
+def term_question(question: str) -> bool:
+    """True for "ما مدة العقد؟" / "how long does the agreement run?"; False for probation, notice etc."""
+    return bool(_TERM_Q.search(question)) and not _NOT_TERM_Q.search(question)
+
+
+def term_sentence(sentence: str) -> bool:
+    """True if the sentence states how long the contract itself runs ("مدة هذا العقد (12) شهراً ...")."""
+    return bool(_TERM_SENT.search(sentence)) and not re.search(r"تجرب|probation", sentence, re.I)
+
+
 _DUR_RX = re.compile(r"^(\d+)\s+(day|week|month|year)s?$")
 
 
