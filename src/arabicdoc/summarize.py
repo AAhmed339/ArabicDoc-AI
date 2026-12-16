@@ -38,7 +38,9 @@ def mmr(vectors: np.ndarray, target: np.ndarray, n: int, lam: float = 0.7) -> li
     return chosen
 
 
-def summarize(doc: Document, embedder, n_sentences: int = 5, max_candidates: int = 400) -> list[SummaryLine]:
+def summarize(doc: Document, embedder, n_sentences: int = 5, max_candidates: int = 400,
+              ranked: bool = False) -> list[SummaryLine]:
+    """``ranked=True``: most representative first (MMR order) instead of document order."""
     sents = [(s, p.number) for p in doc.pages for s in page_units(p.text, by_line(doc, p))
              if 30 <= len(s) <= 500 and " | " not in s and not scan_text(s).flagged]
     if not sents:
@@ -49,5 +51,7 @@ def summarize(doc: Document, embedder, n_sentences: int = 5, max_candidates: int
     V = embedder.embed_passages([s for s, _ in sents])
     centroid = V.mean(axis=0)
     centroid /= np.linalg.norm(centroid) or 1.0
-    idx = sorted(mmr(V, centroid, min(n_sentences, len(sents))))
+    idx = mmr(V, centroid, min(n_sentences, len(sents)))
+    if not ranked:
+        idx = sorted(idx)
     return [SummaryLine(sents[i][0], sents[i][1]) for i in idx]

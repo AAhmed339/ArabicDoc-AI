@@ -214,3 +214,14 @@ def test_compare_ignores_formatting_and_flags_unrelated(v1):
     cmp = compare_documents(v1, v2)
     assert cmp.relatedness >= RELATED_MIN
     assert any("2,400,000" in s and "2,650,000" in s for s in cmp.summary("en"))
+
+
+def test_brief_has_no_repeated_sentences():
+    from collections import Counter
+
+    from arabicdoc.brief import build_brief
+    from arabicdoc.embeddings import get_embedder
+
+    for f in ("meeting_minutes.pptx", "contract_v1.docx"):
+        b = build_brief(load_path(S / f), get_embedder("hashing"))
+        assert max(Counter(i.text.strip() for i in b.items).values()) == 1, f

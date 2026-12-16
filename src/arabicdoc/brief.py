@@ -109,13 +109,12 @@ def _sentences(doc: Document) -> list[tuple[str, int]]:
 def build_brief(doc: Document, embedder, level: str = "detailed") -> Brief:
     n = LEVELS.get(level, 8)
     brief = Brief(doc.doc_id, doc.filename, level)
-    for line in summarize(doc, embedder, n_sentences=n):
-        brief.items.append(BriefItem("summary", line.text, line.page))
+    candidates = summarize(doc, embedder, n_sentences=2 * n, ranked=True)  # extra lines for de-duplication
     # Recommendation cues are checked first: "يفضل اعتماد ..." recommends, it does not decide.
     kinds = ["recommendation", "decision", "risk", "action"]
     per_kind = {"quick": 2, "detailed": 6, "executive": 4}.get(level, 6)
     counts = dict.fromkeys(kinds, 0)
-    seen: set[str] = set()  # a key point may also be listed as a decision/risk/action
+    seen: set[str] = set()
     for sent, page in _sentences(doc):
         for kind in kinds:  # a sentence goes to the first matching kind only
             if counts[kind] >= per_kind:
@@ -133,6 +132,20 @@ def build_brief(doc: Document, embedder, level: str = "detailed") -> Brief:
             counts[kind] += 1
             seen.add(sent)
             break
+    # A sentence appears once: in its specific section (decision, risk, ...) rather than also as a key point.
+    def _k(t: str) -> str:
+        return " ".join(normalize_arabic(t).split())
+
+    taken = {_k(i.text) for i in brief.items}
+    summary, used = [], set()
+    for line in candidates:
+        k = _k(line.text)
+        if k not in taken and k not in used:
+            summary.append(BriefItem("summary", line.text, line.page))
+            used.add(k)
+    order = {(p.number, u): k for k, (p, u) in enumerate((p, u) for p in doc.pages for u in page_units(p.text, by_line(doc, p)))}
+    summary = sorted(summary[:n], key=lambda i: order.get((i.page, i.text), 10**9))  # document order
+    brief.items = summary + brief.items
     if level == "quick":
         brief.items = [i for i in brief.items if i.kind in ("summary", "decision", "action")]
     brief.facts = {"pages": len(doc.pages), "chars": doc.n_chars, "language": doc.language,
