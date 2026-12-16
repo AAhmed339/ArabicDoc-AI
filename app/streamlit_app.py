@@ -227,13 +227,19 @@ def page_home() -> None:
     feats = [
         ("chat", "💬", L("محادثة موثقة", "Grounded chat"), L("إجابات مقتبسة من النص مع الملف والصفحة، وأسئلة متابعة، وتنبيه عند تعارض المصادر، وامتناع عند غياب الدليل.", "Answers quoted from the text with file and page, follow-ups, conflict alerts, and abstention when evidence is missing.")),
         ("extract", "🧾", L("استخراج ومراجعة", "Extract & review"), L("تواريخ هجرية وميلادية، مبالغ، آيبان، رقم ضريبي، سجل تجاري، جهات وأشخاص؛ مع جدول قابل للتعديل قبل التصدير.", "Hijri/Gregorian dates, amounts, IBANs, VAT and CR numbers, organisations and people, in an editable table before export.")),
-        ("contract", "⚖️", L("مراجعة العقود", "Contract review"), L("الأطراف والمدة والقيمة والالتزامات والمواعيد، مع تنبيهات بالبنود عالية المخاطر والبنود الناقصة والتناقضات.", "Parties, term, value, obligations and deadlines, with alerts for risky, missing and contradictory clauses.")),
+        ("contract", "⚖️", L("مراجعة العقود", "Contract review"), L("الأطراف والمدة والقيمة أو الراتب والبدلات والالتزامات والمواعيد، مع تنبيهات بالبنود عالية المخاطر والبنود الناقصة والتناقضات.", "Parties, term, value or salary and allowances, obligations and deadlines, with alerts for risky, missing and contradictory clauses.")),
         ("compare", "🔀", L("مقارنة الإصدارات", "Version comparison"), L("البنود المضافة والمحذوفة والمعدلة، وتغير المبالغ والمدد والتواريخ جنباً إلى جنب.", "Added, removed and modified clauses, with changed amounts, durations and dates side by side.")),
         ("data", "📊", L("تحليل الجداول", "Table analysis"), L("أسئلة بالعربية أو الإنجليزية على Excel وCSV، تُحسب بـ pandas وتُتحقق بـ DuckDB مع عرض الكود.", "Arabic or English questions on Excel/CSV, computed with pandas and cross-checked with DuckDB, code shown.")),
         ("brief", "🧭", L("ملخصات تنفيذية", "Executive briefs"), L("أبرز النقاط والقرارات والتوصيات والمخاطر والإجراءات، كل سطر بصفحته.", "Key points, decisions, recommendations, risks and action items, each with its page.")),
         ("translate", "🌐", L("ترجمة محلية", "Local translation"), L("عربي ↔ إنجليزي بنموذج MarianMT يعمل على الخادم، والنص الأصلي بجانب الترجمة.", "Arabic ↔ English with an on-server MarianMT model, original next to the translation.")),
         ("reports", "📄", L("تقارير جاهزة", "Ready reports"), L("تصدير PDF وWord وExcel وJSON بالعربية من اليمين لليسار.", "Export PDF, Word, Excel and JSON, Arabic laid out right-to-left.")),
+        ("graph", "🕸️", L("خريطة المعرفة", "Knowledge map"), L("الجهات والأشخاص والمبالغ المشتركة بين المستندات، مع نوع كل رابط ومصدره.", "Organisations, people and amounts shared across documents, with each link's type and source.")),
+        ("research", "🎓", L("مساعد البحث", "Research assistant"), L("أقسام الورقة ومراجعها ومصفوفة مقارنة بين الأوراق باقتباسات وصفحات.", "Paper sections, references and a comparison matrix of quotes with pages.")),
+        ("privacy", "🔒", L("الخصوصية", "Privacy"), L("إخفاء البيانات الشخصية، وحذف كل بيانات الجلسة بضغطة، وشرح أين تتم المعالجة.", "Personal-data masking, one-click deletion of session data, and where processing happens.")),
+        ("eval", "📈", L("التقييم", "Evaluation"), L("نتائج حقيقية بأحجام العينات، وتقرير قابل للتنزيل.", "Real results with sample sizes and a downloadable report.")),
     ]
+    st.caption(L("ابدأ في ثلاث خطوات: ١) حمّل المستندات التجريبية أو ارفع ملفاتك ٢) اسأل في المحادثة ٣) افتح الأقسام المتخصصة وصدّر النتائج.",
+                 "Start in three steps: 1) load the samples or upload your files 2) ask in Chat 3) open the specialised sections and export."))
     cols = st.columns(2)
     for i, (key, icon, title, desc) in enumerate(feats):
         with cols[i % 2]:
@@ -848,7 +854,12 @@ def page_data() -> None:
     kpi(cols[0], f"{prof['rows']:,}", L("صفوف", "rows"))
     kpi(cols[1], prof["columns"], L("أعمدة", "columns"))
     kpi(cols[2], f"{prof['completeness_pct']}%", L("اكتمال", "complete"))
-    kpi(cols[3], prof["quality_score"], L("جودة البيانات /100", "data quality /100"))
+    kpi(cols[3], prof["quality_score"], L("مؤشر الجودة /100", "quality index /100"))
+    outl = sum(c.get("outliers_iqr", 0) for c in prof["column_profiles"])
+    st.caption(L(f"مؤشر الجودة = 70% اكتمال الخلايا + 30% عدم تكرار الصفوف. الصفوف المكررة: {prof['duplicate_rows']:,}، القيم الشاذة (IQR): {outl:,}. "
+                 "اكتمال 100% لا يعني أن البيانات صحيحة: المؤشر لا يفحص الأخطاء المنطقية أو الإملائية أو صحة القيم.",
+                 f"Quality index = 70% cell completeness + 30% non-duplicate rows. Duplicate rows: {prof['duplicate_rows']:,}; outliers (IQR): {outl:,}. "
+                 "100% completeness does not mean the data are correct: the index does not check logical errors, spelling or whether values are true."))
     with st.expander(L("البيانات وملف الأعمدة", "Data and column profile")):
         st.dataframe(df.head(200), width="stretch")
         st.dataframe(pd.DataFrame(prof["column_profiles"]).astype(str).replace({"None": "", "nan": ""}),
@@ -1175,10 +1186,88 @@ def page_eval() -> None:
                              f"{x['hybrid_subset']['mrr@10']:.3f} إلى {x['rerank']['mrr@10']:.3f}.",
                              f"{ds.upper()}: cross-encoder reranking on the first {x['rerank_n']} questions moved MRR@10 from "
                              f"{x['hybrid_subset']['mrr@10']:.3f} to {x['rerank']['mrr@10']:.3f}."))
+    st.markdown(f"#### {L('المقاييس لكل مهمة مع حجم العينة', 'Per-task metrics with sample sizes')}")
+    run = m.get("meta", {}).get("date", "?")
+    st.caption(L(f"تاريخ تشغيل التقييم: {run}. التعديلات اللاحقة لهذا التاريخ لا تنعكس في هذه الأرقام حتى يُعاد التشغيل.",
+                 f"Evaluation run: {run}. Changes made after this date are not reflected in these numbers until it is re-run."))
+    st.dataframe(pd.DataFrame(task_metrics(m, lang())), width="stretch", hide_index=True)
+    st.caption(L("جودة الاسترجاع (MRR@10، وجود المقطع الصحيح ضمن السياق) تقيس هل وُجد المقطع الصحيح؛ صحة الإجابة تقيس هل الجملة المعروضة تحتوي الإجابة. "
+                 "قد يكون الاسترجاع صحيحاً والإجابة خاطئة. الدقة/الاستدعاء/F1 لقرار الإجابة تُحسب من نتائج التقييم المحفوظة: الإيجابي = سؤال له إجابة في المستندات. "
+                 "لا تُعرض مقاييس EM/F1 على مستوى الكلمات لأسئلة المستندات لأن الإجابة جملة كاملة من المستند وليست مقطعاً قصيراً.",
+                 "Retrieval quality (MRR@10, gold passage in context) measures whether the right passage was found; answer correctness measures whether the shown "
+                 "sentence contains the answer. Retrieval can be right while the answer is wrong. Precision/recall/F1 of the answer decision are computed from the "
+                 "stored evaluation results: positive = a question answerable from the documents. Token-level EM/F1 is not reported for document questions because "
+                 "the answer is a whole sentence from the document, not a short span."))
     path = REPORTS_DIR / "evaluation.md"
     if path.exists():
+        report_md = path.read_text(encoding="utf-8")
+        c1, c2 = st.columns(2)
+        c1.download_button(L("⬇ تقرير التقييم (Markdown)", "⬇ Evaluation report (Markdown)"), report_md.encode("utf-8"),
+                           "arabicdoc_evaluation-report.md", "text/markdown", width="stretch")
+        c2.download_button(L("⬇ النتائج الخام (JSON)", "⬇ Raw results (JSON)"), json.dumps(m, ensure_ascii=False, indent=1).encode("utf-8"),
+                           "arabicdoc_evaluation-metrics.json", "application/json", width="stretch")
         with st.expander(L("التقرير الكامل", "Full report")):
-            st.markdown(path.read_text(encoding="utf-8"))
+            st.markdown(report_md)
+
+
+def task_metrics(m: dict, lg: str = "en") -> list[dict]:
+    """Rows (task, metric, value, n, data) read from metrics.json; nothing is estimated here."""
+    ar = lg == "ar"
+    rows = []
+
+    def add(task, metric, value, n, data):
+        if value is not None:
+            rows.append({L("المهمة", "task"): task, L("المقياس", "metric"): metric,
+                         L("القيمة", "value"): (f"{value:.1f}" if value > 1.5 else f"{value:.3f}") if isinstance(value, float) else str(value),
+                         L("العينة", "n"): n, L("البيانات", "data"): data})
+
+    ab = m.get("abstention_v21", {})
+    for lang_key, name in (("ar", "ARCD"), ("en", "SQuAD")):
+        x = ab.get(lang_key, {}).get("v21_sentence")
+        n = ab.get(lang_key, {}).get("n_test", {})
+        if x and n:
+            tp = x["answers_answerable"] * n["answerable"]
+            fp = (1 - x["declines_hard"]) * n["hard"]
+            p = tp / (tp + fp) if tp + fp else 0.0
+            r = x["answers_answerable"]
+            task = ("قرار الإجابة (الوضع الصارم)" if ar else "Answer decision (strict)") + f" · {name}"
+            data = f"{n['answerable']} answerable + {n['hard']} hard unanswerable"
+            add(task, "Precision", p, n["answerable"] + n["hard"], data)
+            add(task, "Recall", r, n["answerable"], data)
+            add(task, "F1", 2 * p * r / (p + r) if p + r else 0.0, n["answerable"] + n["hard"], data)
+            add(task, L("إجابة صحيحة", "correct answer"), x["correct_and_answered"], n["answerable"], data)
+    for ds in ("arcd", "squad"):
+        x = m.get("answers", {}).get("v2", {}).get(ds)
+        if x:
+            add(L("الإجابة", "Answers") + f" · {ds.upper()}", L("الإجابة تحتوي الصحيح", "answer contains gold"), x["answer_contains_gold"], x["n"], ds.upper())
+            add(L("الاسترجاع", "Retrieval") + f" · {ds.upper()}", L("المقطع الصحيح ضمن السياق", "gold passage in context"),
+                x["gold_in_retrieved_context"], x["n"], ds.upper())
+        rr = m.get("retrieval", {}).get(ds, {})
+        if "rerank" in rr:
+            add(L("الاسترجاع", "Retrieval") + f" · {ds.upper()}", "MRR@10 (rerank)", rr["rerank"]["mrr@10"], rr.get("rerank_n"), ds.upper())
+    e = m.get("entities", {})
+    if e:
+        for k in ("precision", "recall", "f1"):
+            add(L("الاستخراج", "Extraction"), k.capitalize() if k != "f1" else "F1", e["overall"][k], e["n_texts"], e.get("set", ""))
+    t = m.get("tables", {})
+    if t:
+        add(L("الجداول", "Tables"), "Exact match", t["exact_match"], t["n"], t.get("set", ""))
+    c = m.get("comparison", {})
+    if c:
+        for k, v in c.get("recall", {}).items():
+            add(L("المقارنة", "Comparison"), f"Recall ({k})", v, c["n_variants"], c.get("set", ""))
+    tr = m.get("translation", {})
+    for pair in ("ar-en", "en-ar"):
+        if pair in tr:
+            add(L("الترجمة", "Translation") + f" · {pair}", "chrF", tr[pair]["chrf"], 200, tr.get("dataset", ""))
+    for f, o in m.get("ocr", {}).items():
+        add("OCR", f"CER · {f}", o["cer"], f"{o['pages']} p.", f)
+    for key, name in (("business_qa", L("أسئلة أعمال", "Business QA")), ("heldout_qa", L("أسئلة محجوزة", "Held-out QA")),
+                      ("router", L("توجيه الأسئلة", "Router"))):
+        x = m.get(key)
+        if x:
+            add(name, "Accuracy", x["accuracy"], x["n"], x.get("set", ""))
+    return rows
 
 
 VIEWS = {"home": page_home, "library": page_library, "chat": page_chat, "brief": page_brief, "extract": page_extract,
