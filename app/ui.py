@@ -36,7 +36,8 @@ def css() -> None:
     v = {
         "card": "#17222d" if dark else "#FFFFFF",
         "border": "#2b3a48" if dark else "#E3DCCB",
-        "muted": "#9AA6B2" if dark else "#5B6571",
+        "muted": "#B3BEC9" if dark else "#4F5965",  # >= 4.5:1 on the card colour (WCAG AA)
+        "emt": "#4FD1B0" if dark else EMERALD,  # petrol green for text and numbers, readable on dark cards
         "soft": "#1f2c38" if dark else SAND,
         "text": "#E8E4DA" if dark else INK,
         "hero1": "#0f1922" if dark else INK,
@@ -47,10 +48,16 @@ def css() -> None:
     d, a, b = ("rtl", "right", "left") if rtl else ("ltr", "left", "right")
     st.markdown(f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Amiri:wght@700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
 :root {{ --card:{v['card']}; --border:{v['border']}; --muted:{v['muted']}; --soft:{v['soft']}; --text:{v['text']};
-  --em:{EMERALD}; --sf:{SAFFRON}; --red:{RED}; --mark:{v['mark']}; --ok:{v['ok']}; --warn:{v['warn']}; }}
-html, body, .stMarkdown, button, input, textarea, [data-testid="stSidebar"] {{ font-family: 'IBM Plex Sans Arabic', 'Segoe UI', sans-serif; }}
+  --em:{EMERALD}; --emt:{v['emt']}; --sf:{SAFFRON}; --red:{RED}; --mark:{v['mark']}; --ok:{v['ok']}; --warn:{v['warn']}; }}
+/* Latin text in Inter, Arabic in IBM Plex Sans Arabic (Inter has no Arabic glyphs, so the browser falls back per character). */
+html, body, .stMarkdown, button, input, textarea, select, [data-testid="stSidebar"], [data-testid="stMetricValue"]
+  {{ font-family: 'Inter', 'IBM Plex Sans Arabic', 'Tajawal', 'Segoe UI', Tahoma, sans-serif; }}
+.stMarkdown p, .stMarkdown li {{ line-height: 1.8; }}
+[dir="auto"], .viewer, .answer, .cite, .card div {{ unicode-bidi: plaintext; }}
+.stButton > button, .stDownloadButton > button, [data-testid="stFormSubmitButton"] > button
+  {{ border-radius: 10px; min-height: 2.6rem; font-weight: 500; }}
 [data-testid="stMainBlockContainer"], [data-testid="stSidebarContent"], [data-testid="stChatInput"] textarea
   {{ direction: {d}; text-align: {a}; }}
 [data-testid="stMainBlockContainer"] {{ padding-top: 3.8rem; max-width: 1280px; overflow-x: hidden; }}
@@ -66,7 +73,7 @@ html, body, .stMarkdown, button, input, textarea, [data-testid="stSidebar"] {{ f
 [data-testid="stSidebar"] div[aria-label="nav"] label:has(input:focus-visible) {{ outline: 2px solid var(--sf); }}
 .hero {{ background: linear-gradient(120deg, {v['hero1']} 0%, #24384a 62%, {EMERALD} 140%); color: {PARCH};
   border-radius: 18px; padding: 26px 28px; margin-bottom: 16px; border-bottom: 4px solid {SAFFRON}; }}
-.hero h1 {{ font-family: 'Amiri','IBM Plex Sans Arabic',serif; color: {PARCH}; font-size: clamp(1.5rem, 4vw, 2.2rem); margin: 0 0 6px; padding: 0; }}
+.hero h1 {{ font-family: 'Inter','IBM Plex Sans Arabic',sans-serif; font-weight: 700; color: {PARCH}; font-size: clamp(1.5rem, 4vw, 2.1rem); margin: 0 0 6px; padding: 0; }}
 .hero p {{ margin: 0; opacity: .93; font-size: 1.02rem; line-height: 1.8; }}
 .hero .mark {{ color: {SAFFRON}; }}
 .ph {{ display:flex; align-items:center; gap:10px; margin: 0 0 6px; }}
@@ -79,7 +86,7 @@ html, body, .stMarkdown, button, input, textarea, [data-testid="stSidebar"] {{ f
 .grid {{ display:grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }}
 .pill {{ display:inline-block; background: var(--soft); border-radius:999px; padding:1px 9px; margin:2px; font-size:.75rem; color: var(--text); }}
 .pill.warn {{ background: var(--warn); color: {RED}; }}
-.pill.ok {{ background: var(--ok); color: var(--em); }}
+.pill.ok {{ background: var(--ok); color: var(--emt); }}
 .pill.sev-high {{ background: {RED}; color:#fff; }} .pill.sev-medium {{ background:{SAFFRON}; color:#fff; }} .pill.sev-info {{ background:#4C7BB5; color:#fff; }}
 .cite {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin: 6px 0; color: var(--text); }}
 .cite .tag {{ background: {SAFFRON}; color:#fff; border-radius:6px; padding:0 7px; font-weight:700; margin-inline-end:6px; }}
@@ -87,8 +94,9 @@ html, body, .stMarkdown, button, input, textarea, [data-testid="stSidebar"] {{ f
 .answer {{ font-size: 1.05rem; line-height: 1.95; }}
 .answer sup {{ color: {SAFFRON}; font-weight: 700; }}
 .kpi {{ background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; text-align: center; }}
-.kpi .v {{ font-size: clamp(1.2rem, 3vw, 1.7rem); font-weight: 700; color: var(--em); }}
-.kpi .l {{ font-size: .8rem; color: var(--muted); }}
+.kpi .v {{ font-size: clamp(1.15rem, 2.6vw, 1.6rem); font-weight: 700; color: var(--emt); font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere; line-height: 1.3; }}
+.kpi .l {{ font-size: .82rem; color: var(--muted); margin-top: 2px; }}
 .viewer {{ background: var(--card); border:1px solid var(--border); border-radius: 12px; padding: 12px 14px; max-height: 70vh; overflow-y: auto;
   line-height: 1.9; white-space: pre-wrap; color: var(--text); }}
 mark {{ background: var(--mark); color: inherit; padding: 0 2px; border-radius: 3px; }}
@@ -99,6 +107,7 @@ table.cmp del {{ background: var(--warn); text-decoration: line-through; }} tabl
 .trace {{ font-size:.82rem; color: var(--muted); border-{a}: 3px solid var(--sf); padding-{a}: 10px; margin: 4px 0; }}
 .footer {{ color: var(--muted); font-size: .8rem; margin-top: 34px; text-align: center; }}
 .disclaimer {{ background: var(--warn); border-radius: 10px; padding: 8px 12px; font-size:.85rem; }}
+@media (max-width: 1024px) {{ .grid {{ grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }} }}
 @media (max-width: 640px) {{
   .hero {{ padding: 18px; }} [data-testid="stMainBlockContainer"] {{ padding-left: .7rem; padding-right: .7rem; }}
   .grid {{ grid-template-columns: 1fr; }}
@@ -109,6 +118,40 @@ table.cmp del {{ background: var(--warn); text-decoration: line-through; }} tabl
 }}
 </style>""", unsafe_allow_html=True)
     _ = b
+
+
+def fmt_num(val) -> str:
+    """127200.0 -> '127,200'; 1837.5 -> '1,837.50'; other values unchanged."""
+    try:
+        import numpy as np
+
+        if isinstance(val, np.integer):
+            val = int(val)
+        elif isinstance(val, np.floating):
+            val = float(val)
+    except ImportError:  # pragma: no cover
+        pass
+    if isinstance(val, bool):
+        return str(val)
+    if isinstance(val, float):
+        return f"{val:,.0f}" if val.is_integer() else f"{val:,.2f}"
+    if isinstance(val, int):
+        return f"{val:,}"
+    return str(val)
+
+
+def md_table(df, max_rows: int = 50) -> str:
+    """A DataFrame as a Markdown table with formatted numbers (no tabulate dependency)."""
+    cols = [str(c) for c in df.columns]
+
+    def cell(v) -> str:
+        return fmt_num(v).replace("|", "\\|").replace("\n", " ")
+
+    rows = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    rows += ["| " + " | ".join(cell(v) for v in r) + " |" for r in df.head(max_rows).itertuples(index=False)]
+    if len(df) > max_rows:
+        rows.append(f"\n… {len(df) - max_rows} more rows")
+    return "\n".join(rows)
 
 
 def page_header(icon: str, title: str, sub: str = "") -> None:

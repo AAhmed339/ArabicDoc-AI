@@ -31,9 +31,11 @@ from ui import (  # noqa: E402
     css,
     duration_label,
     esc,
+    fmt_num,
     highlight,
     kpi,
     lang,
+    md_table,
     page_header,
     pill,
 )
@@ -84,6 +86,18 @@ def lib() -> DocumentLibrary:
         st.session_state.chat = []
         st.session_state.raw = {}
     return st.session_state.lib
+
+
+KEEP_KEYS = {"lang", "nav", "lib"}  # interface choices; everything else derived from documents is dropped
+
+
+def clear_session() -> None:
+    """Remove every document, index entry, chat turn and cached result of this session."""
+    lib().clear()
+    for k in [k for k in st.session_state if k not in KEEP_KEYS]:
+        del st.session_state[k]
+    st.session_state.chat, st.session_state.raw = [], {}
+    st.query_params.pop("samples", None)
 
 
 def docs_options(filter_fn=None) -> dict[str, str]:
@@ -147,6 +161,17 @@ def process_queue() -> None:
 def load_samples(names: list[str] | None = None) -> None:
     paths = [p for p in sorted(SAMPLES_DIR.glob("*")) if p.suffix.lower() in SUPPORTED and (not names or p.name in names)]
     ingest([(p.name, p.read_bytes()) for p in paths], redact=False)
+    st.query_params["samples"] = "1"  # sample files only: reloaded after a browser refresh
+
+
+def session_notice(refresh_only: bool = False) -> None:
+    if st.session_state.pop("refreshed", False):
+        st.info(L("أُعيد تحميل الصفحة فبدأت جلسة جديدة: أُعيد تحميل المستندات التجريبية تلقائياً، أما الملفات التي رفعتها فلا تُحفظ على الخادم ويجب رفعها مجدداً.",
+                  "The page was reloaded, which starts a new session: the sample documents were reloaded automatically; files you uploaded are not stored on the server and must be uploaded again."))
+    if refresh_only:
+        return
+    st.caption(L("تنبيه: تحديث الصفحة أو إغلاقها ينهي الجلسة ويحذف الملفات المرفوعة من الذاكرة. استخدم القائمة الجانبية للتنقل.",
+                 "Note: reloading or closing the page ends the session and removes uploaded files from memory. Use the sidebar to navigate."))
 
 
 # ------------------------------------------------------------------ sidebar
@@ -239,6 +264,7 @@ def page_library() -> None:
                            help=L("البريد والجوال والهوية الوطنية (بعد التحقق من رقم الفحص) والآيبان وأرقام البطاقات.",
                                   "Emails, mobile numbers, national IDs (checksum-validated), IBANs and card numbers."))
         sent = st.form_submit_button(L("معالجة الملفات", "Process files"), type="primary")
+    session_notice()
     if sent and files:
         ingest([(f.name, f.getvalue()) for f in files], redact)
     c1, c2 = st.columns(2)
@@ -246,8 +272,7 @@ def page_library() -> None:
         load_samples()
     reps = lib().list_docs()
     if reps and c2.button(L("حذف كل المستندات", "Remove all documents"), width="stretch"):
-        lib().clear()
-        st.session_state.chat, st.session_state.raw = [], {}
+        clear_session()
         st.rerun()
     if not reps:
         st.info(L("لا توجد مستندات بعد.", "No documents yet."))
@@ -282,8 +307,18 @@ def page_library() -> None:
                 viewer(r.doc_id, key=f"pv-{r.doc_id}")
 
 
-@st.cache_data(max_entries=64, show_spinner=False)
 def render_page_png(data_hash: str, _data: bytes, page: int, quote: str, dpi: int = 110) -> bytes | None:
+    """Rendered page image, cached in this session only (never shared between users, cleared with the session)."""
+    cache = st.session_state.setdefault("_png_cache", {})
+    key = (data_hash, page, quote, dpi)
+    if key not in cache:
+        if len(cache) >= 32:
+            cache.pop(next(iter(cache)))
+        cache[key] = _render_page_png(_data, page, quote, dpi)
+    return cache[key]
+
+
+def _render_page_png(_data: bytes, page: int, quote: str, dpi: int = 110) -> bytes | None:
     import fitz
 
     try:
@@ -465,9 +500,16 @@ def routed_text(res) -> str:
     if res.intent == "data":
         if a.error:
             return L("لم أتمكن من فهم السؤال كعملية على الجدول.", "I could not read this as a table operation.")
-        val = a.value.to_markdown(index=False) if isinstance(a.value, pd.DataFrame) else f"**{a.value:,}**" if isinstance(a.value, int | float) else str(a.value)
-        ok = "✅ " + L("تطابقت نتيجة pandas وDuckDB", "pandas and DuckDB agree") if a.verified else "⚠️ " + L("لم يتم التحقق", "not verified")
-        return f"{a.plan.describe(lang())}\n\n{val}\n\n{ok}\n\n```sql\n{a.sql}\n```"
+        if isinstance(a.value, pd.DataFrame):
+            val = md_table(a.value)
+        else:
+            val = f"**{fmt_num(a.value)}**"
+        src = next((t.detail.split(":", 1)[0] for t in res.trace if t.name == "table engine"), "")
+        ok = "✅ " + L("تطابقت نتيجة pandas وDuckDB (تأكيد للحساب لا للخطة)", "pandas and DuckDB agree (confirms the arithmetic, not the plan)") \
+            if a.verified else "⚠️ " + L("لم يتم التحقق", "not verified")
+        warn = "".join(f"\n\n⚠️ {L('تنبيه على الخطة', 'Plan warning')}: {i}" for i in a.issues)
+        return (f"{L('المصدر', 'Source')}: {src}\n\n{L('الخطة', 'Plan')}: {a.plan.describe(lang())}\n\n{val}\n\n{ok}{warn}"
+                f"\n\n```sql\n{a.sql}\n```")
     if res.intent == "summarize":
         return "\n\n".join(b.to_markdown(lang()) for b in a)
     if res.intent == "translate":
@@ -800,11 +842,13 @@ def page_data() -> None:
             x, y = ans.value.columns[0], ans.value.columns[-1]
             fig = (px.line if ans.chart == "line" else px.bar)(ans.value, x=x, y=y, color_discrete_sequence=[EMERALD])
             fig.update_layout(height=340, margin={"l": 10, "r": 10, "t": 10, "b": 10}, paper_bgcolor="rgba(0,0,0,0)",
-                              plot_bgcolor="rgba(0,0,0,0)")
+                              plot_bgcolor="rgba(0,0,0,0)", separators=".,", yaxis_tickformat=",",
+                              font={"family": "Inter, IBM Plex Sans Arabic, sans-serif"})
+            fig.update_traces(hovertemplate="%{x}: %{y:,}<extra></extra>")
             st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
     else:
         val = ans.value
-        kpi(st, f"{val:,.2f}" if isinstance(val, float) else f"{val:,}" if isinstance(val, int) else val, L("النتيجة", "result"))
+        kpi(st, fmt_num(val), L("النتيجة", "result"))
     for issue in ans.issues:
         st.warning(L("تنبيه على الخطة: ", "Plan warning: ") + issue)
     if ans.verified:
@@ -999,11 +1043,9 @@ def page_privacy() -> None:
     st.markdown(L(f"- مستندات في الذاكرة: **{len(lib().docs)}**\n- رسائل المحادثة: **{len(st.session_state.chat)}**",
                   f"- Documents in memory: **{len(lib().docs)}**\n- Chat messages: **{len(st.session_state.chat)}**"))
     if st.button(L("احذف كل بيانات الجلسة الآن", "Delete all session data now"), type="primary"):
-        lib().clear()
-        st.session_state.chat, st.session_state.raw = [], {}
-        for k in [k for k in st.session_state if k.startswith(("exp-", "tr", "matrix"))]:
-            del st.session_state[k]
-        st.success(L("تم الحذف.", "Deleted."))
+        clear_session()
+        st.success(L("تم الحذف: المستندات والفهرس والمحادثة والنتائج المؤقتة وصور الصفحات.",
+                     "Deleted: documents, index, chat, cached results and page images."))
 
 
 @st.cache_data(show_spinner=False)
@@ -1064,8 +1106,14 @@ def main() -> None:
         st.session_state.nav = st.session_state.pop("goto")
     page = sidebar()
     css()
+    fresh = "lib" not in st.session_state
     lib()
+    if fresh and st.query_params.get("samples") == "1":  # a browser refresh starts a new session
+        load_samples()
+        st.session_state.refreshed = True
     process_queue()  # finish files left over from an interrupted run
+    if page != "library":
+        session_notice(refresh_only=True)
     VIEWS[page]()
     st.markdown(f"<div class='footer'>{L('ArabicDoc AI · مشروع شخصي لأحمد مسفر الجابري · مخرجات آلية يجب التحقق منها',
                                          'ArabicDoc AI · personal project by Ahmed Mesfer Aljabri · automated output, verify before use')}</div>",
