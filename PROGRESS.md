@@ -216,3 +216,17 @@ two facts. The fixes are general rules with their own tests; no evaluation quest
   matching by consonant skeleton, for identifier questions only (free-text use quoted a wrong clause in a check).
 - Regression checks (not independent): business 11/12, held-out 30/32 strict. 80 tests pass; ruff clean.
 - Final full run (62 min) includes these: SQuAD 2.0 unanswerable declined 0.507 (strict); other numbers unchanged within noise; business 11/12; held-out 30/32 (not independent; first run 28/32).
+
+## Improvement pass — 2026-12-16
+Restore point: branch `claude/backup-pre-improvement-20261216` (= 7aa5f04). Full details: FINAL-IMPROVEMENT-REPORT.md.
+- Fixed: chat answered "total expenses in Riyadh only" with 5,280,000 (wrong sheet by substring match, no
+  filter); now whole-word matching, sheet choice by named columns/values, plan validation, one function for
+  chat and Tables page → 127,200 (tests compute the expected value from the file).
+- Fixed: a monthly salary shown as contract value; one party only; no end date. Pay roles, both parties with
+  role, computed end date (marked), probation/leave/hours; chat answers salary/allowance questions.
+- Fixed: chat table answers needed `tabulate` (not in requirements); stale downloads after a new question.
+- Added: refresh reloads samples (never uploads) with a notice; full session wipe; per-session page-image cache;
+  fonts/contrast/number formats; compare summary and unrelated-document warning; translation auto-detect and
+  same-language guard; extraction verification levels and merged duplicates; graph relation types and sources;
+  evaluation per task with sample sizes; briefs without repeated sentences.
+- Tests: 96 pass; ruff clean. The evaluation numbers are from the 2026-12-15 run (not re-run after this pass).

@@ -35,16 +35,16 @@ uploaded files, shows the page each answer came from, and declines when the file
 | Documents | PDF, DOCX, PPTX, TXT, XLSX, CSV, JPG/PNG; OCR quality per page | PyMuPDF, python-docx, python-pptx, openpyxl; Tesseract (ara+eng) for scans, photos and PDFs with a damaged Arabic text layer; zip-bomb and macro checks |
 | Chat with documents | Quoted answers with `[S1]` → file, page; follow-up questions; conflict alerts; visible step trace; strict/balanced answer policy | E5 + BM25 hybrid search → cross-encoder rerank → sentence selection → citation check; identifier questions answered only from validated values; questions naming a party searched in that party's documents |
 | Summaries & insights | Quick, detailed and executive briefs; keywords; topic | Extractive (centrality + MMR), every sentence keeps its page |
-| Data extraction | Names, organisations, dates (Hijri and Gregorian), amounts, IDs, IBANs, VAT numbers, emails, phones | Patterns plus checks (Luhn for Saudi IDs, mod-97 for IBANs); an editable table to review before export |
-| Contract review | Parties, term, value, obligations, risk flags with the triggering sentence | Rule-based clause detection; a legal disclaimer is shown |
-| Compare documents | Added, removed and modified clauses, changed values highlighted | Clause alignment with RapidFuzz |
-| Table analysis | Answers about Excel/CSV with the plan shown | Question → explicit plan → run in pandas **and** in a sandboxed DuckDB; both results must agree |
-| Translation | Arabic ↔ English | opus-mt int8 ONNX (one direction loaded at a time) |
-| Knowledge map | Entities shared across documents | NetworkX graph of document–entity links |
+| Data extraction | Names, organisations, dates (Hijri and Gregorian), amounts, IDs, IBANs, VAT numbers, emails, phones; repeated values merged with all their pages | Patterns plus checks (Luhn for Saudi IDs, mod-97 for IBANs); each value shows how it was verified (checksum / format / context cue / heuristic) instead of an uncalibrated percentage; an editable table to review before export |
+| Contract review | First and second party with their role; term, start and end (a computed end date is marked as computed); contract value kept apart from basic salary, allowances and total salary; probation, leave, working hours, notice, renewal, termination; obligations; risk flags with the triggering sentence; pay and value contradictions | Rule-based clause detection; each amount is labelled by the nearest cue before it; a legal disclaimer is shown, and “no flags” is not presented as “no risk” |
+| Compare documents | Added, removed and modified clauses; changed amounts, dates, percentages and durations with old and new values; a change summary; a warning when the two documents look unrelated | Clause alignment with RapidFuzz; formatting-only differences (spacing, punctuation, Arabic/Latin digits, thousands separators) are ignored |
+| Table analysis | Answers about Excel/CSV in Arabic or English with the sheet, plan and SQL shown; a data-quality index that is explained (completeness is not correctness) | Question → explicit plan (whole-word column and value matching, Arabic prefixes stripped) → plan validation (a value named in the question must be applied as a filter) → run in pandas **and** in a sandboxed DuckDB. The chat and the Tables page call the same function |
+| Translation | Arabic ↔ English, target chosen automatically from the detected language; translating into the text's own language is blocked; sentences whose numbers changed are marked | opus-mt int8 ONNX (one direction loaded at a time), sentence by sentence next to the original |
+| Knowledge map | Entities shared across documents; filter by type; every link with its type and source page | NetworkX graph; links are only “document mentions entity” or “appear on the same page” (no inferred relations); spelling variants merged |
 | Research assistant | Paper sections, references, comparison matrix | Section detection and sentence ranking per aspect |
 | Reports & export | PDF, Word, Excel, CSV, JSON, Markdown, HTML; Arabic shaped RTL | Spreadsheet formula-injection guard on every export |
-| Privacy & security | What is stored, what is not, how to run it privately | Injection scanner, PII redaction option, in-memory sessions |
-| Evaluation | The numbers below, read from `reports/metrics.json` | |
+| Privacy & security | What is stored, what is not, how to run it privately; one button deletes every document, index entry, chat turn and cached result of the session | Injection scanner, PII redaction option, in-memory sessions; page images cached per session only |
+| Evaluation | The numbers below, read from `reports/metrics.json`, per task with sample sizes; answer-decision precision/recall/F1; downloadable report | |
 
 A FastAPI service exposes the same functions (see [API](#api)).
 
@@ -153,7 +153,7 @@ cp .env.example .env                                     # optional settings
 
 streamlit run app/streamlit_app.py                       # web app → "Load sample documents"
 uvicorn arabicdoc.api:app --app-dir src --port 8000      # API → http://localhost:8000/docs
-pytest                                                   # 80 tests, offline (hashing embedder)
+pytest                                                   # 96 tests, offline (hashing embedder)
 ```
 
 Models download once from Hugging Face on first use: the embedder and reranker (about 113 MB each) and,
@@ -212,7 +212,12 @@ outside service except the one-time model download. See [docs/PRIVACY.md](docs/P
 - Entity names and organisations come from patterns, not a trained NER model; review them before export.
 - Contract flags are rules, not legal advice.
 - OCR quality drops on low-resolution scans (11.6% character error at 200 dpi).
-- Sessions live in memory. There is no user management or persistent store.
+- Sessions live in memory. There is no user management or persistent store. A browser refresh starts a new
+  session: the sample documents are reloaded automatically, uploaded files are not (they are never stored).
+- English questions over Arabic sheets match through a small glossary of business words and Saudi city names;
+  other English column names need the Arabic word.
+- Cross-lingual pay questions (English question, Arabic contract) depend on the multilingual embedder; the CI
+  tests use a hashing embedder and cover only Arabic questions.
 - The free tier has limited memory, so uploads are capped (20 MB and 300 pages per file, 15 documents per session).
 
 ## Project structure
