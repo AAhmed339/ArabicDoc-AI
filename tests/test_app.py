@@ -52,3 +52,21 @@ def test_refresh_reloads_samples_only():
     assert not at.exception
     assert len(at.session_state.lib.docs) >= 8
     assert any("أُعيد تحميل الصفحة" in i.value for i in at.info)
+
+
+def test_app_session_writes_no_user_file(tmp_path, monkeypatch):
+    """Uploaded documents live in session memory only: a full ingest + question writes no file."""
+    import dataclasses
+    from pathlib import Path
+
+    from arabicdoc.config import get_settings
+    from arabicdoc.service import DocumentLibrary
+
+    monkeypatch.chdir(tmp_path)
+    before = {p for p in Path(tmp_path).rglob("*")}
+    s = dataclasses.replace(get_settings(), store_dir="")  # as the app builds it (streamlit_app.lib)
+    lib = DocumentLibrary(s)
+    lib.add_file("note.txt", "عقد سري: الراتب الأساسي 9,000 ريال للموظف خالد.".encode())
+    lib.ask("كم الراتب الأساسي؟", use_llm=False)
+    lib.clear()
+    assert {p for p in Path(tmp_path).rglob("*")} == before and not lib.docs and not lib.index.chunks

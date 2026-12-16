@@ -8,6 +8,7 @@ import re
 import streamlit as st
 
 INK, EMERALD, SAFFRON, PARCH, SAND, RED = "#1E2A38", "#0E7C66", "#C9822B", "#F7F4EC", "#EDE7D9", "#B44B3A"
+SAFFRON_BADGE = "#9C5F18"  # a deeper saffron: white text on it is 5.2:1 (on SAFFRON it is 3.1:1)
 SEV_COLOR = {"high": RED, "medium": SAFFRON, "info": "#4C7BB5"}
 
 
@@ -44,13 +45,17 @@ def css() -> None:
         "mark": "#4a3b16" if dark else "#FCEFC9",
         "ok": "#123c33" if dark else "#D7EEE8",
         "warn": "#4a2620" if dark else "#F6DFD9",
+        # text shades of the accent colours, each >= 4.5:1 on its own background (WCAG AA)
+        "sft": SAFFRON if dark else "#8F5A16",  # citation markers
+        "redt": "#F2A091" if dark else "#9E3B2C",  # warning pill text on --warn
+        "okt": "#4FD1B0" if dark else "#0B6654",  # ok pill text on --ok
     }
     d, a, b = ("rtl", "right", "left") if rtl else ("ltr", "left", "right")
     st.markdown(f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
 :root {{ --card:{v['card']}; --border:{v['border']}; --muted:{v['muted']}; --soft:{v['soft']}; --text:{v['text']};
-  --em:{EMERALD}; --emt:{v['emt']}; --sf:{SAFFRON}; --red:{RED}; --mark:{v['mark']}; --ok:{v['ok']}; --warn:{v['warn']}; }}
+  --em:{EMERALD}; --emt:{v['emt']}; --sf:{SAFFRON}; --red:{RED}; --mark:{v['mark']}; --ok:{v['ok']}; --warn:{v['warn']}; --sft:{v['sft']}; }}
 /* Latin text in Inter, Arabic in IBM Plex Sans Arabic (Inter has no Arabic glyphs, so the browser falls back per character). */
 html, body, .stMarkdown, button, input, textarea, select, [data-testid="stSidebar"], [data-testid="stMetricValue"]
   {{ font-family: 'Inter', 'IBM Plex Sans Arabic', 'Tajawal', 'Segoe UI', Tahoma, sans-serif; }}
@@ -85,14 +90,14 @@ html, body, .stMarkdown, button, input, textarea, select, [data-testid="stSideba
 .card.accent {{ border-{a}: 4px solid var(--em); min-height: 132px; }}
 .grid {{ display:grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }}
 .pill {{ display:inline-block; background: var(--soft); border-radius:999px; padding:1px 9px; margin:2px; font-size:.75rem; color: var(--text); }}
-.pill.warn {{ background: var(--warn); color: {RED}; }}
-.pill.ok {{ background: var(--ok); color: var(--emt); }}
-.pill.sev-high {{ background: {RED}; color:#fff; }} .pill.sev-medium {{ background:{SAFFRON}; color:#fff; }} .pill.sev-info {{ background:#4C7BB5; color:#fff; }}
+.pill.warn {{ background: var(--warn); color: {v['redt']}; }}
+.pill.ok {{ background: var(--ok); color: {v['okt']}; }}
+.pill.sev-high {{ background: {RED}; color:#fff; }} .pill.sev-medium {{ background:{SAFFRON_BADGE}; color:#fff; }} .pill.sev-info {{ background:#3F6CA6; color:#fff; }}
 .cite {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin: 6px 0; color: var(--text); }}
-.cite .tag {{ background: {SAFFRON}; color:#fff; border-radius:6px; padding:0 7px; font-weight:700; margin-inline-end:6px; }}
+.cite .tag {{ background: {SAFFRON_BADGE}; color:#fff; border-radius:6px; padding:0 7px; font-weight:700; margin-inline-end:6px; }}
 .cite .src {{ color: var(--muted); font-size:.8rem; }}
 .answer {{ font-size: 1.05rem; line-height: 1.95; }}
-.answer sup {{ color: {SAFFRON}; font-weight: 700; }}
+.answer sup {{ color: var(--sft); font-weight: 700; }}
 .kpi {{ background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; text-align: center; }}
 .kpi .v {{ font-size: clamp(1.15rem, 2.6vw, 1.6rem); font-weight: 700; color: var(--emt); font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere; line-height: 1.3; }}
