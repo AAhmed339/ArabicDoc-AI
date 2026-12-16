@@ -199,7 +199,7 @@ def run(lib, question: str, doc_ids: list[str] | None = None, history: list[str]
             # One shared cell value ("أجهزة" in "أمر شراء الأجهزة") is weak evidence when text documents are
             # also in scope: then a column name or two cell values are needed.
             need = 2 if any(not (d.frames or d.tables) for d in docs) else 1
-            tab = [d for d in tab if max((relevance(question, f) for f in lib.frames(d.doc_id).values()), default=0) >= need]
+            tab = [d for d in tab if max((relevance(question, f, n) for n, f in lib.frames(d.doc_id).items()), default=0) >= need]
         intent = route(question, bool(tab), len(docs))
         t.detail = f"intent={intent}; documents in scope={len(docs)}; with tables={len(tab)}"
     res = AgentResult(intent, question, None, trace)
@@ -209,13 +209,14 @@ def run(lib, question: str, doc_ids: list[str] | None = None, history: list[str]
 
         with _Timer(trace, "table engine") as t:
             cands = {(d.doc_id, name): df for d in tab for name, df in lib.frames(d.doc_id).items()}
-            key = max(cands, key=lambda k: tabular.relevance(question, cands[k]))
+            key, res.answer = tabular.answer_best(question, cands)  # same function as the Tables page
             d = lib.docs[key[0]]
-            res.answer = tabular.answer(question, cands[key])
             t.detail = f"{d.filename} / {key[1]}: {res.answer.plan.describe(lang) if res.answer.plan else 'no plan'}"
         with _Timer(trace, "verify") as t:
-            res.checks = {"pandas_duckdb_agree": bool(res.answer.verified)}
+            res.checks = {"pandas_duckdb_agree": bool(res.answer.verified), "plan_valid": not res.answer.issues}
             t.detail = "pandas and DuckDB results " + ("match" if res.answer.verified else "differ / not run")
+            if res.answer.issues:
+                t.detail += "; plan warnings: " + "; ".join(res.answer.issues)
         if res.answer.error:  # not a data question after all: fall back to document QA
             intent = res.intent = "qa"
         else:

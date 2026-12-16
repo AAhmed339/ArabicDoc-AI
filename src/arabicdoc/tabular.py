@@ -136,11 +136,11 @@ def _strip_al(w: str) -> str:
 def _match_column(fragment: str, columns: list[str], prefer: str | None = None) -> str | None:
     """Best column for a phrase: exact/contained name, then shared words, then fuzzy ratio."""
     f = _norm(fragment)
-    fw = {_strip_al(w) for w in f.split()}
+    fw = {_stem(w) for w in f.split()}
     best, best_s = None, 0.0
     for c in columns:
         cn = _norm(c)
-        cw = {_strip_al(w) for w in cn.split()}
+        cw = {_stem(w) for w in cn.split()}
         if not cn:
             continue
         if re.search(rf"(?<!\w){re.escape(cn)}(?!\w)", f):
@@ -186,16 +186,10 @@ def parse_question(q: str, df: pd.DataFrame) -> Plan:
         rest_q = _norm(q.replace(m.group(0), " "))
         if plan.op in ("max", "min") and not any(_norm(w) in rest_q.split() for name, ws in OPS[3:5] for w in ws):
             plan.op = "sum"
-    # Filters: a cell value of a categorical column mentioned verbatim in the question.
-    for c in cat_cols:
-        vals = df[c].dropna().astype(str).unique()
-        if len(vals) > 500:
-            continue
-        for v in sorted(vals, key=len, reverse=True):
-            vn = _norm(v)
-            if len(vn) >= 2 and re.search(rf"(?<!\w)(?:ال|في|لـ|ل|ب)?{re.escape(vn)}(?!\w)", qn):
-                plan.filters.append((c, v))
-                break
+    # Filters: cell values of categorical columns named as whole words (prefixes ال/في/ب/ل/و stripped).
+    for c, vals in mentioned_values(q, df, cap=500).items():
+        if c in cat_cols:
+            plan.filters.append((c, max(vals, key=len)))
     gm = _GROUP_RX.search(q)
     if gm:
         plan.group = _match_column(gm.group(1) or gm.group(2), [c for c in cat_cols + date_cols if c not in dict(plan.filters)])
@@ -228,6 +222,7 @@ class DataAnswer:
     verified: bool
     chart: str | None = None  # bar | line | None
     error: str | None = None
+    issues: list[str] = field(default_factory=list)  # plan-validation warnings (see validate)
 
 
 def _qi(c: str) -> str:
@@ -340,6 +335,7 @@ def _same(a, b) -> bool:
 
 def answer(q: str, df: pd.DataFrame) -> DataAnswer:
     df = coerce_types(df)
+    q = expand_question(q)
     plan = parse_question(q, df)
     needs_measure = plan.op in ("sum", "mean", "median", "max", "min") or (plan.op == "nunique")
     if needs_measure and not plan.measure:
@@ -357,22 +353,108 @@ def answer(q: str, df: pd.DataFrame) -> DataAnswer:
     except Exception as exc:  # report, never hide
         return DataAnswer(plan, value, sql, code, False, error=f"sql: {exc}")
     chart = "line" if plan.op == "trend" else ("bar" if isinstance(value, pd.DataFrame) else None)
-    return DataAnswer(plan, value, sql, code, verified, chart)
+    return DataAnswer(plan, value, sql, code, verified, chart, issues=validate(plan, q, df))
 
 
-def relevance(q: str, df: pd.DataFrame) -> int:
-    """How many column names / cell values of ``df`` the question mentions (to pick a sheet)."""
-    qn = _norm(q)
-    score = sum(3 for c in df.columns if len(_norm(str(c))) > 1 and _norm(str(c)) in qn)
+def _stem(w: str) -> str:
+    """Strip Arabic conjunction/preposition + article prefixes (و، ب، ل، ف، ك، ال، لل) from one word."""
+    if w.startswith("و") and len(w) > 4:
+        w = w[1:]
+    for p in ("بال", "فال", "كال", "وال", "لل", "ال"):
+        if w.startswith(p) and len(w) - len(p) >= 3:
+            return w[len(p):]
+    return w
+
+
+def _tokens(s: str) -> set[str]:
+    return {_stem(w) for w in re.findall(r"\w+", _norm(s)) if len(w) > 1}
+
+
+# English words of common business columns / Saudi place names -> the Arabic spelling, so an English
+# question over an Arabic sheet can still name its columns and values (appended for matching only).
+_GLOSSARY = {
+    "cost": "التكلفة", "costs": "التكلفة", "expense": "المصروفات", "expenses": "المصروفات", "spend": "المصروف",
+    "region": "المنطقة", "regions": "المنطقة", "area": "المنطقة", "city": "المدينة", "department": "القسم",
+    "departments": "القسم", "item": "البند", "items": "البند", "status": "الحالة", "date": "التاريخ",
+    "budget": "الميزانية", "project": "المشروع", "projects": "المشروع", "sales": "المبيعات",
+    "revenue": "الإيرادات", "quantity": "الكمية", "price": "السعر", "amount": "المبلغ", "salary": "الراتب",
+    "employee": "الموظف", "employees": "الموظف", "customer": "العميل", "product": "المنتج", "branch": "الفرع",
+    "progress": "نسبة الإنجاز", "completion": "نسبة الإنجاز", "month": "الشهر",
+    "riyadh": "الرياض", "jeddah": "جدة", "jiddah": "جدة", "dammam": "الدمام", "abha": "أبها", "makkah": "مكة",
+    "mecca": "مكة", "madinah": "المدينة", "medina": "المدينة", "khobar": "الخبر", "tabuk": "تبوك",
+    "taif": "الطائف", "qassim": "القصيم", "hail": "حائل", "jazan": "جازان", "najran": "نجران",
+}
+
+
+def expand_question(q: str) -> str:
+    """Append Arabic equivalents of known English business words (matching only, never shown)."""
+    extra = [_GLOSSARY[w] for w in re.findall(r"[a-z]+", q.lower()) if w in _GLOSSARY]
+    return q + (" " + " ".join(dict.fromkeys(extra)) if extra else "")
+
+
+def mentioned_values(q: str, df: pd.DataFrame, cap: int = 300) -> dict[str, list[str]]:
+    """Cell values of text columns that the question names as whole words (after prefix stripping)."""
+    qt = _tokens(expand_question(q))
+    out: dict[str, list[str]] = {}
     for c in df.columns[:30]:
-        if df[c].dtype == object:
-            vals = df[c].dropna().astype(str).unique()[:300]
-            score += sum(1 for v in vals if len(_norm(v)) > 2 and _norm(v) in qn)
+        if df[c].dtype != object:
+            continue
+        for v in df[c].dropna().astype(str).unique()[:cap]:
+            vt = _tokens(v)
+            if vt and len(_norm(v)) > 2 and vt <= qt:
+                out.setdefault(str(c), []).append(v)
+    return out
+
+
+def relevance(q: str, df: pd.DataFrame, name: str = "") -> int:
+    """Evidence that the question is about ``df``: column names named as whole words (3 each), text
+    columns whose values it names (2 per column) and the sheet name (2). Whole-word matching with
+    Arabic prefix stripping: "المصروف" does not match "المصروفات", "تكلفة" matches "التكلفة"."""
+    qt = _tokens(expand_question(q))
+    score = 0
+    for c in df.columns:
+        ct = _tokens(str(c))
+        if ct and len(_norm(str(c))) > 1 and ct <= qt:
+            score += 3
+    score += 2 * len(mentioned_values(q, df))
+    nt = _tokens(name) if name else set()
+    if nt and nt <= qt:
+        score += 2
     return score
 
 
+def validate(plan: Plan, q: str, df: pd.DataFrame) -> list[str]:
+    """Problems with a plan that make its number untrustworthy even if pandas and DuckDB agree."""
+    issues = []
+    used = {c for c, _ in plan.filters}
+    for c, vals in mentioned_values(q, df).items():
+        if c not in used and c != plan.group:
+            issues.append(f"value '{vals[0]}' of column '{c}' is named in the question but not applied as a filter")
+    if plan.assumed_measure:
+        issues.append(f"column '{plan.measure}' was assumed (the question names no numeric column)")
+    return issues
+
+
 def best_frame(q: str, frames: dict) -> str:
-    return max(frames, key=lambda k: relevance(q, frames[k]))
+    return max(frames, key=lambda k: relevance(q, frames[k], str(k[-1] if isinstance(k, tuple) else k)))
+
+
+def answer_best(q: str, frames: dict):
+    """One entry point for the Tables page and the chat: pick the sheet, answer, validate the plan.
+    Returns (key, DataAnswer). Sheets are tried by relevance; a sheet whose plan validates cleanly
+    wins over a higher-scoring one whose plan ignores a named value or errors."""
+    def nm(k):
+        return str(k[-1] if isinstance(k, tuple) else k)
+
+    order = sorted(frames, key=lambda k: relevance(q, frames[k], nm(k)), reverse=True)
+    first = None
+    for k in order[:4]:
+        a = answer(q, frames[k])
+        if first is None:
+            first = (k, a)
+        if not a.error and not a.issues:
+            return k, a
+    return first
 
 
 def suggested_questions(df: pd.DataFrame, lang: str = "en") -> list[str]:

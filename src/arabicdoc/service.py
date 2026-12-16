@@ -202,12 +202,12 @@ class DocumentLibrary:
         return {(t.title or f"p{t.page}-table{i + 1}"): t.to_frame() for i, t in enumerate(d.tables)}
 
     def data_answer(self, doc_id: str, question: str, table: str | None = None):
-        from .tabular import answer, best_frame
+        from .tabular import answer, answer_best
 
         frames = self.frames(doc_id)
         if not frames:
             raise ValueError("no tables in this document")
-        return answer(question, frames[table] if table in frames else frames[best_frame(question, frames)])
+        return answer(question, frames[table]) if table in frames else answer_best(question, frames)[1]
 
     def translate(self, text: str, target: str):
         from .translate import translate_text

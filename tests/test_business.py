@@ -77,6 +77,49 @@ def test_table_answers_match_pandas():
     assert tabular.best_frame("متوسط نسبة الإنجاز", frames) == "المشاريع"
 
 
+@pytest.mark.parametrize("q", ["ما إجمالي تكلفة المصروفات في منطقة الرياض فقط؟", "إجمالي التكلفة في الرياض",
+                               "What is the total cost in Riyadh?", "total cost in Riyadh only"])
+def test_filtered_total_picks_right_sheet_and_filter(q):
+    """Regression: "المصروف" (projects sheet) must not match "المصروفات"; the region filter must be applied.
+    Expected values are computed from the file here, never hard-coded in the engine."""
+    frames = load_path(S / "project_budget.xlsx").frames
+    exp = frames["المصروفات"]
+    key, a = tabular.answer_best(q, frames)
+    assert key == "المصروفات" and a.plan.measure == "التكلفة" and ("المنطقة", "الرياض") in a.plan.filters
+    assert a.verified and not a.issues and a.value == exp.loc[exp["المنطقة"] == "الرياض", "التكلفة"].sum()
+
+
+def test_sample_budget_facts_and_multi_filter():
+    frames = load_path(S / "project_budget.xlsx").frames
+    exp = frames["المصروفات"]
+    assert exp.shape == (96, 6)
+    _, a = tabular.answer_best("إجمالي التكلفة", frames)
+    assert a.value == exp["التكلفة"].sum()
+    _, c = tabular.answer_best("كم عدد السجلات في منطقة أبها", frames)
+    assert c.value == (exp["المنطقة"] == "أبها").sum()
+    _, m = tabular.answer_best("إجمالي التكلفة في جدة لقسم الصيانة", frames)
+    assert set(m.plan.filters) == {("المنطقة", "جدة"), ("القسم", "صيانة")}
+    assert m.value == exp.loc[(exp["المنطقة"] == "جدة") & (exp["القسم"] == "صيانة"), "التكلفة"].sum()
+
+
+def test_plan_validation_flags_ignored_value():
+    df = pd.DataFrame({"city": ["Riyadh", "Jeddah"], "cost": [1, 2]})
+    plan = tabular.Plan("sum", "cost")  # a plan that forgot the filter
+    assert any("Riyadh" in i for i in tabular.validate(plan, "total cost in Riyadh", df))
+
+
+def test_chat_and_tables_agree(lib):
+    """The chat and the Tables page call the same tabular.answer_best, with a text document also in scope."""
+    lib.add_file("project_budget.xlsx", (S / "project_budget.xlsx").read_bytes())
+    lib.add_file("contract_v1.docx", (S / "contract_v1.docx").read_bytes())
+    frames = load_path(S / "project_budget.xlsx").frames
+    for q in ("ما إجمالي تكلفة المصروفات في منطقة الرياض فقط؟", "What is the total cost in Riyadh?"):
+        res = agent.run(lib, q, use_llm=False)
+        assert res.intent == "data", res.trace
+        assert res.answer.value == tabular.answer_best(q, frames)[1].value
+        assert res.checks["plan_valid"]
+
+
 def test_assumed_measure_is_reported():
     df = pd.DataFrame({"city": ["a", "b"], "cost": [1, 2]})
     p = tabular.parse_question("average", df)

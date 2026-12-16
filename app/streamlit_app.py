@@ -732,7 +732,13 @@ def page_data() -> None:
                       placeholder=L("مثال: إجمالي التكلفة حسب المنطقة", "e.g. total cost by region"))
     if not q:
         return
-    ans = tabular.answer(q, df)
+    ans, used = tabular.answer(q, df), tname
+    if (ans.error or ans.issues) and len(frames) > 1:  # same sheet choice + plan validation as the chat
+        key, best = tabular.answer_best(q, frames)
+        if key != tname and not best.error and len(best.issues) < len(ans.issues) + (1 if ans.error else 0):
+            ans, used = best, key
+            st.info(L(f"أُجيب السؤال من الورقة «{key}» لأنها تحتوي الأعمدة والقيم المذكورة (وهو ما تفعله المحادثة أيضاً).",
+                      f"Answered from sheet “{key}”, which holds the columns and values named (the chat does the same)."))
     if ans.error:
         msg = {"measure": L("حدد العمود الرقمي المطلوب (مثل: إجمالي التكلفة).", "Name the numeric column (e.g. total cost)."),
                "no_date": L("لا يوجد عمود تاريخ لحساب الاتجاه.", "No date column to compute a trend.")}.get(ans.error, ans.error)
@@ -752,14 +758,17 @@ def page_data() -> None:
     else:
         val = ans.value
         kpi(st, f"{val:,.2f}" if isinstance(val, float) else f"{val:,}" if isinstance(val, int) else val, L("النتيجة", "result"))
+    for issue in ans.issues:
+        st.warning(L("تنبيه على الخطة: ", "Plan warning: ") + issue)
     if ans.verified:
-        st.success(L("تحقق: نتيجة pandas مطابقة لنتيجة DuckDB.", "Verified: the pandas result matches DuckDB."), icon="✅")
+        st.success(L("تحقق: نتيجة pandas مطابقة لنتيجة DuckDB (هذا يؤكد الحساب، لا صحة الخطة؛ راجع الخطة أعلاه).",
+                     "Verified: pandas matches DuckDB (this confirms the arithmetic, not the plan; check the plan above)."), icon="✅")
     else:
         st.warning(L("لم تتطابق نتيجتا pandas وDuckDB؛ راجع الخطة.", "pandas and DuckDB disagree; check the plan."))
     with st.expander(L("الكود المنفذ", "Executed code")):
         st.code(ans.sql, language="sql")
         st.code(ans.pandas_code, language="python")
-    rep = Report(L("تحليل جدول", "Table analysis") + f" — {names[did]}", lang(), {"question": q, "plan": ans.plan.describe(lang()),
+    rep = Report(L("تحليل جدول", "Table analysis") + f" — {names[did]}", lang(), {"question": q, "sheet": used, "plan": ans.plan.describe(lang()),
                                                                                     "verified": ans.verified})
     rep.add(L("النتيجة", "Result"), table=frame_table(ans.value) if isinstance(ans.value, pd.DataFrame) else [["value"], [ans.value]])
     rep.add("SQL", [ans.sql])
