@@ -250,10 +250,14 @@ Restore point: branch `claude/backup-pre-testsuite-20261217` (9613dbe).
 - [x] Synthetic suite: `scripts/build_test_suite.py` -> `data/testsuite/` (13 files: text and scanned PDF, DOCX,
       XLSX, CSV, PPTX, TXT, PNG; AR/EN/mixed; contract versions, conflicts, missing data, injection, synthetic PII)
       and `answers.json` (references written from the generator's facts; table numbers by plain Python loops).
-- [x] Runner: `scripts/run_test_suite.py` -> `reports/testsuite.{json,md}`. Baseline 23/35 -> 31/35.
+- [x] Runner: `scripts/run_test_suite.py` -> `reports/testsuite.{json,md}`. Baseline 20/35 (measured on 9613dbe) -> 31/35.
 - [x] Root-cause fixes (named file before routing, compound pay questions, lead line in the question's language,
       PDF reflow, abbreviations, table filter digits, start/end dates, who-questions, cross-script names,
       MT number repair, OCR number doubts, plain-duration conflicts, wrapped references, Arabic tables in PDF).
 - [x] 16 regression tests (`tests/test_regressions.py`); 119 tests pass. Held-out 29/32 and business 12/12 unchanged.
-- [ ] 14-section browser check, exports in the app, mobile/tablet, security review, screenshots, video, docs,
-      FINAL report, push, live check.
+- [x] Security: pip-audit clean after pinning pillow/pyarrow/python-multipart; `tests/test_security.py` (5); docs/SECURITY.md.
+- [x] UI: `<bdi>` for Latin/number runs in Arabic lines; sidebar document count fixed (found by E2E). 125 tests pass.
+- [x] Browser E2E `scripts/e2e_testsuite.js`: 21/21 locally and 21/21 on https://arabicdoc-ai.streamlit.app/.
+- [x] Live 14-section check: 48/48 AR, 48/48 EN. 50 screenshots and the demo video (128 s) regenerated.
+- [x] Eval harness: `_ScopeTokens` made iterable (the cross-script name check walks the tokens).
+- [x] FINAL-IMPROVEMENT-REPORT.md section 17.

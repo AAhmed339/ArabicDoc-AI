@@ -423,6 +423,10 @@ class _ScopeTokens:
     def __contains__(self, tok: str) -> bool:
         return self.df.get(tok, 0) - (tok in self.excluded) > 0
 
+    def __iter__(self):
+        # grounding.unknown_names also walks the tokens (cross-script name matching), not only tests membership.
+        return (t for t in self.df if t in self)
+
 
 def _signals(idx, question: str, settings, doc_ids=None, scope=None):
     from arabicdoc.qa import answer_question
