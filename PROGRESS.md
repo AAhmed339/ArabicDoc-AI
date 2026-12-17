@@ -237,6 +237,8 @@ Restore point: branch `claude/backup-pre-improvement-20261216` (= 7aa5f04). Full
   accent colours below WCAG AA (now ≥ 4.5:1 in light and dark).
 - Full evaluation re-run (66 min): business 12/12 (was 11/12); held-out 29/32 (was 30/32, not independent;
   cause in README); other numbers within noise. Python 3.14 memory peak 864 MB with 14 samples.
-- Browser check on Python 3.14: 46/46 in each language (14 pages, chat, tables, 25 exports). All 14 sections
+- Browser check on Python 3.14: 46/46 in each language (14 pages, chat, tables, 27 exports). All 14 sections
   captured, plus dark theme. Tests: 103 pass; ruff clean; CI green.
 - Live app: still 503 ("Error running app"); needs the owner to reboot it at share.streamlit.io and read the logs.
+- 2026-12-17: owner rebooted the app. Live check (scripts/live_check.js): 48/48 in Arabic and in English,
+  latest commit confirmed on the deployed app; answers 1.1–3.1 s, 14 samples ingested in 17.9 s.
