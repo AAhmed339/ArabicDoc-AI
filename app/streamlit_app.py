@@ -27,6 +27,7 @@ from ui import (  # noqa: E402
     SAFFRON,
     SEV_COLOR,
     L,
+    bidi_esc,
     cite_html,
     css,
     duration_label,
@@ -188,10 +189,16 @@ def sidebar() -> str:
         page = st.radio("nav", PAGE_KEYS, format_func=labels.get, key="nav", label_visibility="collapsed")
         if st.query_params.get("page") != page:
             st.query_params["page"] = page
-        n = len(lib().docs)
-        st.caption(L(f"المستندات في هذه الجلسة: {n}", f"Documents in this session: {n}"))
+        # Filled at the end of the run (doc_count), so files processed further down this run are counted.
+        sidebar.count = st.empty()
+        doc_count()
         st.caption(L("المظهر الفاتح/الداكن: القائمة ⋮ ← Settings", "Light/dark theme: ⋮ menu → Settings"))
     return page
+
+
+def doc_count() -> None:
+    n = len(lib().docs)
+    sidebar.count.caption(L(f"المستندات في هذه الجلسة: {n}", f"Documents in this session: {n}"))
 
 
 # ------------------------------------------------------------------ pages
@@ -370,14 +377,14 @@ def viewer(doc_id: str, page: int | None = None, quote: str = "", key: str = "vi
 def render_answer(res: dict) -> None:
     a = res["answer"]
     # One block per line, each with its own direction: an Arabic summary line above an English quote.
-    lines = [re.sub(r"\[(S\d+)\]", r"<sup>[\1]</sup>", esc(x)) for x in a["text"].split("\n") if x.strip()]
+    lines = [re.sub(r"\[(S\d+)\]", r"<sup>[\1]</sup>", bidi_esc(x)) for x in a["text"].split("\n") if x.strip()]
     st.markdown("<div class='answer'>" + "".join(f"<div dir='auto'>{x}</div>" for x in lines) + "</div>",
                 unsafe_allow_html=True)
     for qt in res.get("translations", []):
         if qt.get("translation"):
             warn = "" if qt.get("numbers_ok", True) else " ⚠ " + L("تحقق من الأرقام في النص الأصلي", "check the numbers in the original")
             st.markdown(f"<div class='trace' dir='auto'><b>{L('ترجمة آلية للاقتباس', 'Machine translation of the quote')}"
-                        f"</b>{esc(warn)}<br>{esc(qt['translation'])}</div>", unsafe_allow_html=True)
+                        f"</b>{esc(warn)}<br>{bidi_esc(qt['translation'])}</div>", unsafe_allow_html=True)
     if chk_missing := res.get("checks", {}).get("missing"):
         st.caption(L("إجابة غير مكتملة: المستند لا يذكر ", "Incomplete: the document does not state ")
                    + "، ".join(FACET_LABELS.get(m, (m, m))[0 if lang() == "ar" else 1] for m in chk_missing))
@@ -1303,6 +1310,7 @@ def main() -> None:
     if page != "library":
         session_notice(refresh_only=True)
     VIEWS[page]()
+    doc_count()  # after uploads/deletions made by the page itself
     st.markdown(f"<div class='footer'>{L('ArabicDoc AI · مشروع شخصي لأحمد مسفر الجابري · مخرجات آلية يجب التحقق منها',
                                          'ArabicDoc AI · personal project by Ahmed Mesfer Aljabri · automated output, verify before use')}</div>",
                 unsafe_allow_html=True)

@@ -170,9 +170,13 @@ def unknown_names(question: str, scope_text_tokens: set[str]) -> list[str]:
     """Question names none of whose distinctive tokens occur in the documents in scope."""
     out = []
     lat: dict[str, str] | None = None
+    persons = set(_person_names(question))
     for n in question_names(question):
         terms = name_terms(n)
-        if not terms or any(t in scope_text_tokens for t in terms):
+        # An organisation is known by any distinctive word of its name; a person needs every part of the
+        # name ("خالد العتيبي" is not known because another document mentions a "خالد").
+        found = all if n in persons else any
+        if not terms or found(t in scope_text_tokens for t in terms):
             continue
         # An Arabic name in the question can be written in Latin letters in the document ("عمر الحربي" /
         # "Omar Al-Harbi"): every term of the name must then match a Latin token by its consonant skeleton.
@@ -181,6 +185,7 @@ def unknown_names(question: str, scope_text_tokens: set[str]) -> list[str]:
             for t in scope_text_tokens:
                 if t.isascii() and t.isalpha() and len(t) >= 3:
                     lat.setdefault(_skeleton_lat(t), t)
+        terms = [t for t in terms if t not in scope_text_tokens]  # the parts not found as written
         sk = [_skeleton_ar(t) for t in terms if not t.isascii()]
         if not (sk and len(sk) == len(terms) and all(len(k) >= 2 and k.replace("g", "j") in lat for k in sk)):
             out.append(n)

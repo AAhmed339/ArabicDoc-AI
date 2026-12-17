@@ -130,6 +130,8 @@ def test_arabic_name_matches_its_latin_spelling_and_unknown_names_do_not():
     assert unknown_names("كم إجمالي الراتب الشهري للموظف عمر الحربي؟", toks) == []
     assert unknown_names("كم راتب خالد العتيبي؟", toks) == ["خالد العتيبي"]
     assert latin_matches("صحراء", ["sahra", "digital"]) == ["sahra"]
+    # a person is known only when every part of the name is (another document's "خالد" is not enough)
+    assert unknown_names("كم راتب خالد العتيبي؟", toks | {"خالد"}) == ["خالد العتيبي"]
 
 
 def test_translation_keeps_the_source_numbers():

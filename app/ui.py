@@ -31,6 +31,29 @@ def esc(x) -> str:
     return html.escape(str(x))
 
 
+_LTR_RUN = re.compile(r"[A-Za-z0-9$€][A-Za-z0-9 ,.%/:@$€+\-]*[A-Za-z0-9%$€]|[A-Za-z0-9]")
+
+
+def bidi_esc(x) -> str:
+    """Escape for HTML; in a right-to-left line, Latin/number runs ("7,500 SAR", "INV-2026-0117") are isolated
+    as left-to-right, so the browser does not show "SAR 7,500" or move the dashes of an ID."""
+    s = str(x)
+    ar = sum("\u0600" <= c <= "\u06ff" for c in s)
+    lat = sum(c.isascii() and c.isalpha() for c in s)
+    if ar <= lat:
+        return html.escape(s)
+    out, last = [], 0
+    for m in _LTR_RUN.finditer(s):
+        if m.group(0).isdigit() or re.fullmatch(r"S\d+", m.group(0)):  # a lone number / citation tag is fine
+            continue
+        out += [html.escape(s[last:m.start()]), f"<bdi dir='ltr'>{html.escape(m.group(0).strip())}</bdi>"]
+        if m.group(0).endswith(" "):
+            out.append(" ")
+        last = m.end()
+    out.append(html.escape(s[last:]))
+    return "".join(out)
+
+
 def css() -> None:
     rtl = lang() == "ar"
     dark = is_dark()

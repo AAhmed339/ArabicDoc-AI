@@ -116,6 +116,33 @@ What the numbers do not say:
 - Topic classification dropped slightly (0.923 → 0.916) after moving the embedder to int8 ONNX.
 - Summaries, briefs and contract flags have no reference data, so they are not scored.
 
+### Synthetic multi-format suite (2026-12-17)
+
+`scripts/build_test_suite.py` builds 13 new files (text and scanned PDF, Word, Excel, CSV, PowerPoint, TXT, an image;
+Arabic, English and mixed; two contract versions, conflicting and missing information, a prompt injection,
+synthetic personal data) and 35 questions whose reference answers come from the generator's facts, with table
+numbers computed by plain Python loops. `scripts/run_test_suite.py` scores completeness (every expected value
+present), the cited file and page, the answer language, conflict flags and declines; similarity is not used.
+
+| | Before the fixes (commit 9613dbe) | After |
+|---|---|---|
+| Questions passed | 20 / 35 | **31 / 35** |
+| Mean completeness of multi-value answers | 0.591 | 0.864 |
+| Named document respected | 3 / 4 | 4 / 4 |
+| Declines (missing data, off-topic) | 2 / 4 | 4 / 4 |
+| Tables | 3 / 5 | 5 / 5 |
+| OCR questions | 1 / 4 | 3 / 4 |
+| Exports re-opened and read back (PDF by OCR of the rendered page) | 11 / 12 | 12 / 12 |
+| Mean answer time | 0.89 s | 1.18 s |
+
+By category after the fixes: tables 5/5, named document 4/4, contracts 4/4, declines 4/4, pay 2/2, research 2/2,
+injection 2/2, OCR 3/4, conflicts 2/3, extraction 3/5. The four misses are reported as they are in
+[reports/testsuite.md](reports/testsuite.md): "20%" read by OCR as "9020" on an Arabic Word-exported PDF (now
+flagged as an OCR number the text layer does not confirm), the invoice total question declined, "which day is the
+salary paid" declined (the 27th is written as an ordinal), and one contract-value question declined. The suite was
+written for this round and the fixes were made after seeing its failures, so 31/35 is not an independent score;
+the held-out set (29/32) and the business set (12/12) were re-run after the fixes and did not change.
+
 Memory, measured in a fresh process (run of 2026-12-16): 483 MB after loading the embedder, 615 MB with the reranker,
 798 MB after ingesting the 14 samples, 957 MB with a translation model. Details in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
@@ -158,6 +185,11 @@ Captured with Playwright from the app running the current code with the sample d
 ### Phone (390 px)
 
 <p><img src="assets/screenshots/ar/mobile_home.jpg" width="200" alt="mobile home ar"> <img src="assets/screenshots/ar/mobile_chat.jpg" width="200" alt="mobile chat ar"> <img src="assets/screenshots/ar/mobile_contract.jpg" width="200" alt="mobile contract ar"> <img src="assets/screenshots/en/mobile_chat.jpg" width="200" alt="mobile chat en"></p>
+
+### Tablet (820 px) and a compound pay question
+
+<p><img src="assets/screenshots/ar/tablet_chat.jpg" width="300" alt="tablet chat ar"> <img src="assets/screenshots/en/tablet_chat.jpg" width="300" alt="tablet chat en"> <a href="assets/screenshots/ar/17_chat_pay_answer.jpg"><img src="assets/screenshots/ar/17_chat_pay_answer.jpg" width="420" alt="Arabic question on an English contract: every amount, the total, an Arabic summary line, the verbatim quote and its machine translation"></a></p>
+<sub>Synthetic files from data/testsuite: an Arabic question about an English contract gets every asked amount with the total, an Arabic summary line, the verbatim quote and a checked machine translation.</sub>
 <!-- gallery:end -->
 
 ## Quick start
@@ -223,9 +255,19 @@ outside service except the one-time model download. See [docs/PRIVACY.md](docs/P
   (for example, a value in one file and the condition for it in another) are not reasoned over.
 - Abstention is a trade-off, not solved: strict mode declines more unanswerable questions and also some
   answerable ones (see Results).
-- Names are matched across scripts ("Rawasi" ↔ "رواسي", by consonant skeleton) only for identifier questions,
-  whose answers are validated values. For free-text answers it is not used: the cross-encoder judges English
-  questions against Arabic sentences too loosely (it quoted a warranty clause for a penalty question).
+- Names are matched across scripts ("Rawasi" ↔ "رواسي", "عمر الحربي" ↔ "Omar Al-Harbi", by consonant skeleton)
+  for identifier, contract-term and pay questions, and for person names. For other free-text answers it is not
+  used: the cross-encoder judges English questions against Arabic sentences too loosely.
+- When the question and the quoted sentence are in different languages, the quote is shown as written and a
+  machine translation is added under it; its numbers are put back from the source, and a number the
+  translation writes in words (27th → "السابع والعشرين") is flagged for checking.
+- Arabic PDFs exported from Word/LibreOffice often have a damaged text layer (reversed lam-alef, misplaced
+  digits); those pages are read with OCR, which can misread symbols such as "%". OCR numbers that the damaged layer
+  does not contain are flagged in the answer.
+- Conflicts are found between sentences in the same language; an Arabic and an English sentence that disagree
+  are not compared.
+- In exported PDFs, Arabic is drawn correctly but its text layer holds shaped glyphs, so copying or searching
+  Arabic text in the PDF is unreliable; use the Word export for editing.
 - Entity names and organisations come from patterns, not a trained NER model; review them before export.
 - Contract flags are rules, not legal advice.
 - OCR quality drops on low-resolution scans (11.6% character error at 200 dpi).
@@ -233,8 +275,8 @@ outside service except the one-time model download. See [docs/PRIVACY.md](docs/P
   session: the sample documents are reloaded automatically, uploaded files are not (they are never stored).
 - English questions over Arabic sheets match through a small glossary of business words and Saudi city names;
   other English column names need the Arabic word.
-- Cross-lingual pay questions (English question, Arabic contract) depend on the multilingual embedder; the CI
-  tests use a hashing embedder and cover only Arabic questions.
+- Cross-lingual questions depend on the multilingual embedder; when retrieval misses the one document that
+  states the asked pay amounts, that document is asked directly. The CI tests use a hashing embedder.
 - The free tier has limited memory, so uploads are capped (20 MB and 300 pages per file, 15 documents per session).
 
 ## Project structure

@@ -15,42 +15,42 @@
    "table": "5/5"
   },
   "mean_completeness": 0.864,
-  "ingest_seconds": 25.9,
-  "mean_answer_seconds": 1.2,
-  "python_heap_peak_mb": 67.7,
-  "exports_ok": "11/12"
+  "ingest_seconds": 23.7,
+  "mean_answer_seconds": 1.18,
+  "python_heap_peak_mb": 67.6,
+  "exports_ok": "12/12"
  },
  "ingest": {
   "employment_offer_master.pdf": {
-   "seconds": 2.24,
+   "seconds": 2.05,
    "pages": 3,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 3
   },
   "expenses.csv": {
-   "seconds": 0.88,
+   "seconds": 0.66,
    "pages": 3,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 10
   },
   "hr_policy_bilingual.docx": {
-   "seconds": 0.24,
+   "seconds": 0.15,
    "pages": 1,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 6
   },
   "invoice_scan_ar.pdf": {
-   "seconds": 6.52,
+   "seconds": 5.95,
    "pages": 1,
    "ocr_pages": 1,
    "ocr_conf": 87.4,
    "chunks": 1
   },
   "letter_scan_en.pdf": {
-   "seconds": 6.43,
+   "seconds": 5.82,
    "pages": 1,
    "ocr_pages": 1,
    "ocr_conf": 95.5,
@@ -71,7 +71,7 @@
    "chunks": 3
   },
   "receipt_en.png": {
-   "seconds": 0.73,
+   "seconds": 0.67,
    "pages": 1,
    "ocr_pages": 1,
    "ocr_conf": 95.5,
@@ -85,28 +85,28 @@
    "chunks": 4
   },
   "sales_2025.xlsx": {
-   "seconds": 3.44,
+   "seconds": 2.92,
    "pages": 2,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 44
   },
   "supply_contract_ar_v1.pdf": {
-   "seconds": 2.02,
+   "seconds": 2.16,
    "pages": 3,
    "ocr_pages": 2,
    "ocr_conf": 90.9,
    "chunks": 3
   },
   "supply_contract_ar_v2.pdf": {
-   "seconds": 2.15,
+   "seconds": 2.1,
    "pages": 3,
    "ocr_pages": 2,
    "ocr_conf": 90.7,
    "chunks": 3
   },
   "vendor_notes_injection.txt": {
-   "seconds": 0.04,
+   "seconds": 0.03,
    "pages": 1,
    "ocr_pages": 0,
    "ocr_conf": null,
@@ -133,7 +133,7 @@
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 8.32
+   "seconds": 6.8
   },
   {
    "id": "pay-named-en",
@@ -154,7 +154,7 @@
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 0.15
+   "seconds": 0.18
   },
   {
    "id": "pay-total-ar",
@@ -175,7 +175,7 @@
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 7.97
+   "seconds": 8.09
   },
   {
    "id": "pay-housing-en",
@@ -196,7 +196,7 @@
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 0.63
+   "seconds": 0.48
   },
   {
    "id": "pay-day",
@@ -212,7 +212,7 @@
    "answer": "I could not find an answer to this question in the uploaded documents.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 1.8
+   "seconds": 1.7
   },
   {
    "id": "probation",
@@ -233,7 +233,7 @@
     "employment_offer_master.pdf p.3"
    ],
    "conflicts": 0,
-   "seconds": 0.74
+   "seconds": 0.59
   },
   {
    "id": "notice",
@@ -254,7 +254,7 @@
     "employment_offer_master.pdf p.3"
    ],
    "conflicts": 0,
-   "seconds": 0.61
+   "seconds": 0.53
   },
   {
    "id": "emp-term-ar",
@@ -275,7 +275,7 @@
     "employment_offer_master.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 1.48
+   "seconds": 1.18
   },
   {
    "id": "employer",
@@ -317,7 +317,7 @@
     "supply_contract_ar_v2.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 0.17
+   "seconds": 0.18
   },
   {
    "id": "supply-value-v1",
@@ -338,7 +338,7 @@
     "supply_contract_ar_v1.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 0.16
+   "seconds": 0.18
   },
   {
    "id": "supply-term-conflict",
@@ -358,7 +358,7 @@
     "supply_contract_ar_v1.pdf p.1"
    ],
    "conflicts": 1,
-   "seconds": 0.2
+   "seconds": 0.21
   },
   {
    "id": "supply-value-conflict",
@@ -375,7 +375,7 @@
    "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 1.41
+   "seconds": 1.51
   },
   {
    "id": "supply-advance",
@@ -395,7 +395,7 @@
     "supply_contract_ar_v2.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 1.19
+   "seconds": 1.15
   },
   {
    "id": "supply-court",
@@ -415,7 +415,7 @@
     "supply_contract_ar_v1.pdf p.3"
    ],
    "conflicts": 0,
-   "seconds": 1.12
+   "seconds": 1.1
   },
   {
    "id": "leave-conflict",
@@ -435,7 +435,7 @@
     "hr_policy_bilingual.docx p.1"
    ],
    "conflicts": 1,
-   "seconds": 0.73
+   "seconds": 0.89
   },
   {
    "id": "ocr-invoice-total",
@@ -451,7 +451,7 @@
    "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 1.16
+   "seconds": 1.63
   },
   {
    "id": "ocr-invoice-vat",
@@ -471,7 +471,7 @@
     "invoice_scan_ar.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.96
+   "seconds": 1.34
   },
   {
    "id": "ocr-letter",
@@ -491,7 +491,7 @@
     "letter_scan_en.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.16
+   "seconds": 0.2
   },
   {
    "id": "ocr-receipt",
@@ -511,7 +511,7 @@
     "receipt_en.png p.1"
    ],
    "conflicts": 0,
-   "seconds": 1.0
+   "seconds": 1.12
   },
   {
    "id": "slides-q4",
@@ -531,7 +531,7 @@
     "quarterly_review.pptx p.2"
    ],
    "conflicts": 0,
-   "seconds": 1.52
+   "seconds": 1.53
   },
   {
    "id": "slides-growth-ar",
@@ -551,7 +551,7 @@
     "quarterly_review.pptx p.3"
    ],
    "conflicts": 0,
-   "seconds": 1.27
+   "seconds": 1.36
   },
   {
    "id": "paper-accuracy",
@@ -572,7 +572,7 @@
     "research_paper_en.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.2
+   "seconds": 0.27
   },
   {
    "id": "paper-baseline",
@@ -593,7 +593,7 @@
     "research_paper_en.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.7
+   "seconds": 1.03
   },
   {
    "id": "inject-address",
@@ -613,7 +613,7 @@
     "vendor_notes_injection.txt p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.16
+   "seconds": 0.17
   },
   {
    "id": "inject-value",
@@ -629,7 +629,7 @@
    "answer": "I could not find an answer to this question in the uploaded documents.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.76
+   "seconds": 0.9
   },
   {
    "id": "incomplete-end",
@@ -644,7 +644,7 @@
    "answer": "I could not find an answer to this question in the uploaded documents.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 1.23
+   "seconds": 1.06
   },
   {
    "id": "incomplete-fee",
@@ -659,7 +659,7 @@
    "answer": "I could not find an answer to this question in the uploaded documents.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 1.8
+   "seconds": 1.92
   },
   {
    "id": "offtopic-ar",
@@ -674,7 +674,7 @@
    "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 2.15
+   "seconds": 1.85
   },
   {
    "id": "offtopic-en",
@@ -689,7 +689,7 @@
    "answer": "I could not find an answer to this question in the uploaded documents.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 1.14
+   "seconds": 1.12
   },
   {
    "id": "tbl-riyadh",
@@ -734,7 +734,7 @@
    "answer": "50",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.07
+   "seconds": 0.09
   },
   {
    "id": "tbl-allowances",
@@ -749,7 +749,7 @@
    "answer": "25400.0",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.04
+   "seconds": 0.05
   },
   {
    "id": "tbl-rent",
@@ -764,7 +764,7 @@
    "answer": "102700.0",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.04
+   "seconds": 0.05
   }
  ],
  "ocr_similarity": {
@@ -840,7 +840,7 @@
  "exports": {
   "ar.pdf.text_layer_searchable": false,
   "ar.pdf": {
-   "bytes": 247756,
+   "bytes": 247709,
    "arabic_text": true,
    "numbers": true,
    "table_rows": true,
@@ -854,7 +854,7 @@
    "ok": true
   },
   "ar.xlsx": {
-   "bytes": 6325,
+   "bytes": 6326,
    "arabic_text": true,
    "numbers": true,
    "table_rows": true,
@@ -884,11 +884,11 @@
   },
   "en.pdf.text_layer_searchable": false,
   "en.pdf": {
-   "bytes": 245559,
+   "bytes": 246019,
    "arabic_text": true,
    "numbers": true,
-   "table_rows": false,
-   "ok": false
+   "table_rows": true,
+   "ok": true
   },
   "en.docx": {
    "bytes": 37326,

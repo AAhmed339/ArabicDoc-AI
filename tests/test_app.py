@@ -70,3 +70,13 @@ def test_app_session_writes_no_user_file(tmp_path, monkeypatch):
     lib.ask("كم الراتب الأساسي؟", use_llm=False)
     lib.clear()
     assert {p for p in Path(tmp_path).rglob("*")} == before and not lib.docs and not lib.index.chunks
+
+
+def test_sidebar_count_includes_files_processed_in_the_same_run():
+    """The sidebar said 0 documents right after 'Process files' (it was drawn before the files were read)."""
+    at = AppTest.from_file(APP, default_timeout=300).run()
+    at.radio(key="nav").set_value("library").run()
+    [b for b in at.button if "تحميل المستندات التجريبية" in b.label][0].click().run()
+    n = len(at.session_state.lib.docs)
+    assert n >= 8
+    assert any(f"المستندات في هذه الجلسة: {n}" in c.value for c in at.sidebar.caption)
