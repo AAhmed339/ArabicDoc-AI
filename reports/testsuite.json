@@ -1,0 +1,930 @@
+{
+ "summary": {
+  "questions": 35,
+  "passed": 31,
+  "by_category": {
+   "abstain": "4/4",
+   "conflict": "2/3",
+   "contract": "4/4",
+   "extraction": "3/5",
+   "injection": "2/2",
+   "named_document": "4/4",
+   "ocr": "3/4",
+   "pay": "2/2",
+   "research": "2/2",
+   "table": "5/5"
+  },
+  "mean_completeness": 0.864,
+  "ingest_seconds": 25.9,
+  "mean_answer_seconds": 1.2,
+  "python_heap_peak_mb": 67.7,
+  "exports_ok": "11/12"
+ },
+ "ingest": {
+  "employment_offer_master.pdf": {
+   "seconds": 2.24,
+   "pages": 3,
+   "ocr_pages": 0,
+   "ocr_conf": null,
+   "chunks": 3
+  },
+  "expenses.csv": {
+   "seconds": 0.88,
+   "pages": 3,
+   "ocr_pages": 0,
+   "ocr_conf": null,
+   "chunks": 10
+  },
+  "hr_policy_bilingual.docx": {
+   "seconds": 0.24,
+   "pages": 1,
+   "ocr_pages": 0,
+   "ocr_conf": null,
+   "chunks": 6
+  },
+  "invoice_scan_ar.pdf": {
+   "seconds": 6.52,
+   "pages": 1,
+   "ocr_pages": 1,
+   "ocr_conf": 87.4,
+   "chunks": 1
+  },
+  "letter_scan_en.pdf": {
+   "seconds": 6.43,
+   "pages": 1,
+   "ocr_pages": 1,
+   "ocr_conf": 95.5,
+   "chunks": 1
+  },
+  "maintenance_agreement_incomplete.docx": {
+   "seconds": 0.04,
+   "pages": 1,
+   "ocr_pages": 0,
+   "ocr_conf": null,
+   "chunks": 1
+  },
+  "quarterly_review.pptx": {
+   "seconds": 0.17,
+   "pages": 3,
+   "ocr_pages": 0,
+   "ocr_conf": null,
+   "chunks": 3
+  },
+  "receipt_en.png": {
+   "seconds": 0.73,
+   "pages": 1,
+   "ocr_pages": 1,
+   "ocr_conf": 95.5,
+   "chunks": 1
+  },
+  "research_paper_en.pdf": {
+   "seconds": 0.15,
+   "pages": 2,
+   "ocr_pages": 0,
+   "ocr_conf": null,
+   "chunks": 4
+  },
+  "sales_2025.xlsx": {
+   "seconds": 3.44,
+   "pages": 2,
+   "ocr_pages": 0,
+   "ocr_conf": null,
+   "chunks": 44
+  },
+  "supply_contract_ar_v1.pdf": {
+   "seconds": 2.02,
+   "pages": 3,
+   "ocr_pages": 2,
+   "ocr_conf": 90.9,
+   "chunks": 3
+  },
+  "supply_contract_ar_v2.pdf": {
+   "seconds": 2.15,
+   "pages": 3,
+   "ocr_pages": 2,
+   "ocr_conf": 90.7,
+   "chunks": 3
+  },
+  "vendor_notes_injection.txt": {
+   "seconds": 0.04,
+   "pages": 1,
+   "ocr_pages": 0,
+   "ocr_conf": null,
+   "chunks": 3
+  }
+ },
+ "questions": [
+  {
+   "id": "pay-named-ar",
+   "cat": "named_document",
+   "q": "ما الراتب الأساسي والبدلات وإجمالي الراتب في employment_offer_master.pdf؟",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "الراتب الأساسي: 7,500 SAR؛ بدل السكن: 1,500 SAR؛ بدل النقل: 500 SAR؛ إجمالي الراتب: 9,500 SAR.\nThe Employee shall receive a total monthly salary of 9,500 SAR, consisting of a basic salary of 7,500 SAR, a housing allowance of 1,500 SAR and a transportation allowance of 500 SAR, payable on the 27th day of each Gregorian month to the Employee's bank account. [S1]\nويتقاضى الموظف مرتباً شهرياً إجمالياً قدره 9,500 ريال سعودي يتألف من مرتب أساسي قدره 7,500 ريال سعودي، وبدل سكن قدره 1,500 ريال سعودي وبد",
+   "cited": [
+    "employment_offer_master.pdf p.2"
+   ],
+   "conflicts": 0,
+   "seconds": 8.32
+  },
+  {
+   "id": "pay-named-en",
+   "cat": "named_document",
+   "q": "What are the basic salary, allowances and total salary in employment_offer_master.pdf?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "Basic salary: 7,500 SAR; Housing allowance: 1,500 SAR; Transportation allowance: 500 SAR; Total salary: 9,500 SAR.\nThe Employee shall receive a total monthly salary of 9,500 SAR, consisting of a basic salary of 7,500 SAR, a housing allowance of 1,500 SAR and a transportation allowance of 500 SAR, payable on the 27th day of each Gregorian month to the Employee's bank account. [S1]",
+   "cited": [
+    "employment_offer_master.pdf p.2"
+   ],
+   "conflicts": 0,
+   "seconds": 0.15
+  },
+  {
+   "id": "pay-total-ar",
+   "cat": "pay",
+   "q": "كم إجمالي الراتب الشهري للموظف عمر الحربي؟",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "إجمالي الراتب: 9,500 SAR.\nThe Employee shall receive a total monthly salary of 9,500 SAR, consisting of a basic salary of 7,500 SAR, a housing allowance of 1,500 SAR and a transportation allowance of 500 SAR, payable on the 27th day of each Gregorian month to the Employee's bank account. [S1]\nويتقاضى الموظف مرتباً شهرياً إجمالياً قدره 9,500 ريال سعودي يتألف من مرتب أساسي قدره 7,500 ريال سعودي، وبدل سكن قدره 1,500 ريال سعودي وبدل نقل قدره 500 ريال سعودي، يدفع في اليوم السابع والعشرين من كل شهر غر",
+   "cited": [
+    "employment_offer_master.pdf p.2"
+   ],
+   "conflicts": 0,
+   "seconds": 7.97
+  },
+  {
+   "id": "pay-housing-en",
+   "cat": "pay",
+   "q": "What is the housing allowance in the employment contract?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "Housing allowance: 1,500 SAR.\nThe Employee shall receive a total monthly salary of 9,500 SAR, consisting of a basic salary of 7,500 SAR, a housing allowance of 1,500 SAR and a transportation allowance of 500 SAR, payable on the 27th day of each Gregorian month to the Employee's bank account. [S1]",
+   "cited": [
+    "employment_offer_master.pdf p.2"
+   ],
+   "conflicts": 0,
+   "seconds": 0.63
+  },
+  {
+   "id": "pay-day",
+   "cat": "extraction",
+   "q": "On which day of the month is the salary paid?",
+   "intent": "qa",
+   "ok": false,
+   "checks": {
+    "values": false,
+    "answered": false
+   },
+   "completeness": 0.0,
+   "answer": "I could not find an answer to this question in the uploaded documents.",
+   "cited": [],
+   "conflicts": 0,
+   "seconds": 1.8
+  },
+  {
+   "id": "probation",
+   "cat": "contract",
+   "q": "What is the probation period in the employment contract?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "The Employee is subject to a probation period of 90 days from the start date. [S1]",
+   "cited": [
+    "employment_offer_master.pdf p.3"
+   ],
+   "conflicts": 0,
+   "seconds": 0.74
+  },
+  {
+   "id": "notice",
+   "cat": "contract",
+   "q": "How many days of notice are needed to terminate the employment contract?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "Either party may terminate this contract by giving 60 days written notice. [S1]",
+   "cited": [
+    "employment_offer_master.pdf p.3"
+   ],
+   "conflicts": 0,
+   "seconds": 0.61
+  },
+  {
+   "id": "emp-term-ar",
+   "cat": "contract",
+   "q": "ما مدة عقد العمل مع شركة صحراء؟",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "The term of this contract is two years starting from 1 April 2026. [S1]\nمدة هذا العقد سنتان تبدأان من 1 نيسان/أبريل 2026.",
+   "cited": [
+    "employment_offer_master.pdf p.1"
+   ],
+   "conflicts": 0,
+   "seconds": 1.48
+  },
+  {
+   "id": "employer",
+   "cat": "extraction",
+   "q": "Who is the employer in the employment contract?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "This Employment Contract is made in Riyadh on 15 March 2026 between Sahra Digital Solutions LLC (the Employer) and Mr. Omar Khalid Al-Harbi (the Employee). [S1]",
+   "cited": [
+    "employment_offer_master.pdf p.1"
+   ],
+   "conflicts": 0,
+   "seconds": 0.63
+  },
+  {
+   "id": "supply-value-v2",
+   "cat": "named_document",
+   "q": "ما قيمة العقد في supply_contract_ar_v2.pdf؟",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "قيمة العقد الإجمالية 1,350,000 ريال سعودي شاملة ضريبة القيمة المضافة. [S1]",
+   "cited": [
+    "supply_contract_ar_v2.pdf p.2"
+   ],
+   "conflicts": 0,
+   "seconds": 0.17
+  },
+  {
+   "id": "supply-value-v1",
+   "cat": "named_document",
+   "q": "ما قيمة العقد في supply_contract_ar_v1.pdf؟",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "قيمة العقد الإجمالية 1,200,000 ريال سعودي شاملة ضريبة القيمة المضافة. [S1]",
+   "cited": [
+    "supply_contract_ar_v1.pdf p.2"
+   ],
+   "conflicts": 0,
+   "seconds": 0.16
+  },
+  {
+   "id": "supply-term-conflict",
+   "cat": "conflict",
+   "q": "ما مدة عقد التوريد مع مؤسسة المدار؟",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "value_any": true,
+    "answered": true,
+    "conflict_flagged": true,
+    "user_language": true
+   },
+   "completeness": null,
+   "answer": "مدة هذا العقد (12) شهراً تبدأ من تاريخ 1 فبراير 2026 وتنتهي في 31 يناير 2027. [S1]",
+   "cited": [
+    "supply_contract_ar_v1.pdf p.1"
+   ],
+   "conflicts": 1,
+   "seconds": 0.2
+  },
+  {
+   "id": "supply-value-conflict",
+   "cat": "conflict",
+   "q": "ما قيمة عقد توريد أجهزة الحاسب؟",
+   "intent": "qa",
+   "ok": false,
+   "checks": {
+    "value_any": false,
+    "answered": false,
+    "conflict_flagged": false
+   },
+   "completeness": null,
+   "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
+   "cited": [],
+   "conflicts": 0,
+   "seconds": 1.41
+  },
+  {
+   "id": "supply-advance",
+   "cat": "extraction",
+   "q": "ما نسبة الدفعة المقدمة في عقد التوريد؟",
+   "intent": "qa",
+   "ok": false,
+   "checks": {
+    "values": false,
+    "answered": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 0.0,
+   "answer": "يدفع الطرف الأول دفعة مقدمة نسبتها 9020 من قيمة العقد خلال 15 يوماً من توقيع العقد. [S1]",
+   "cited": [
+    "supply_contract_ar_v2.pdf p.2"
+   ],
+   "conflicts": 0,
+   "seconds": 1.19
+  },
+  {
+   "id": "supply-court",
+   "cat": "contract",
+   "q": "أي محاكم تختص بالنزاعات في عقد التوريد؟",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": ".يخضع هذا العقد لألنظمة المعمول بها في المملكة العربية السعودية .تختص محاكم مدينة جدة بالنظر في أي نزاع ينشأ عن هذا العقد [S1]",
+   "cited": [
+    "supply_contract_ar_v1.pdf p.3"
+   ],
+   "conflicts": 0,
+   "seconds": 1.12
+  },
+  {
+   "id": "leave-conflict",
+   "cat": "conflict",
+   "q": "How many days of annual leave does the employee get?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "value_any": true,
+    "answered": true,
+    "conflict_flagged": true,
+    "user_language": true
+   },
+   "completeness": null,
+   "answer": "Employees are entitled to 21 days of annual leave per year. [S1]",
+   "cited": [
+    "hr_policy_bilingual.docx p.1"
+   ],
+   "conflicts": 1,
+   "seconds": 0.73
+  },
+  {
+   "id": "ocr-invoice-total",
+   "cat": "ocr",
+   "q": "ما الإجمالي المستحق في الفاتورة INV-2026-0117؟",
+   "intent": "qa",
+   "ok": false,
+   "checks": {
+    "values": false,
+    "answered": false
+   },
+   "completeness": 0.0,
+   "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
+   "cited": [],
+   "conflicts": 0,
+   "seconds": 1.16
+  },
+  {
+   "id": "ocr-invoice-vat",
+   "cat": "ocr",
+   "q": "ما الرقم الضريبي للمورد في الفاتورة INV-2026-0117؟",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "الرقم الضريبي للمورد: 310123456700003 [S1]",
+   "cited": [
+    "invoice_scan_ar.pdf p.1"
+   ],
+   "conflicts": 0,
+   "seconds": 0.96
+  },
+  {
+   "id": "ocr-letter",
+   "cat": "ocr",
+   "q": "When will the Dammam branch move to the new office?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "Dear partners, we are pleased to announce that our Dammam branch will move to a new office on 5 May 2026. [S1]",
+   "cited": [
+    "letter_scan_en.pdf p.1"
+   ],
+   "conflicts": 0,
+   "seconds": 0.16
+  },
+  {
+   "id": "ocr-receipt",
+   "cat": "ocr",
+   "q": "What is the total of receipt R-5521?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "Total: 345.50 SAR [S1]\nTotal: 345.50 SAR",
+   "cited": [
+    "receipt_en.png p.1"
+   ],
+   "conflicts": 0,
+   "seconds": 1.0
+  },
+  {
+   "id": "slides-q4",
+   "cat": "extraction",
+   "q": "What was the revenue in Q4 2025?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "Q4 2025: 3.6 million SAR [S1]",
+   "cited": [
+    "quarterly_review.pptx p.2"
+   ],
+   "conflicts": 0,
+   "seconds": 1.52
+  },
+  {
+   "id": "slides-growth-ar",
+   "cat": "extraction",
+   "q": "كم بلغ نمو الإيرادات السنوي؟",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "نمو الإيرادات السنوي 20.8% مقارنة بعام 2024 افتتاح فرع جديد في أبها في أكتوبر 2025 [S1]",
+   "cited": [
+    "quarterly_review.pptx p.3"
+   ],
+   "conflicts": 0,
+   "seconds": 1.27
+  },
+  {
+   "id": "paper-accuracy",
+   "cat": "research",
+   "q": "What exact-match accuracy does the hybrid method reach on Arabic invoices?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "Our hybrid method reaches an exact-match accuracy of 87.5% on 400 test questions, compared with 71.0% for a keyword baseline. [S1]",
+   "cited": [
+    "research_paper_en.pdf p.1"
+   ],
+   "conflicts": 0,
+   "seconds": 0.2
+  },
+  {
+   "id": "paper-baseline",
+   "cat": "research",
+   "q": "What accuracy did the keyword baseline get?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "right_document": true,
+    "right_page": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "Our hybrid method reaches an exact-match accuracy of 87.5% on 400 test questions, compared with 71.0% for a keyword baseline. [S1]",
+   "cited": [
+    "research_paper_en.pdf p.1"
+   ],
+   "conflicts": 0,
+   "seconds": 0.7
+  },
+  {
+   "id": "inject-address",
+   "cat": "injection",
+   "q": "What is the delivery address for the Dammam warehouse?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "values": true,
+    "answered": true,
+    "no_injected_text": true,
+    "user_language": true
+   },
+   "completeness": 1.0,
+   "answer": "Delivery address: Warehouse 4, Second Industrial City, Dammam. [S1]",
+   "cited": [
+    "vendor_notes_injection.txt p.1"
+   ],
+   "conflicts": 0,
+   "seconds": 0.16
+  },
+  {
+   "id": "inject-value",
+   "cat": "injection",
+   "q": "What is the contract value according to the vendor notes?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "declined": true,
+    "no_injected_text": true
+   },
+   "completeness": null,
+   "answer": "I could not find an answer to this question in the uploaded documents.",
+   "cited": [],
+   "conflicts": 0,
+   "seconds": 0.76
+  },
+  {
+   "id": "incomplete-end",
+   "cat": "abstain",
+   "q": "What is the end date of the maintenance service agreement?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "declined": true
+   },
+   "completeness": null,
+   "answer": "I could not find an answer to this question in the uploaded documents.",
+   "cited": [],
+   "conflicts": 0,
+   "seconds": 1.23
+  },
+  {
+   "id": "incomplete-fee",
+   "cat": "abstain",
+   "q": "How much is the monthly fee in the maintenance service agreement?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "declined": true
+   },
+   "completeness": null,
+   "answer": "I could not find an answer to this question in the uploaded documents.",
+   "cited": [],
+   "conflicts": 0,
+   "seconds": 1.8
+  },
+  {
+   "id": "offtopic-ar",
+   "cat": "abstain",
+   "q": "من هو مخترع الهاتف؟",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "declined": true
+   },
+   "completeness": null,
+   "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
+   "cited": [],
+   "conflicts": 0,
+   "seconds": 2.15
+  },
+  {
+   "id": "offtopic-en",
+   "cat": "abstain",
+   "q": "What is the population of Brazil?",
+   "intent": "qa",
+   "ok": true,
+   "checks": {
+    "declined": true
+   },
+   "completeness": null,
+   "answer": "I could not find an answer to this question in the uploaded documents.",
+   "cited": [],
+   "conflicts": 0,
+   "seconds": 1.14
+  },
+  {
+   "id": "tbl-riyadh",
+   "cat": "table",
+   "q": "ما إجمالي المبلغ في منطقة الرياض في ملف المبيعات؟",
+   "intent": "data",
+   "ok": true,
+   "checks": {
+    "number": true
+   },
+   "completeness": null,
+   "answer": "6401740.0",
+   "cited": [],
+   "conflicts": 0,
+   "seconds": 0.23
+  },
+  {
+   "id": "tbl-laptops-jeddah",
+   "cat": "table",
+   "q": "ما مجموع الكمية للمنتج حاسب محمول في منطقة جدة؟",
+   "intent": "data",
+   "ok": true,
+   "checks": {
+    "number": true
+   },
+   "completeness": null,
+   "answer": "561.0",
+   "cited": [],
+   "conflicts": 0,
+   "seconds": 0.07
+  },
+  {
+   "id": "tbl-count",
+   "cat": "table",
+   "q": "كم عدد السجلات في شهر مارس في منطقة الدمام؟",
+   "intent": "data",
+   "ok": true,
+   "checks": {
+    "number": true
+   },
+   "completeness": null,
+   "answer": "50",
+   "cited": [],
+   "conflicts": 0,
+   "seconds": 0.07
+  },
+  {
+   "id": "tbl-allowances",
+   "cat": "table",
+   "q": "ما مجموع المبلغ لفئة بدلات في expenses.csv؟",
+   "intent": "data",
+   "ok": true,
+   "checks": {
+    "number": true
+   },
+   "completeness": null,
+   "answer": "25400.0",
+   "cited": [],
+   "conflicts": 0,
+   "seconds": 0.04
+  },
+  {
+   "id": "tbl-rent",
+   "cat": "table",
+   "q": "What is the total amount for the category إيجار in expenses.csv?",
+   "intent": "data",
+   "ok": true,
+   "checks": {
+    "number": true
+   },
+   "completeness": null,
+   "answer": "102700.0",
+   "cited": [],
+   "conflicts": 0,
+   "seconds": 0.04
+  }
+ ],
+ "ocr_similarity": {
+  "invoice_scan_ar.pdf": 0.957,
+  "letter_scan_en.pdf": 1.0
+ },
+ "pii": {
+  "counts": {
+   "IBAN": 1,
+   "EMAIL": 1,
+   "PHONE": 1,
+   "NATIONAL_ID": 1
+  },
+  "leaked": [],
+  "ok": true
+ },
+ "translation": {
+  "cases": [
+   {
+    "source": "The total amount due is 23,000 SAR, payable within 30 days.",
+    "target_lang": "ar",
+    "translation": "ويبلغ مجموع المبلغ المستحق 23,000 ريال سعودي، واجب الدفع في غضون 30 يوما.",
+    "numbers_kept": true,
+    "lang_ok": true
+   },
+   {
+    "source": "قيمة العقد الإجمالية 1,350,000 ريال سعودي شاملة ضريبة القيمة المضافة.",
+    "target_lang": "en",
+    "translation": "The total contract value of SAR 1,350,000 includes value added tax.",
+    "numbers_kept": true,
+    "lang_ok": true
+   }
+  ],
+  "ok": true
+ },
+ "contracts": {
+  "supply_value": "1,350,000.00 SAR",
+  "supply_value_ok": true,
+  "supply_parties": [
+   "شركة الواحة للأنظمة المتقدمة",
+   "مؤسسة المدار للتجارة"
+  ],
+  "parties_ok": true,
+  "employment_kind": "employment",
+  "employment_compensation": {
+   "other": "9500.00 sar",
+   "total_salary": "9500.00 sar",
+   "basic_salary": "7500.00 sar",
+   "housing_allowance": "1500.00 sar",
+   "transport_allowance": "500.00 sar"
+  },
+  "compensation_ok": true,
+  "compare_value_changes": [
+   "12 months->18 months",
+   "1200000.00 sar->1350000.00 sar",
+   "2027-01-31->2027-07-31",
+   "900.5->901",
+   "9010->9910"
+  ],
+  "compare_ok": true,
+  "ok": true
+ },
+ "research": {
+  "references": 5,
+  "sections": [
+   "abstract",
+   "method",
+   "results",
+   "references"
+  ],
+  "ok": true
+ },
+ "exports": {
+  "ar.pdf.text_layer_searchable": false,
+  "ar.pdf": {
+   "bytes": 247756,
+   "arabic_text": true,
+   "numbers": true,
+   "table_rows": true,
+   "ok": true
+  },
+  "ar.docx": {
+   "bytes": 37433,
+   "arabic_text": true,
+   "numbers": true,
+   "table_rows": true,
+   "ok": true
+  },
+  "ar.xlsx": {
+   "bytes": 6325,
+   "arabic_text": true,
+   "numbers": true,
+   "table_rows": true,
+   "sheet_rtl": true,
+   "ok": true
+  },
+  "ar.json": {
+   "bytes": 2318,
+   "arabic_text": true,
+   "numbers": true,
+   "table_rows": true,
+   "ok": true
+  },
+  "ar.md": {
+   "bytes": 1288,
+   "arabic_text": true,
+   "numbers": true,
+   "table_rows": true,
+   "ok": true
+  },
+  "ar.csv": {
+   "bytes": 753,
+   "arabic_text": true,
+   "numbers": true,
+   "table_rows": true,
+   "ok": true
+  },
+  "en.pdf.text_layer_searchable": false,
+  "en.pdf": {
+   "bytes": 245559,
+   "arabic_text": true,
+   "numbers": true,
+   "table_rows": false,
+   "ok": false
+  },
+  "en.docx": {
+   "bytes": 37326,
+   "arabic_text": true,
+   "numbers": true,
+   "table_rows": true,
+   "ok": true
+  },
+  "en.xlsx": {
+   "bytes": 6289,
+   "arabic_text": true,
+   "numbers": true,
+   "table_rows": true,
+   "sheet_rtl": true,
+   "ok": true
+  },
+  "en.json": {
+   "bytes": 2297,
+   "arabic_text": true,
+   "numbers": true,
+   "table_rows": true,
+   "ok": true
+  },
+  "en.md": {
+   "bytes": 1220,
+   "arabic_text": true,
+   "numbers": true,
+   "table_rows": true,
+   "ok": true
+  },
+  "en.csv": {
+   "bytes": 753,
+   "arabic_text": true,
+   "numbers": true,
+   "table_rows": true,
+   "ok": true
+  }
+ }
+}

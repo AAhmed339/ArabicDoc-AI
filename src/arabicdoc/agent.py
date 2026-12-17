@@ -54,6 +54,8 @@ class AgentResult:
     trace: list[Step] = field(default_factory=list)
     checks: dict = field(default_factory=dict)
     conflicts: list[dict] = field(default_factory=list)
+    # Quotes in another language than the question, with a machine translation (see translate_quotes).
+    translations: list[dict] = field(default_factory=list)
 
 
 class _Timer:
@@ -130,15 +132,32 @@ def find_conflicts(answer, embedder, min_sim: float = 0.8) -> list[dict]:
     out: list[dict] = []
     by_tag = {c.tag: c for c in answer.citations}
     # Every quoted sentence of the answer (several can share one page tag), with its citation.
-    for quote, tag in re.findall(r"(.+?)\s*\[(S\d+)\]", answer.text, flags=re.S):
+    for quote, tag in re.findall(r"([^\n]+?)\s*\[(S\d+)\]", answer.text):
         if tag in by_tag:
             out += _conflicts_for(dataclasses.replace(by_tag[tag], quote=quote.strip()), answer, embedder, min_sim)
     uniq = {(c["other"], c["cited"]): c for c in out}
     return sorted(uniq.values(), key=lambda x: -x["similarity"])[:3]
 
 
+_DUR = re.compile(r"(\d+)\)?\s*(?:(days?|يوم[اًا]?|أيام)|(weeks?|أسابيع|أسبوع[اًا]?)|(months?|شهر[اًا]?|أشهر|شهور)|(years?|سن[ةه]|سنوات|عام[اًا]?|أعوام))", re.I)
+
+
+def _values(text: str, types=_VALUE_TYPES) -> set[tuple[str, str]]:
+    """Typed values of a sentence: extracted entities, plus plain "<n> days/months/years" durations
+    ("entitled to 30 days of annual leave"), which the entity extractor only tags after a cue such as
+    "for a period of"."""
+    vals = {(e.type, e.value) for e in extract_entities(text) if e.type in types}
+    if "DURATION" in types and not any(t == "DURATION" for t, _ in vals):
+        from .extract import ascii_digits
+
+        for m in _DUR.finditer(ascii_digits(text)):
+            unit = ("day", "week", "month", "year")[next(i for i in range(4) if m.group(i + 2))]
+            vals.add(("DURATION", f"{int(m.group(1))} {unit}"))
+    return vals
+
+
 def _conflicts_for(cited, answer, embedder, min_sim: float) -> list[dict]:
-    c_vals = {(e.type, e.value) for e in extract_entities(cited.quote) if e.type in _VALUE_TYPES}
+    c_vals = _values(cited.quote)
     if not c_vals:
         return []
     c_types = {t for t, _ in c_vals}
@@ -157,7 +176,7 @@ def _conflicts_for(cited, answer, embedder, min_sim: float) -> list[dict]:
             if s.strip() == cited.quote.strip() or s.strip() in seen:
                 continue
             seen.add(s.strip())
-            vals = {(e.type, e.value) for e in extract_entities(s) if e.type in c_types}
+            vals = {v for v in _values(s, tuple(c_types)) if v[0] in c_types}
             # Compare per kind of value: two versions that share a start date but state different
             # durations still conflict ("(12) شهراً تبدأ من 1 يناير" vs "(18) شهراً تبدأ من 1 يناير").
             differ = set()
@@ -208,18 +227,39 @@ def run(lib, question: str, doc_ids: list[str] | None = None, history: list[str]
     trace: list[Step] = []
     lang = lang or ("ar" if detect_language(question) in ("ar", "mixed") else "en")
     scope = doc_ids or [r.doc_id for r in lib.list_docs()]
+    with _Timer(trace, "scope") as t:
+        # A document the question names ("... in contract_2026.pdf") is the scope for every tool, before
+        # routing: a table elsewhere must not answer a question about a named contract.
+        named = lib.named_docs(question, [d for d in scope if d in lib.docs])
+        if named:
+            scope = doc_ids = named
+            t.detail = "named in the question: " + ", ".join(lib.docs[d].filename for d in named)
+        else:
+            t.detail = f"{len(scope)} document(s)"
     docs = [lib.docs[d] for d in scope if d in lib.docs]
     with _Timer(trace, "route") as t:
         tab = [d for d in docs if d.frames or d.tables]
+        note = ""
         if tab:  # data questions must mention a column or a cell value of some table in scope
-            from .tabular import relevance
+            from .tabular import named_columns, relevance
 
             # One shared cell value ("أجهزة" in "أمر شراء الأجهزة") is weak evidence when text documents are
             # also in scope: then a column name or two cell values are needed.
-            need = 2 if any(not (d.frames or d.tables) for d in docs) else 1
+            text_docs = [d for d in docs if not (d.frames or d.tables)]
+            need = 2 if text_docs else 1
             tab = [d for d in tab if max((relevance(question, f, n) for n, f in lib.frames(d.doc_id).items()), default=0) >= need]
+            # A pay question ("الراتب والبدلات") that a text document answers with labelled amounts goes to
+            # document QA unless it names a table column: a category "بدلات" in an expense sheet is not
+            # someone's allowance.
+            prose = [d for d in docs if d.file_type not in _SHEETS]  # contracts, letters (tables inside count)
+            if tab and prose and (asked := _pay_roles(question)):
+                named_col = any(named_columns(question, f) for d in tab for f in lib.frames(d.doc_id).values())
+                holders = [d for d in prose if asked & lib.pay_roles(d.doc_id)]
+                if holders and not named_col:
+                    note = f"; pay question answered by labelled amounts in {holders[0].filename}, not by a table"
+                    tab = []
         intent = route(question, bool(tab), len(docs))
-        t.detail = f"intent={intent}; documents in scope={len(docs)}; with tables={len(tab)}"
+        t.detail = f"intent={intent}; documents in scope={len(docs)}; with tables={len(tab)}{note}"
     res = AgentResult(intent, question, None, trace)
 
     if intent == "data":
@@ -275,6 +315,15 @@ def run(lib, question: str, doc_ids: list[str] | None = None, history: list[str]
         ans = lib.ask(question, doc_ids=qscope or None, use_llm=use_llm, retrieval_query=rq)
         if qscope is not scope and not ans.answered:  # the follow-up is about something else after all
             ans = lib.ask(question, doc_ids=scope or None, use_llm=use_llm, retrieval_query=rq)
+        if not ans.answered and (asked := _pay_roles(question)):
+            # Cross-language retrieval can miss the one document that states the asked pay amounts (an Arabic
+            # question about an English contract): ask that document directly.
+            holders = [d for d in scope if d in lib.docs and asked & lib.pay_roles(d)]
+            if len(holders) == 1:
+                retry = lib.ask(question, doc_ids=holders, use_llm=use_llm, retrieval_query=rq)
+                if retry.answered:
+                    ans = retry
+                    ans.anchor = ans.anchor or f"pay amounts → {lib.docs[holders[0]].filename}"
         res.answer = ans
         t.detail = (f"{len(ans.evidence)} passages ({'hybrid + cross-encoder rerank' if ans.reranked else 'hybrid'}); "
                     f"confidence={ans.confidence:.2f}; mode={ans.mode}")
@@ -290,9 +339,60 @@ def run(lib, question: str, doc_ids: list[str] | None = None, history: list[str]
     with _Timer(trace, "verify") as t:
         res.checks = verify_citations(ans, lib.index)
         res.conflicts = find_conflicts(ans, lib.embedder)
+        from .ingest import ocr_number_doubts
+
+        doubts = sorted({n for c in ans.citations if c.doc_id in lib.docs and 0 < c.page <= len(lib.docs[c.doc_id].pages)
+                         for n in ocr_number_doubts(lib.docs[c.doc_id].pages[c.page - 1], c.quote)})
+        if doubts:
+            res.checks["ocr_number_doubts"] = doubts
+            ans.warnings.append(("أرقام قرأها التعرف الضوئي ولا يؤكدها النص الأصلي للصفحة: " if lang == "ar" else
+                                 "Numbers read by OCR that the page's own text layer does not confirm: ")
+                                + ", ".join(doubts))
+        sig = getattr(ans, "signals", None) or {}
+        if "complete" in sig:
+            res.checks["complete"] = sig["complete"]
+            res.checks["missing"] = sig["missing"]
         t.detail = (f"{res.checks.get('supported', 0)}/{res.checks.get('citations', 0)} citations found in source; "
                     f"{len(res.conflicts)} conflicting passage(s)")
+        if sig.get("missing"):
+            t.detail += "; not stated in the document: " + ", ".join(sig["missing"])
+    if ans.answered and getattr(lib.settings, "translate_quotes", False):
+        with _Timer(trace, "translate quotes") as t:
+            res.translations = translate_quotes(ans, lang, lib)
+            t.detail = f"{len(res.translations)} quote(s) in another language translated to {lang}"
+        if not res.translations:
+            trace.pop()
     return res
+
+
+_SHEETS = ("csv", "xlsx", "xls", "tsv")
+
+
+def _pay_roles(question: str) -> set[str]:
+    from .contracts import pay_question
+
+    return pay_question(question) or set()
+
+
+def translate_quotes(ans, lang: str, lib) -> list[dict]:
+    """Machine-translate the quoted sentences that are not in the question's language, so an Arabic
+    question about an English document gets an Arabic reading next to the verbatim English quote.
+    Numbers are compared between quote and translation; a mismatch is flagged, never hidden."""
+    from .translate import number_mismatches
+
+    quotes = list(dict.fromkeys(q.strip() for q, _ in re.findall(r"([^\n]+?)\s*\[(S\d+)\]", ans.text)))
+    todo = [q for q in quotes if detect_language(q) not in (lang, "mixed")][:4]
+    if not todo:
+        return []
+    try:
+        pairs = [(q, lib.translate(q, lang)) for q in todo]
+    except Exception as e:  # noqa: BLE001 - a missing model must not break the answer itself
+        return [{"quote": q, "translation": "", "error": type(e).__name__} for q in todo]
+    out = []
+    for q, sent_pairs in pairs:
+        tr = " ".join(t for _, t in sent_pairs)
+        out.append({"quote": q, "translation": tr, "numbers_ok": not number_mismatches(sent_pairs)})
+    return out
 
 
 def suggest_questions(lib, doc_id: str, lang: str = "en", n: int = 4) -> list[str]:

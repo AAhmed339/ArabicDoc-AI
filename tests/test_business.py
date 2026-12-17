@@ -156,7 +156,7 @@ def test_agent_conflict_and_trace(lib):
     lib.add_file("b.txt", "قيمة العقد الإجمالية 2,650,000 ريال سعودي.\nيلتزم المورد بالتدريب.".encode())
     res = agent.run(lib, "ما قيمة العقد الإجمالية؟")
     assert res.intent == "qa" and res.answer.answered
-    assert [s.name for s in res.trace] == ["route", "rewrite", "retrieve + answer", "verify"]
+    assert [s.name for s in res.trace] == ["scope", "route", "rewrite", "retrieve + answer", "verify"]
     assert res.checks["supported"] == res.checks["citations"] >= 1
     assert res.conflicts, "different totals in two documents should be reported"
 

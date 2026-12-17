@@ -223,6 +223,24 @@ td { border: 1px solid #D9D3C4; padding: 3pt; }
 """
 
 
+def _arabic(text: str) -> bool:
+    from .text import detect_language
+
+    lang = detect_language(text)
+    return lang == "ar" or (lang == "unknown" and any("\u0600" <= c <= "\u06ff" for c in text))
+
+
+def _dir_attr(text: str, rtl: bool) -> str:
+    from .text import detect_language
+
+    lang = detect_language(text)
+    if not rtl and lang == "ar":
+        return " dir='rtl'"
+    if rtl and lang == "en":
+        return " dir='ltr'"
+    return ""
+
+
 def to_html(rep: Report) -> str:
     e = html.escape
     parts = [f"<h1>{e(rep.title)}</h1>"]
@@ -230,12 +248,16 @@ def to_html(rep: Report) -> str:
         parts.append("<p class='meta'>" + " · ".join(f"{e(str(k))}: {e(str(v))}" for k, v in rep.meta.items()) + "</p>")
     for s in rep.sections:
         parts.append(f"<h2>{e(s.heading)}</h2>")
-        parts += [f"<p>{e(p)}</p>" for p in s.paragraphs]
+        # A paragraph in the other script than the report (an Arabic quote in an English report) gets its
+        # own direction, so it is right-aligned and its punctuation sits on the right side.
+        parts += [f"<p{_dir_attr(p, rep.rtl)}>{e(p)}</p>" for p in s.paragraphs]
         # MuPDF lays out <ul> markers left-to-right, so bullets are written as paragraphs.
-        parts += [f"<p style='margin:2pt 12pt'>• {e(b)}</p>" for b in s.bullets]
+        parts += [f"<p style='margin:2pt 12pt'{_dir_attr(b, rep.rtl)}>• {e(b)}</p>" for b in s.bullets]
         if s.table:
             rows = s.table[:200]
-            if rep.rtl:  # MuPDF tables are always laid out left-to-right: mirror the columns
+            # MuPDF tables are always laid out left-to-right: mirror the columns of an Arabic report, and of
+            # an Arabic table (Arabic column names) in an English report, so the first column is on the right.
+            if rep.rtl or _arabic(" ".join(map(str, rows[0]))):
                 rows = [list(reversed(r)) for r in rows]
             parts.append("<table><tr>" + "".join(f"<th>{e(str(c))}</th>" for c in rows[0]) + "</tr>"
                          + "".join("<tr>" + "".join(f"<td>{e(str(c))}</td>" for c in r) + "</tr>" for r in rows[1:])

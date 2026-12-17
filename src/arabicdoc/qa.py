@@ -139,7 +139,8 @@ def retrieve(index: HybridIndex, query: str, settings: Settings, k: int, doc_ids
 # that actually holds the amount, date or duration asked for.
 _Q_TYPES = [
     ("duration", re.compile(r"(كم\s+(?:مدة|مدته|مدتها|يستمر|تستمر|سنة|شهر|يوم))|(\bhow\s+long\b)|(\bduration\b)|(\bterm\b)", re.I)),
-    ("money", re.compile(r"(قيمة|مبلغ|تكلفة|سعر|كم\s+(?:يكلف|تكلف|بلغ))|(\bhow\s+much\b)|(\b(?:value|amount|cost|price|fee)\b)", re.I)),
+    ("money", re.compile(r"(قيمة|مبلغ|تكلفة|سعر|كم\s+(?:يكلف|تكلف|بلغ)|(?:ال)?[إا]جمالي\s+(?:ال)?مستحق|(?:ما|كم)\s+(?:ال)?[إا]جمالي)"
+                         r"|(\bhow\s+much\b)|(\b(?:value|amount|cost|price|fee)\b)|(\btotal\b(?!\s+(?:number|count|of\s+\w+s\b)))", re.I)),
     ("date", re.compile(r"(متى|في\s+أي\s+(?:عام|سنة|تاريخ|يوم))|(\bwhen\b)|(\bwhat\s+(?:year|date)\b)", re.I)),
     ("number", re.compile(r"(\bكم\b)|(\bhow\s+many\b)", re.I)),
 ]
@@ -149,13 +150,6 @@ _A_TYPES = {
     "date": re.compile(r"\b(?:1[0-9]|20)\d{2}\b|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d+\s*ه\b|(?:يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر|محرم|صفر|ربيع|جمادى|رجب|شعبان|رمضان|شوال|ذو)|(?:January|February|March|April|May|June|July|August|September|October|November|December)", re.I),
     "number": re.compile(r"\d"),
 }
-
-
-def _drop_heading(sentence: str, section: str) -> str:
-    """A PDF heading has no full stop, so it can lead the first sentence of its section."""
-    if section and sentence.startswith(section) and len(sentence) > len(section) + 15:
-        return sentence[len(section):].lstrip(" :-")
-    return sentence
 
 
 def answer_type(question: str) -> str | None:
@@ -206,25 +200,50 @@ def _field_answer(question, lang, ftype, usable, hits, conf, warnings, rq, reran
     return Answer(question, " ".join(parts), True, "field", conf, citations, hits, warnings, rq, reranked, signals=sig)
 
 
-def _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> Answer | None:
-    from .contracts import amounts_by_role, pay_question
+PAY_LABELS = {
+    "basic_salary": ("الراتب الأساسي", "Basic salary"), "housing_allowance": ("بدل السكن", "Housing allowance"),
+    "transport_allowance": ("بدل النقل", "Transportation allowance"), "other_allowance": ("بدل آخر", "Other allowance"),
+    "total_salary": ("إجمالي الراتب", "Total salary"), "salary": ("الراتب", "Salary"),
+}
+FACET_LABELS = {"allowances": ("البدلات", "Allowances"), **PAY_LABELS}
+_PAY_ORDER = list(PAY_LABELS)
 
-    roles = pay_question(question)
-    if not roles:
+
+def _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> Answer | None:
+    """A pay question is answered with every labelled amount it asks for, from one document: first the
+    best-ranked passage that has any, then the other passages of the same document for the roles still
+    missing. The answer opens with a line in the question's language (role: amount as written), then
+    quotes the source sentences unchanged, and says which asked items the document does not state."""
+    from .contracts import amounts_by_role, pay_facets
+
+    facets = pay_facets(question)
+    if not facets:
         return None
-    found = []
+    roles = set().union(*(r for _, r in facets))
+    found: list = []
+    doc = None
     for h in usable:  # a labelled amount ("راتب أساسي ... 3,000") is specific evidence wherever it ranks
-        for role, e in amounts_by_role(h.chunk.text, h.chunk.page):
-            if role in roles and all(e.value != f[1].value for f in found):
-                unit = next((u for line in h.chunk.text.split("\n") for u in split_sentences(line) if e.text in u), e.context or e.text)
-                found.append((role, e, h, unit.strip()))
-        if found:
-            break  # amounts from the best-ranked passage that has any; do not mix documents
+        if doc is not None and h.chunk.doc_id != doc:
+            continue  # do not mix documents
+        for line in h.chunk.text.split("\n"):
+            for unit in split_sentences(line):
+                for role, e in amounts_by_role(unit, h.chunk.page):
+                    if role in roles and all((role, e.value) != (f[0], f[1].value) for f in found):
+                        found.append((role, e, h, unit.strip()))
+        if found and doc is None:
+            doc = h.chunk.doc_id
     if not found:
         return None  # the normal answer path decides
+    have = {f[0] for f in found}
+    missing = [name for name, rs in facets if not rs & have]
+    i = 0 if lang == "ar" else 1
+    lead = []
+    for role in sorted(have, key=_PAY_ORDER.index):
+        vals = list(dict.fromkeys(f[1].text for f in found if f[0] == role))
+        lead.append(f"{PAY_LABELS[role][i]}: {' / '.join(vals)}")
     tags: dict[str, str] = {}
     citations, parts, units = [], [], set()
-    for _, _, h, unit in found[:3]:
+    for _, _, h, unit in found:
         key = f"{h.chunk.doc_id}:{h.chunk.page}"
         if key not in tags:
             tags[key] = f"S{len(tags) + 1}"
@@ -232,8 +251,22 @@ def _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> A
         if unit not in units:
             units.add(unit)
             parts.append(f"{unit} [{tags[key]}]")
-    sig = {"field": "pay:" + ",".join(sorted({f[0] for f in found})), "cosine": round(conf, 4), "values": len(found)}
-    return Answer(question, " ".join(parts), True, "field", conf, citations, hits, warnings, rq, reranked, signals=sig)
+    head = ("؛ ".join(lead) if lang == "ar" else "; ".join(lead)) + "."
+    if missing:
+        names = ("، ".join(FACET_LABELS[m][0] for m in missing) if lang == "ar"
+                 else ", ".join(FACET_LABELS[m][1] for m in missing))
+        head += (f" لا يذكر المستند: {names}." if lang == "ar" else f" The document does not state: {names}.")
+    sig = {"field": "pay:" + ",".join(sorted(have)), "cosine": round(conf, 4), "values": len(found),
+           "asked": [n for n, _ in facets], "missing": missing, "complete": not missing}
+    return Answer(question, head + "\n" + "\n".join(parts), True, "field", conf, citations, hits, warnings, rq,
+                  reranked, signals=sig)
+
+
+# A duration written in words: "two years", "سنة واحدة", "سنتين".
+_WORD_DURATION = re.compile(
+    r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|eighteen|twenty[- ]four|thirty[- ]six)\s+"
+    r"(?:calendar\s+|gregorian\s+|hijri\s+)?(?:years?|months?|weeks?|days?)\b"
+    r"|سنتين|سنتان|(?:سنة|عام|شهر)\s+واحد[ةه]?|(?:ثلاث|أربع|خمس|ست|سبع|ثماني|تسع|عشر)\s*(?:سنوات|أعوام|أشهر|شهور)", re.I)
 
 
 def _term_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> Answer | None:
@@ -248,13 +281,40 @@ def _term_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> 
     for h in usable:
         for line in h.chunk.text.split("\n"):
             for unit in split_sentences(line):
-                if term_sentence(unit) and any(e.type == "DURATION" for e in extract_entities(unit, h.chunk.page)):
+                if term_sentence(unit) and (_WORD_DURATION.search(unit)
+                                            or any(e.type == "DURATION" for e in extract_entities(unit, h.chunk.page))):
                     unit = unit.strip()
                     cit = Citation("S1", h.chunk.doc_id, h.chunk.filename, h.chunk.page, unit, h.score)
                     sig = {"field": "term", "cosine": round(conf, 4)}
                     return Answer(question, f"{unit} [S1]", True, "field", conf, [cit], hits, warnings, rq, reranked,
                                   signals=sig)
     return None  # the normal answer path decides
+
+
+_DATE_CUES = {
+    "end": re.compile(r"\b(?:end|ends|ending|ended|expir\w*|until|till|through|terminat\w* on)\b|ت?نته[يى]|ينته[يى]|انتهاء|نهاي[ةه]|حتى|لغاي[ةه]", re.I),
+    "start": re.compile(r"\b(?:start\w*|commenc\w*|begin\w*|began|effective|from)\b|تبدأ|يبدأ|بداي[ةه]|بدء|اعتبار[اً]* من|يسري|تسري|من تاريخ", re.I),
+}
+_DATE_Q = {
+    "end": re.compile(r"\b(?:end|expiry|expiration)\s+date\b|\bwhen\s+(?:does|will|did)\b.*\b(?:end|expire|terminate)\b"
+                      r"|تاريخ\s+(?:ال)?(?:انتهاء|نهاي[ةه])|متى\s+(?:ت|ي)نته[يى]", re.I),
+    "start": re.compile(r"\b(?:start|commencement|effective|beginning)\s+date\b|\bwhen\s+(?:does|will|did)\b.*\b(?:start|begin|commence)\b"
+                        r"|تاريخ\s+(?:ال)?(?:بد[اء]ي[ةه]|بدء|سريان)|متى\s+(?:ت|ي)بدأ", re.I),
+}
+
+
+_CODE = re.compile(r"\b[A-Za-z]{1,6}-[A-Za-z0-9-]*\d[A-Za-z0-9-]*\b")
+
+
+def date_role(question: str) -> str | None:
+    """'end' / 'start' when the question asks for the end or the start date of something."""
+    return next((r for r, rx in _DATE_Q.items() if rx.search(question)), None)
+
+
+def _has_date(sentence: str) -> bool:
+    from .extract import extract_entities
+
+    return any(e.type == "DATE" for e in extract_entities(sentence))
 
 
 def _lang(q: str) -> str:
@@ -343,10 +403,19 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
         usable = [h for h in usable if h.score >= top - settings.rerank_keep_margin]
 
     # Rank candidate sentences from the usable chunks.
-    cands: list[tuple[str, Hit]] = [(_drop_heading(s, h.chunk.section), h) for h in usable
+    # Headings are units of their own (text.reflow / line-based sources), so a sentence that starts with
+    # the heading's words ("Gulfstone Bank confirms ...") keeps them: they are its subject.
+    cands: list[tuple[str, Hit]] = [(s, h) for h in usable
                                     for line in h.chunk.text.split("\n") for s in split_sentences(line) if len(s) > 15]
     if not cands:
         cands = [(h.chunk.text, h) for h in usable]
+    # A question about when something ends is not answered by a sentence that only says when it starts
+    # (and the other way round): "The service starts on 1 June" does not give an end date.
+    if (role := date_role(question)) and not follow_up:
+        fitting = [c for c in cands if _DATE_CUES[role].search(c[0]) and _has_date(c[0])]
+        if not fitting:
+            return decline(cosine=conf, date_role_missing=role)
+        cands = fitting
     cands = cands[:60]
     sv = index.embedder.embed_passages([s for s, _ in cands])
     chunk_weight = np.array([1.0 / (h.rank + 1) for _, h in cands])
@@ -356,18 +425,27 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
         # this" than cosine, which over-rewards sentences that merely repeat the question's names.
         from .rerank import get_reranker
 
-        raw = get_reranker().scores(ceq, [f"{h.chunk.context}\n{s}" for s, h in cands])
+        # The code the question names ("receipt R-5521") found the document; for choosing the sentence it
+        # only pulls the cross-encoder to the header line that repeats it, so the sentence is judged without it.
+        sq = re.sub(r"\s+", " ", _CODE.sub(" ", ceq)).strip() if _CODE.search(ceq) else ceq
+        raw = get_reranker().scores(sq, [f"{h.chunk.context}\n{s}" for s, h in cands])
         score = raw + 0.2 * chunk_weight
         margin = 1.0
     else:
         raw = None
         score = sv @ qv + 0.05 * chunk_weight
         margin = 0.03
+    # A line that repeats the code the question names ("Receipt No. R-5521") is the document's header,
+    # not the answer to "what is the total of receipt R-5521?".
+    codes = set(_CODE.findall(question))
+    if codes:
+        score = score - (1.0 if selector == "ce" else 0.03) * np.array([any(c in s for c in codes) for s, _ in cands])
     atype = answer_type(question)
     if atype:
         score = score + (1.0 if selector == "ce" else 0.03) * np.array([has_type(c, atype) for c, _ in cands])
     order = np.argsort(-score)
     best_sent, _ = cands[order[0]]
+
     signals = {"cosine": round(conf, 4), "passage": None if top is None else round(float(top), 3),
                "sentence": None if raw is None else round(float(raw[order[0]]), 3),
                "type_missing": float(bool(atype) and not has_type(best_sent, atype)), "unknown_name": float(bool(unknown))}

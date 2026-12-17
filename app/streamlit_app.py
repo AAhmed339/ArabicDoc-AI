@@ -46,6 +46,7 @@ from arabicdoc.embeddings import get_embedder  # noqa: E402
 from arabicdoc.export import Report, export, frame_table  # noqa: E402
 from arabicdoc.extract import TYPE_AR, TYPES, Entity  # noqa: E402
 from arabicdoc.ingest import SUPPORTED, IngestError  # noqa: E402
+from arabicdoc.qa import FACET_LABELS  # noqa: E402
 from arabicdoc.service import DocumentLibrary  # noqa: E402
 
 st.set_page_config(page_title="ArabicDoc AI", page_icon="📜", layout="wide", initial_sidebar_state="auto")
@@ -368,9 +369,18 @@ def viewer(doc_id: str, page: int | None = None, quote: str = "", key: str = "vi
 
 def render_answer(res: dict) -> None:
     a = res["answer"]
-    txt = esc(a["text"])
-    txt = re.sub(r"\[(S\d+)\]", r"<sup>[\1]</sup>", txt)
-    st.markdown(f"<div class='answer' dir='auto'>{txt}</div>", unsafe_allow_html=True)
+    # One block per line, each with its own direction: an Arabic summary line above an English quote.
+    lines = [re.sub(r"\[(S\d+)\]", r"<sup>[\1]</sup>", esc(x)) for x in a["text"].split("\n") if x.strip()]
+    st.markdown("<div class='answer'>" + "".join(f"<div dir='auto'>{x}</div>" for x in lines) + "</div>",
+                unsafe_allow_html=True)
+    for qt in res.get("translations", []):
+        if qt.get("translation"):
+            warn = "" if qt.get("numbers_ok", True) else " ⚠ " + L("تحقق من الأرقام في النص الأصلي", "check the numbers in the original")
+            st.markdown(f"<div class='trace' dir='auto'><b>{L('ترجمة آلية للاقتباس', 'Machine translation of the quote')}"
+                        f"</b>{esc(warn)}<br>{esc(qt['translation'])}</div>", unsafe_allow_html=True)
+    if chk_missing := res.get("checks", {}).get("missing"):
+        st.caption(L("إجابة غير مكتملة: المستند لا يذكر ", "Incomplete: the document does not state ")
+                   + "، ".join(FACET_LABELS.get(m, (m, m))[0 if lang() == "ar" else 1] for m in chk_missing))
     mode = {"extractive": L("إجابة مقتبسة حرفياً من المستند", "Quoted verbatim from the documents"),
             "llm": L("إجابة مولدة ومتحقق منها", "Generated and grounding-checked"),
             "field": L("قيمة متحقق من صيغتها مقتبسة من المستند", "Format-validated value quoted from the documents"),
@@ -405,6 +415,7 @@ def render_answer(res: dict) -> None:
 def _answer_payload(res, rid: int) -> dict:
     a = res.answer
     return {"id": rid, "intent": res.intent, "checks": res.checks, "conflicts": res.conflicts,
+            "translations": res.translations,
             "trace": [dataclasses.asdict(s) for s in res.trace],
             "answer": {"text": a.text, "mode": a.mode, "confidence": a.confidence, "warnings": a.warnings,
                        "reranked": a.reranked,

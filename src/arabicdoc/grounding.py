@@ -36,11 +36,15 @@ FIELD_CUES: dict[str, list[str]] = {
                   r"|\b(?:purchase\s+)?order\s+(?:number|no\.?|#)"],
 }
 _FIELD_RX = {t: re.compile("|".join(cues), re.I) for t, cues in FIELD_CUES.items()}
+_WHO_Q = re.compile(r"^\s*(?:who(?:m|se)?\b|من\s+(?!أين|اين))", re.I)
 
 
 def field_type(question: str) -> str | None:
     """The identifier type a question asks for, if any. The first cue in reading order wins, so
-    "the IBAN in the invoice" asks for an IBAN, not an invoice number."""
+    "the IBAN in the invoice" asks for an IBAN, not an invoice number. A "who" question asks for a
+    person, not an identifier ("من هو مخترع الهاتف؟" is not a phone-number question)."""
+    if _WHO_Q.match(question):
+        return None
     best = None
     for typ, rx in _FIELD_RX.items():
         m = rx.search(question)
@@ -127,10 +131,34 @@ def _connector(word: str) -> bool:
     return normalize_arabic(w.lower()) in _LINKS or re.fullmatch(r"[وفلب]?" + _ORG_WORDS, w) is not None
 
 
+# Arabic person names: the words after a title ("للموظف عمر الحربي", "السيد خالد") or after a pay word
+# ("راتب خالد العتيبي"). Words that describe the pay itself are not names.
+_AR_W = r"[\u0621-\u064A]{2,}"
+_AR_PERSON = re.compile(r"(?:^|\s)(?:لل|ل|وال|ال)?(?:موظف[ةه]?|سيد[ةه]?|أستاذ[ةه]?|استاذ[ةه]?|مهندس[ةه]?|دكتور[ةه]?|مدعو|عامل[ةه]?)"
+                        rf"\s+({_AR_W}(?:\s+{_AR_W}){{0,2}})"
+                        rf"|(?:^|\s)(?:راتب|أجر|رواتب|مستحقات)\s+(?!ال)({_AR_W}(?:\s+{_AR_W}){{0,2}})")
+_NOT_PERSON = {normalize_arabic(w) for w in (
+    "شهري شهريا سنوي أساسي اساسي إجمالي اجمالي كامل الشهري الأساسي الإجمالي الموظف موظف الموظفين في من مع لدى عند "
+    "على عن هو هي هذا هذه ذلك كم ما وما وكم شهر الشهر يوم سنة العقد عقد حسب وفق ضمن").split()}
+
+
+def _person_names(question: str) -> list[str]:
+    out = []
+    for m in _AR_PERSON.finditer(question):
+        words = []
+        for w in (m.group(1) or m.group(2)).split():
+            if normalize_arabic(w) in _NOT_PERSON:
+                break
+            words.append(w)
+        if words:
+            out.append(" ".join(words))
+    return out
+
+
 def question_names(question: str) -> list[str]:
-    """Names the question refers to: Arabic names after an organisation word, and capitalised English
-    words that are not the first word. Acronyms (VAT, IBAN) are not names."""
-    names = [m.group(1) for m in _AR_ORG_NAME.finditer(question)]
+    """Names the question refers to: Arabic names after an organisation word or a person's title,
+    and capitalised English words that are not the first word. Acronyms (VAT, IBAN) are not names."""
+    names = [m.group(1) for m in _AR_ORG_NAME.finditer(question)] + _person_names(question)
     for m in _EN_NAME.finditer(question):
         words = [w for w in m.group(1).split() if w.lower() not in _EN_NOT_NAMES]
         if words:
@@ -141,9 +169,20 @@ def question_names(question: str) -> list[str]:
 def unknown_names(question: str, scope_text_tokens: set[str]) -> list[str]:
     """Question names none of whose distinctive tokens occur in the documents in scope."""
     out = []
+    lat: dict[str, str] | None = None
     for n in question_names(question):
         terms = name_terms(n)
-        if terms and not any(t in scope_text_tokens for t in terms):
+        if not terms or any(t in scope_text_tokens for t in terms):
+            continue
+        # An Arabic name in the question can be written in Latin letters in the document ("عمر الحربي" /
+        # "Omar Al-Harbi"): every term of the name must then match a Latin token by its consonant skeleton.
+        if lat is None:
+            lat = {}
+            for t in scope_text_tokens:
+                if t.isascii() and t.isalpha() and len(t) >= 3:
+                    lat.setdefault(_skeleton_lat(t), t)
+        sk = [_skeleton_ar(t) for t in terms if not t.isascii()]
+        if not (sk and len(sk) == len(terms) and all(len(k) >= 2 and k.replace("g", "j") in lat for k in sk)):
             out.append(n)
     return out
 
@@ -180,6 +219,16 @@ def cross_script_matches(latin_term: str, arabic_terms) -> list[str]:
     if len(lat) < 2 or not latin_term.isascii():
         return []
     return [a for a in arabic_terms if not a.isascii() and _skeleton_ar(a).replace("g", "j") == lat]
+
+
+def latin_matches(arabic_term: str, latin_terms) -> list[str]:
+    """Latin name terms with the consonant skeleton of an Arabic term ("صحراء" -> "sahra")."""
+    if arabic_term.isascii():
+        return []
+    sk = _skeleton_ar(arabic_term).replace("g", "j")
+    if len(sk) < 2:
+        return []
+    return [t for t in latin_terms if t.isascii() and _skeleton_lat(t) == sk]
 
 
 # ------------------------------------------------------------------ numbers the question depends on

@@ -66,6 +66,11 @@ def _section_kind(line: str) -> str | None:
     return None
 
 
+def _numbered_list(refs: list[str]) -> bool:
+    """The reference list so far numbers its entries ([1] / 1.): unnumbered lines are continuations."""
+    return bool(refs) and all(re.match(r"^\s*(?:\[\d+\]|\d+\.)", r) for r in refs)
+
+
 def paper_map(doc: Document) -> PaperMap:
     pm = PaperMap(doc.doc_id, doc.filename)
     in_refs = False
@@ -78,9 +83,11 @@ def paper_map(doc: Document) -> PaperMap:
                 continue
             if not in_refs or not line.strip():
                 continue
-            if _REF_LINE.match(line) and len(pm.references) < 300:
+            numbered = re.match(r"^\s*(?:\[\d+\]|\d+\.)\s", line)
+            # A numbered line always starts an entry, even when its year wrapped onto the next line.
+            if (numbered or (_REF_LINE.match(line) and not _numbered_list(pm.references))) and len(pm.references) < 300:
                 pm.references.append(line.strip())
-            elif pm.references and not re.match(r"^\s*(?:\[\d+\]|\d+\.)", line):
+            elif pm.references:
                 pm.references[-1] += " " + line.strip()  # wrapped continuation of the previous entry
     return pm
 

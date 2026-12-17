@@ -72,6 +72,9 @@ class Page:
     ocr: bool = False
     headings: list[str] = field(default_factory=list)
     ocr_conf: float | None = None  # mean word confidence (0-100) when OCR was used
+    # Numbers of a damaged text layer that was replaced by OCR: the digits there are usually right even
+    # when the word order is not, so an OCR number missing from them is worth a warning.
+    layer_numbers: list[str] | None = None
 
 
 @dataclass
@@ -189,6 +192,22 @@ _ARABIC = re.compile(r"[؀-ۿﭐ-﷿ﹰ-﻿]")
 # lam-alef ligature glyphs were mapped back in the wrong order ("الإسلام" -> "اإلسالم").
 _LAMALEF_BUG = re.compile(r"(?:^|\s)[وفبكل]?ا[إأآ]ل")
 _GARBAGE = re.compile(r"[Ā-ɏ-�]")
+
+
+def _numbers(text: str) -> list[str]:
+    """Digit strings with thousands separators removed ("1,350,000" -> "1350000")."""
+    from .extract import ascii_digits
+
+    return [re.sub(r"[,٬]", "", m) for m in re.findall(r"\d[\d,٬.]*\d|\d", ascii_digits(text))]
+
+
+def ocr_number_doubts(page: Page, quote: str) -> list[str]:
+    """Numbers in an OCR quote that the page's damaged text layer does not contain (e.g. "20%" read as
+    "9020"). Empty when the page was not re-read from a damaged layer."""
+    if not page.layer_numbers:
+        return []
+    have = set(page.layer_numbers)
+    return [n for n in dict.fromkeys(_numbers(quote)) if n.rstrip(".") not in have]
 
 
 def text_layer_problem(text: str) -> str | None:
@@ -349,11 +368,12 @@ def _read_pdf(data: bytes, settings: Settings, warnings: list[str], tables: list
     for i, page in enumerate(pdf, start=1):
         # No sort=True: sorting by x-position reverses the word order of right-to-left lines.
         text = clean_text(page.get_text("text"))
-        used_ocr, conf, heads = False, None, []
+        used_ocr, conf, heads, layer_nums = False, None, [], None
         problem = text_layer_problem(text)
         if len(text) < settings.ocr_min_chars or problem:
             if problem:
                 broken_layer += 1
+                layer_nums = sorted(set(_numbers(text)))
             if ocr_ok:
                 pix = page.get_pixmap(dpi=300)
                 raw, conf, _ = ocr_image(pix.tobytes("png"), settings.ocr_langs, detect_language(text))
@@ -365,7 +385,8 @@ def _read_pdf(data: bytes, settings: Settings, warnings: list[str], tables: list
         else:
             heads = _pdf_headings(page)
             tables.extend(_pdf_tables(page, i))
-        pages.append(Page(i, text, ocr=used_ocr, headings=heads, ocr_conf=conf))
+        pages.append(Page(i, text, ocr=used_ocr, headings=heads, ocr_conf=conf,
+                          layer_numbers=layer_nums if used_ocr else None))
     if broken_layer:
         warnings.append(f"{broken_layer} page(s) had a damaged Arabic text layer and were read with OCR instead.")
     if missing_ocr:

@@ -30,6 +30,9 @@ class Settings:
     answer_selector: str = field(default_factory=lambda: _env("ARABICDOC_ANSWER_SELECTOR", "auto"))
     store_dir: str = field(default_factory=lambda: _env("ARABICDOC_STORE_DIR"))
     max_file_mb: int = field(default_factory=lambda: int(_env("ARABICDOC_MAX_FILE_MB", "20")))
+    # Translate quoted sentences whose language differs from the question's (local MarianMT, no API).
+    translate_quotes: bool = field(
+        default_factory=lambda: _env("ARABICDOC_TRANSLATE_QUOTES", "1") not in ("0", "off", "false"))
     max_pages: int = field(default_factory=lambda: int(_env("ARABICDOC_MAX_PAGES", "300")))
     ocr_langs: str = field(default_factory=lambda: _env("ARABICDOC_OCR_LANGS", "ara+eng"))
     llm_base_url: str = field(default_factory=lambda: _env("ARABICDOC_LLM_BASE_URL"))

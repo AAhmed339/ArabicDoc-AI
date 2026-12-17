@@ -87,7 +87,8 @@ def chunk_document(doc: Document, max_chars: int = 900, overlap_sentences: int =
 
 def _make(doc: Document, page, sents: list[str], i: int, section: str = "") -> Chunk:
     # Line-based sources (OCR, Word, slides, tables) keep their line breaks so answers can quote one
-    # line; in a PDF text layer a line break is only a layout wrap, so it becomes a space.
-    text = "\n".join(sents) if by_line(doc, page) else " ".join(" ".join(x.split()) for x in sents)
+    # line; in a PDF text layer the layout wraps inside a unit become spaces (see text.reflow) and each
+    # unit (sentence, heading, table cell) keeps its own line, so it is never merged with its neighbour.
+    text = "\n".join(" ".join(x.split()) for x in sents)
     return Chunk(f"{doc.doc_id}-{i:05d}", doc.doc_id, doc.filename, page.number, text, ocr=page.ocr,
                  section=section)

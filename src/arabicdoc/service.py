@@ -65,7 +65,7 @@ class DocumentLibrary:
                 txt, counts = redact_pii(p.text)
                 for k, v in counts.items():
                     redactions[k] = redactions.get(k, 0) + v
-                new_pages.append(Page(p.number, txt, p.ocr, p.headings, p.ocr_conf))
+                new_pages.append(Page(p.number, txt, p.ocr, p.headings, p.ocr_conf, p.layer_numbers))
             doc.pages = new_pages
         chunks = chunk_document(doc, self.settings.chunk_chars, self.settings.chunk_overlap_sentences)
         flagged = scan_chunks(chunks)  # sentence-level flags come from chunking; this adds chunk-level ones
@@ -113,10 +113,19 @@ class DocumentLibrary:
         """Answer from the documents. When the question names an organisation or person that only some
         documents mention, the search is limited to those documents and the answer sentence is chosen on
         the rest of the question (see grounding.py); if that finds nothing, the full scope is searched."""
-        from .grounding import cross_script_matches, field_type, match_anchors, name_terms, question_names, strip_anchor
+        from .contracts import pay_question, term_question
+        from .grounding import (
+            cross_script_matches,
+            field_type,
+            latin_matches,
+            match_anchors,
+            name_terms,
+            question_names,
+            strip_anchor,
+        )
 
         scope = [d for d in (doc_ids or self.docs) if d in self.docs]
-        named = self._named_docs(question, scope)
+        named = self.named_docs(question, scope)
         if named:  # "the service agreement", "the employment contract": search the document the question names
             scope, doc_ids = named, named
         tokens = set().union(*(self._tokens(d) for d in scope)) if scope else set()
@@ -129,11 +138,11 @@ class DocumentLibrary:
                 have = {d for d in scope if t in self._tokens(d)}
                 if have:
                     idx[t] = idx.get(t, set()) | have
-                elif field_type(question):
+                elif field_type(question) or term_question(question) or pay_question(question):
                     # A Latin spelling of a name the documents write in Arabic ("Rawasi" / "رواسي"). Only for
                     # identifier questions, whose answers are validated values: for free-text answers the
                     # cross-encoder judges English questions against Arabic sentences too loosely.
-                    for a in cross_script_matches(t, list(idx)):
+                    for a in cross_script_matches(t, list(idx)) or latin_matches(t, list(idx)):
                         idx[t] = idx.get(t, set()) | idx[a]
                         kw["scope_tokens"].add(t)
         terms, adocs = match_anchors(question, idx, set(scope)) if anchors else ([], set())
@@ -150,12 +159,24 @@ class DocumentLibrary:
 
     _FILE_STOP = {"ar", "en", "v1", "v2", "v3", "final", "draft", "copy", "new", "doc", "file", "scan", "sample"}
 
-    def _named_docs(self, question: str, scope: list[str]) -> list[str]:
-        """Documents whose file name the question spells out: every word of the name (at least two words
-        of 4+ letters, ignoring version and language tags) appears in the question."""
+    def named_docs(self, question: str, scope: list[str]) -> list[str]:
+        """Documents the question names by file name: the full name ("expenses.csv"), the name without
+        its extension when it is distinctive (5+ characters, e.g. "master_test"), or every word of the
+        name (at least two words of 4+ letters, ignoring version and language tags)."""
         import re as _re
 
-        qw = set(_re.findall(r"[a-z]+", question.lower()))
+        ql = question.lower()
+        qflat = " ".join(_re.findall(r"\w+", ql))
+        exact = []
+        for d in scope:
+            fn = self.docs[d].filename.lower()
+            stem = fn.rsplit(".", 1)[0]
+            stem_flat = " ".join(_re.findall(r"\w+", stem))
+            if fn in ql or (len(stem) >= 5 and _re.search(rf"(?<!\w){_re.escape(stem_flat)}(?!\w)", qflat)):
+                exact.append(d)
+        if exact:
+            return exact
+        qw = set(_re.findall(r"[a-z]+", ql))
         out = []
         for d in scope:
             stem = self.docs[d].filename.rsplit(".", 1)[0].lower()
@@ -163,6 +184,17 @@ class DocumentLibrary:
             if len(words) >= 2 and all(len(w) >= 4 for w in words) and set(words) <= qw:
                 out.append(d)
         return out
+
+    _named_docs = named_docs
+
+    def pay_roles(self, doc_id: str) -> set[str]:
+        """Pay roles (basic salary, allowances, total) the document states amounts for."""
+        from .contracts import amounts_by_role
+        from .text import by_line, page_units
+
+        d = self.docs[doc_id]
+        return self._cached(("pay", doc_id), lambda: {r for p in d.pages for u in page_units(p.text, by_line(d, p))
+                                                      for r, _ in amounts_by_role(u, p.number)} - {"other"})
 
     def _tokens(self, doc_id: str) -> set[str]:
         from .text import tokenize

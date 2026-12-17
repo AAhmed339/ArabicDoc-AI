@@ -5,6 +5,7 @@ os.environ["ARABICDOC_EMBEDDER"] = "hashing"
 os.environ["ARABICDOC_STORE_DIR"] = ""
 os.environ["ARABICDOC_LLM_BASE_URL"] = ""
 os.environ["ARABICDOC_API_KEY"] = ""
+os.environ["ARABICDOC_TRANSLATE_QUOTES"] = "0"  # no translation-model download in unit tests
 # Fixed thresholds so tests do not depend on reports/calibration.json.
 os.environ["ARABICDOC_ABSTAIN_THRESHOLD"] = "0.30"
 os.environ["ARABICDOC_DENSE_WEIGHT"] = "0.5"

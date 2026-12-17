@@ -341,7 +341,7 @@ PAY_CUES = [
     ("housing_allowance", re.compile(r"بدل\s+(?:ال)?سكن|housing\s+allowance", re.I)),
     ("transport_allowance", re.compile(r"بدل\s+(?:ال)?(?:نقل|مواصلات|انتقال)|transport(?:ation)?\s+allowance", re.I)),
     ("other_allowance", re.compile(r"بدل\s+\w+|allowance", re.I)),
-    ("total_salary", re.compile(r"إجمالي\s+(?:ال)?(?:راتب|أجر)(?:\s+(?:ال)?شهري)?|(?:ال)?(?:راتب|أجر)\s+(?:الشهري\s+)?(?:ال)?إجمالي|gross\s+(?:monthly\s+)?(?:salary|pay)|total\s+(?:monthly\s+)?(?:salary|compensation)", re.I)),
+    ("total_salary", re.compile(r"[إا]جمالي\s+(?:ال)?(?:راتب|رواتب|أجر)(?:\s+(?:ال)?شهري)?|(?:ال)?(?:راتب|أجر)\s+(?:الشهري\s+)?(?:ال)?[إا]جمالي|gross\s+(?:monthly\s+)?(?:salary|pay)|total\s+(?:monthly\s+)?(?:salary|compensation)", re.I)),
     ("salary", re.compile(r"(?:ال)?راتب|(?:ال)?أجر\s+(?:ال)?شهري|salary|monthly\s+wage", re.I)),
     ("contract_value", re.compile(r"قيمة\s+العقد|إجمالي\s+(?:قيمة\s+)?العقد|بمبلغ\s+إجمالي|contract\s+(?:price|value|sum)|total\s+(?:contract\s+)?(?:value|price)", re.I)),
     ("penalty", re.compile(r"غرام(?:ة|ات)|penalt|liquidated", re.I)),
@@ -366,9 +366,10 @@ def amounts_by_role(text: str, page: int = 1, ents: list[Entity] | None = None) 
 def money_roles(doc, ents: list[Entity]) -> list[dict]:
     """Each MONEY amount with its role (basic salary, allowance, total salary, contract value, ...)."""
     out = []
-    for p in doc.pages:
-        for role, e in amounts_by_role(p.text, p.number, [e for e in ents if e.page == p.number]):
-            out.append({"role": role, "value": e.value, "text": e.text, "page": e.page})
+    for p in doc.pages:  # sentence by sentence: a PDF line wrap between a cue and its amount is not a break
+        for u in page_units(p.text, by_line(doc, p)):
+            for role, e in amounts_by_role(u, p.number):
+                out.append({"role": role, "value": e.value, "text": e.text, "page": e.page})
     return out
 
 
@@ -378,12 +379,41 @@ _ASKED = {"basic_salary": {"basic_salary"}, "housing_allowance": {"housing_allow
 _ALLOWANCES_Q = re.compile(r"(?:ال)?بدلات|allowances", re.I)
 
 
+_GENERIC_PAY_Q = re.compile(r"(?:ال)?رواتب|(?:ال)?مستحقات|compensation|remuneration|\bwages?\b", re.I)  # nouns only: "pay" is a verb too
+
+
+_WHEN_Q = re.compile(r"\bwhen\b|\bwhich\s+(?:day|date|month)\b|\bwhat\s+(?:day|date)\b|متى|(?:أي|اي)\s+(?:يوم|تاريخ)|موعد|تاريخ\s+(?:صرف|دفع|استحقاق)", re.I)
+
+
+def pay_facets(question: str) -> list[tuple[str, set[str]]]:
+    """What a pay question asks for, one facet per thing named: ("basic_salary", {basic_salary}),
+    ("allowances", {housing, transport, other}), ... A compound question ("الراتب الأساسي والبدلات
+    وإجمالي الراتب") has several facets; an answer is complete when each facet has an amount."""
+    q = question.rstrip("؟?.!: \n")
+    if _WHEN_Q.search(q):  # "when is the salary paid?" asks for a date, not an amount
+        return []
+    hits = [(m.start(), m.end(), i, role) for i, (role, rx) in enumerate(PAY_CUES) for m in rx.finditer(q)]
+    hits = [h for h in hits if not any(o[2] < h[2] and o[0] <= h[0] and h[1] <= o[1] for o in hits)]
+    facets: dict[str, set[str]] = {}
+    for _, _, _, role in sorted(hits):
+        if role in _ASKED:
+            facets.setdefault(role, _ASKED[role])
+    if _ALLOWANCES_Q.search(q):
+        facets.pop("other_allowance", None)
+        facets["allowances"] = _ASKED["other_allowance"]
+    if not facets and _GENERIC_PAY_Q.search(q):
+        facets["salary"] = _ASKED["salary"]
+    # "الراتب والبدلات": the generic salary next to allowances means the whole package.
+    if "salary" in facets and len(facets) > 1:
+        facets["salary"] = {"basic_salary", "total_salary", "salary"}
+    return list(facets.items())
+
+
 def pay_question(question: str) -> set[str] | None:
-    """Amount roles a pay question asks for ("كم الراتب الأساسي؟" -> {basic_salary}); None if not one."""
-    if _ALLOWANCES_Q.search(question):
-        return _ASKED["other_allowance"]
-    role = _role_before(question.rstrip("؟?.!: \n"))
-    return _ASKED.get(role)
+    """Amount roles a pay question asks for ("كم الراتب الأساسي؟" -> {basic_salary}); None if not one.
+    All roles the question names count, not only the last one."""
+    facets = pay_facets(question)
+    return set().union(*(r for _, r in facets)) if facets else None
 
 
 # A question about how long the contract itself runs (not probation, notice or a payment deadline).

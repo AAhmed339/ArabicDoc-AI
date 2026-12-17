@@ -10,6 +10,7 @@ by sentence, so cross-sentence context (pronouns, terminology) is not carried ov
 from __future__ import annotations
 
 import json
+import re
 
 import numpy as np
 
@@ -89,15 +90,43 @@ def translate_text(text: str, target: str, source: str | None = None) -> list[tu
     tr = translator(source, target).translate([sents[i] for i in todo]) if todo else []
     out = [(s, s) for s in sents]
     for i, t in zip(todo, tr):
-        out[i] = (sents[i], t)
+        out[i] = (sents[i], fix_numbers(sents[i], t))
     return out
+
+
+_NUM = re.compile(r"\d[\d,٬.]*\d|\d")
+
+
+def fix_numbers(src: str, tr: str) -> str:
+    """Put the source's numbers back into a translation. The MT models drop or rewrite long numbers
+    ("1,350,000" -> "3,479") and write thousands groups the Arabic way round ("000 23" for 23,000).
+    Groups are first rejoined; if the translation then has as many numbers as the source but different
+    ones, each is replaced, in order, by the source number as written. Counts that still differ are
+    left alone and flagged by number_mismatches."""
+    from .extract import ascii_digits
+
+    def flat(x: str) -> str:
+        return re.sub(r"(?<=\d)[,٬](?=\d{3})", "", ascii_digits(x))
+
+    # "000 350 1" -> "1,350,000" (the model writes the lowest group first)
+    tr = re.sub(r"(?<![\d,.])(\d{3}(?: \d{3})*) (\d{1,3})(?![\d,.])",
+                lambda m: ",".join(reversed((m.group(1) + " " + m.group(2)).split(" "))), tr)
+    a, b = _NUM.findall(ascii_digits(src)), list(_NUM.finditer(tr))
+    if len(a) != len(b) or [flat(x) for x in a] == [flat(m.group(0)) for m in b]:
+        return tr
+    if sorted(flat(x) for x in a) == sorted(flat(m.group(0)) for m in b):
+        return tr  # same numbers, another order: the sentence was reordered, not corrupted
+    src_nums = _NUM.findall(src)
+    out, last = [], 0
+    for m, n in zip(b, src_nums):
+        out += [tr[last:m.start()], n]
+        last = m.end()
+    return "".join(out) + tr[last:]
 
 
 def number_mismatches(pairs: list[tuple[str, str]]) -> list[int]:
     """Indices of pairs whose translation lost or changed a number (digits compared after unifying
     Arabic-Indic digits and dropping thousands separators). Shown to the user for review."""
-    import re
-
     from .extract import ascii_digits
 
     def nums(t: str) -> list[str]:

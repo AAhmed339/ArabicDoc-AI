@@ -242,3 +242,18 @@ Restore point: branch `claude/backup-pre-improvement-20261216` (= 7aa5f04). Full
 - Live app: still 503 ("Error running app"); needs the owner to reboot it at share.streamlit.io and read the logs.
 - 2026-12-17: owner rebooted the app. Live check (scripts/live_check.js): 48/48 in Arabic and in English,
   latest commit confirmed on the deployed app; answers 1.1–3.1 s, 14 samples ingested in 17.9 s.
+
+## Test-suite and accuracy pass — 2026-12-17
+
+Restore point: branch `claude/backup-pre-testsuite-20261217` (9613dbe).
+
+- [x] Synthetic suite: `scripts/build_test_suite.py` -> `data/testsuite/` (13 files: text and scanned PDF, DOCX,
+      XLSX, CSV, PPTX, TXT, PNG; AR/EN/mixed; contract versions, conflicts, missing data, injection, synthetic PII)
+      and `answers.json` (references written from the generator's facts; table numbers by plain Python loops).
+- [x] Runner: `scripts/run_test_suite.py` -> `reports/testsuite.{json,md}`. Baseline 23/35 -> 31/35.
+- [x] Root-cause fixes (named file before routing, compound pay questions, lead line in the question's language,
+      PDF reflow, abbreviations, table filter digits, start/end dates, who-questions, cross-script names,
+      MT number repair, OCR number doubts, plain-duration conflicts, wrapped references, Arabic tables in PDF).
+- [x] 16 regression tests (`tests/test_regressions.py`); 119 tests pass. Held-out 29/32 and business 12/12 unchanged.
+- [ ] 14-section browser check, exports in the app, mobile/tablet, security review, screenshots, video, docs,
+      FINAL report, push, live check.

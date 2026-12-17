@@ -395,15 +395,23 @@ def expand_question(q: str) -> str:
 def mentioned_values(q: str, df: pd.DataFrame, cap: int = 300) -> dict[str, list[str]]:
     """Cell values of text columns that the question names as whole words (after prefix stripping)."""
     qt = _tokens(expand_question(q))
+    qnum = set(re.findall(r"\d+", _norm(q)))
     out: dict[str, list[str]] = {}
     for c in df.columns[:30]:
         if df[c].dtype != object:
             continue
         for v in df[c].dropna().astype(str).unique()[:cap]:
             vt = _tokens(v)
-            if vt and len(_norm(v)) > 2 and vt <= qt:
+            # Every number in the value must be in the question too: "بدلات 1" is not named by "البدلات".
+            if vt and len(_norm(v)) > 2 and vt <= qt and set(re.findall(r"\d+", _norm(v))) <= qnum:
                 out.setdefault(str(c), []).append(v)
     return out
+
+
+def named_columns(q: str, df: pd.DataFrame) -> list[str]:
+    """Columns the question names as whole words."""
+    qt = _tokens(expand_question(q))
+    return [str(c) for c in df.columns if (ct := _tokens(str(c))) and len(_norm(str(c))) > 1 and ct <= qt]
 
 
 def relevance(q: str, df: pd.DataFrame, name: str = "") -> int:

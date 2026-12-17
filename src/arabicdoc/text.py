@@ -80,8 +80,19 @@ def detect_language(text: str) -> str:
     return "mixed"
 
 
+# A period after these does not end a sentence ("Mr. Omar", "Co. Ltd.", "No. 5", "e.g. the").
+_ABBREV = re.compile(r"(?:^|\s)(?:Mr|Mrs|Ms|Dr|Prof|Eng|Co|Ltd|Inc|No|Nos|St|Ave|vs|etc|e\.g|i\.e|approx|Art|Sec|Fig|Ref|Jr|Sr|[A-Z])\.$")
+
+
 def split_sentences(text: str) -> list[str]:
-    parts = [p.strip() for p in SENT_SPLIT.split(text) if p and p.strip()]
+    parts: list[str] = []
+    for p in SENT_SPLIT.split(text):
+        if not p or not p.strip():
+            continue
+        if parts and _ABBREV.search(parts[-1]) and "\n" not in p[:1]:
+            parts[-1] = f"{parts[-1]} {p.strip()}"
+        else:
+            parts.append(p.strip())
     out: list[str] = []
     for p in parts:
         # Very long "sentences" (tables, OCR without punctuation) are cut at ~400 chars on a space.
@@ -129,11 +140,57 @@ def page_units(text: str, by_line: bool) -> list[str]:
     """Sentences of one page. ``by_line``: a line break also ends a unit (DOCX paragraphs, slides,
     OCR lines, table rows). In PDF text layers lines are layout wraps, so only punctuation splits."""
     if not by_line:
-        return split_sentences(text)
-    return [s for line in text.split("\n") for s in split_sentences(line)]
+        return [s for line in reflow(text).split("\n") for s in split_sentences(line)]
+    return [s for line in soft_join(text.split("\n")) for s in split_sentences(line)]
+
+
+def soft_join(lines: list[str]) -> list[str]:
+    """Line-based text (OCR, slides) can still wrap a long sentence: a line of full width (the page's
+    longest lines) with no end punctuation and no "label:" runs on into the next line. Short lines,
+    form fields and punctuated lines keep their own line."""
+    width = max((len(ln.strip()) for ln in lines), default=0)
+    out: list[str] = []
+    carry = ""
+    for ln in lines:
+        ln = ln.strip()
+        cur = f"{carry} {ln}".strip() if carry else ln
+        if ln and len(ln) >= 40 and len(ln) >= 0.85 * width and not _UNIT_END.search(ln) and ":" not in ln:
+            carry = cur
+            continue
+        carry = ""
+        out.append(cur)
+    if carry:
+        out.append(carry)
+    return out
 
 
 _UNIT_END = re.compile(r"[.!?؟:؛。]\s*$")
+
+
+def reflow(text: str, full: float = 0.7) -> str:
+    """Join the layout wraps of a PDF text layer and keep its real line ends. A line that stops well
+    short of the page's line width without wrapping (a heading, a table cell, a list item) ends its
+    unit; a near-full-width line runs on into the next one. Without this, a compensation table above
+    a paragraph becomes one 450-character "sentence" whose quote is cut in the middle."""
+    lines = [ln.strip() for ln in text.split("\n")]
+    lens = sorted(len(ln) for ln in lines if ln)
+    if not lens:
+        return ""
+    width = lens[int(0.9 * (len(lens) - 1))]
+    out, cur = [], []
+    for ln in lines:
+        if not ln:
+            if cur:
+                out.append(" ".join(cur))
+                cur = []
+            continue
+        cur.append(ln)
+        if len(ln) < full * width or _UNIT_END.search(ln):
+            out.append(" ".join(cur))
+            cur = []
+    if cur:
+        out.append(" ".join(cur))
+    return "\n".join(out)
 
 
 def wrapped_lines(text: str) -> bool:
