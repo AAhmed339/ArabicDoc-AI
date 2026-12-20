@@ -21,6 +21,30 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+
+def _drop_stale_modules() -> None:
+    """A redeploy replaces the code under a running process that still holds the old
+    `ui`, `i18n` and `arabicdoc` modules, so the new script's imports fail. When the
+    source files differ from those this process loaded, drop the cached modules and
+    resources so they load again from disk. A process started before this check
+    existed has no record, so it reloads once."""
+    files = sorted((ROOT / "src" / "arabicdoc").rglob("*.py")) + [
+        ROOT / "app" / "ui.py", ROOT / "app" / "i18n.py"]
+    stamp = tuple((str(f), f.stat().st_mtime_ns) for f in files if f.exists())
+    if getattr(sys, "_arabicdoc_code_stamp", None) == stamp:
+        return
+    if hasattr(sys, "_arabicdoc_code_stamp") or any(
+            n in sys.modules for n in ("ui", "i18n", "arabicdoc")):
+        for name in list(sys.modules):
+            if name in ("ui", "i18n", "arabicdoc") or name.startswith("arabicdoc."):
+                del sys.modules[name]
+        st.cache_resource.clear()
+        st.cache_data.clear()
+    sys._arabicdoc_code_stamp = stamp
+
+
+_drop_stale_modules()
+
 from i18n import PRIVACY, tr  # noqa: E402
 from ui import (  # noqa: E402
     EMERALD,
