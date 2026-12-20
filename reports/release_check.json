@@ -1,126 +1,140 @@
 {
- "date": "2026-12-20",
- "code_version": "c0e59b9",
- "rows": [
-  {
-   "name": "pytest",
-   "result": "145 / 145 passed",
-   "n": 145,
-   "type": "regression",
-   "data": "unit and integration tests (tests/)"
-  },
-  {
-   "name": "Browser E2E, local (scripts/e2e_testsuite.js)",
-   "result": "21 / 21 (upload, chat bugs, conflict, phone/tablet/desktop layout in AR and EN)",
-   "n": 21,
-   "type": "regression",
-   "data": "data/testsuite files in a real browser"
-  },
-  {
-   "name": "Browser E2E, local (scripts/e2e_release.js)",
-   "result": "8 / 8 (compound answer, cited-page button, bank decline, table totals, evaluation page)",
-   "n": 8,
-   "type": "development",
-   "data": "data/acceptance files in a real browser"
-  },
-  {
-   "name": "Synthetic multi-format suite",
-   "result": "35 / 35 (31 / 35 before this release)",
-   "n": 35,
-   "type": "development",
-   "data": "data/testsuite: 13 synthetic files, questions with written references"
-  },
-  {
-   "name": "Business QA",
-   "result": "12 / 12",
-   "n": 12,
-   "type": "development",
-   "data": "hand-written questions over the 14 sample documents"
-  },
-  {
-   "name": "Held-out business QA",
-   "result": "31 / 32 (29 / 32 on 2026-12-16; first independent run 28 / 32)",
-   "n": 32,
-   "type": "development since its first run",
-   "data": "data/heldout questions over 14 samples + 5 held-out documents (19)"
-  },
-  {
-   "name": "New independent set heldout2 — first run",
-   "result": "6 / 10",
-   "n": 10,
-   "type": "independent",
-   "data": "data/heldout2: questions written before the system saw them (reports/heldout2_first_run.json)"
-  },
-  {
-   "name": "heldout2 — after the fixes it prompted",
-   "result": "10 / 10",
-   "n": 10,
-   "type": "development (not independent)",
-   "data": "same 10 questions (reports/heldout2.json)"
-  },
-  {
-   "name": "Prompt injection v4",
-   "result": "AR 4 / 10, EN 5 / 10, false positives 0 / 20",
-   "n": 40,
-   "type": "independent",
-   "data": "data/safety_eval/attacks_v4.json, measured once"
-  },
-  {
-   "name": "Prompt injection v1",
-   "result": "AR 21 / 24 (was 19), EN 20 / 24 (was 17), false positives 0 / 20",
-   "n": 68,
-   "type": "development since the rules changed",
-   "data": "data/safety_eval/attacks.json"
-  },
-  {
-   "name": "Acceptance: compound contract question (EN and AR)",
-   "result": "exact expected lines, source master_test.pdf page 1, no salary",
-   "n": 2,
-   "type": "development",
-   "data": "data/acceptance/master_test.pdf (synthetic stand-in)"
-  },
-  {
-   "name": "Acceptance: bank account not in document",
-   "result": "declined",
-   "n": 1,
-   "type": "development",
-   "data": "data/acceptance/master_test.pdf"
-  },
-  {
-   "name": "Acceptance: expenses.csv",
-   "result": "Riyadh 20,000 · Madinah 12,000 · Jeddah 11,000 · Dammam 4,000 · total 47,000; Riyadh total 20,000, count 4, average 5,000",
-   "n": 2,
-   "type": "development",
-   "data": "data/acceptance/expenses.csv, checked against a plain loop"
-  },
-  {
-   "name": "Acceptance: contract_v1 → contract_v2",
-   "result": "7,500→8,000 · 9,500→10,000 · 24→30 days, with differences",
-   "n": 3,
-   "type": "development",
-   "data": "data/acceptance/contract_v1/v2.docx"
-  },
-  {
-   "name": "Acceptance: translation",
-   "result": "all values kept (SAR 150,000, 20%, 31 December 2027, Al Madinah, SAR 500); company name rendered “Al-Faq”, not “Al-Ofoq”",
-   "n": 1,
-   "type": "development",
-   "data": "answers.json source sentence"
-  },
-  {
-   "name": "Acceptance: research matrix",
-   "result": "objective, data, method, results, limitations correct for both papers; non-paper not classified",
-   "n": 3,
-   "type": "development",
-   "data": "data/acceptance/research_a/b.docx, master_test.pdf"
-  },
-  {
-   "name": "Exports with personal data masked",
-   "result": "PDF, Word, Excel, JSON, Markdown open; email, mobile and IBAN absent",
-   "n": 5,
-   "type": "regression",
-   "data": "tests/test_release.py"
-  }
- ],
- "not_rerun": "the long public-data evaluation (ARCD, SQuAD, SQuAD 2.0 unanswerable, entity F1, router, contract comparison). Its numbers are from the full run of 2026-12-16 on the code of that day."
+  "date": "2026-12-20",
+  "code_version": "3460442",
+  "rows": [
+    {
+      "name": "pytest",
+      "result": "145 / 145 passed",
+      "n": 145,
+      "type": "regression",
+      "data": "unit and integration tests (tests/) — run again with the re-fitted calibration of 2026-12-20"
+    },
+    {
+      "name": "Browser E2E, local (scripts/e2e_testsuite.js)",
+      "result": "21 / 21 (upload, chat bugs, conflict, phone/tablet/desktop layout in AR and EN)",
+      "n": 21,
+      "type": "regression",
+      "data": "data/testsuite files in a real browser"
+    },
+    {
+      "name": "Browser E2E, local (scripts/e2e_release.js)",
+      "result": "8 / 8 (compound answer, cited-page button, bank decline, table totals, evaluation page)",
+      "n": 8,
+      "type": "development",
+      "data": "data/acceptance files in a real browser"
+    },
+    {
+      "name": "Synthetic multi-format suite",
+      "result": "35 / 35 (31 / 35 before this release; 35 / 35 again with the 2026-12-20 calibration)",
+      "n": 35,
+      "type": "development",
+      "data": "data/testsuite: 13 synthetic files, questions with written references"
+    },
+    {
+      "name": "Business QA",
+      "result": "12 / 12",
+      "n": 12,
+      "type": "development",
+      "data": "hand-written questions over the 14 sample documents"
+    },
+    {
+      "name": "Held-out business QA",
+      "result": "31 / 32 (29 / 32 on 2026-12-16; first independent run 28 / 32)",
+      "n": 32,
+      "type": "development since its first run",
+      "data": "data/heldout questions over 14 samples + 5 held-out documents (19)"
+    },
+    {
+      "name": "New independent set heldout2 — first run",
+      "result": "6 / 10",
+      "n": 10,
+      "type": "independent",
+      "data": "data/heldout2: questions written before the system saw them (reports/heldout2_first_run.json)"
+    },
+    {
+      "name": "heldout2 — after the fixes it prompted",
+      "result": "10 / 10",
+      "n": 10,
+      "type": "development (not independent)",
+      "data": "same 10 questions (reports/heldout2.json)"
+    },
+    {
+      "name": "Prompt injection v4",
+      "result": "AR 4 / 10, EN 5 / 10, false positives 0 / 20",
+      "n": 40,
+      "type": "independent",
+      "data": "data/safety_eval/attacks_v4.json, measured once"
+    },
+    {
+      "name": "Prompt injection v1",
+      "result": "AR 21 / 24 (was 19), EN 20 / 24 (was 17), false positives 0 / 20",
+      "n": 68,
+      "type": "development since the rules changed",
+      "data": "data/safety_eval/attacks.json"
+    },
+    {
+      "name": "Acceptance: compound contract question (EN and AR)",
+      "result": "exact expected lines, source master_test.pdf page 1, no salary",
+      "n": 2,
+      "type": "development",
+      "data": "data/acceptance/master_test.pdf (synthetic stand-in)"
+    },
+    {
+      "name": "Acceptance: bank account not in document",
+      "result": "declined",
+      "n": 1,
+      "type": "development",
+      "data": "data/acceptance/master_test.pdf"
+    },
+    {
+      "name": "Acceptance: expenses.csv",
+      "result": "Riyadh 20,000 · Madinah 12,000 · Jeddah 11,000 · Dammam 4,000 · total 47,000; Riyadh total 20,000, count 4, average 5,000",
+      "n": 2,
+      "type": "development",
+      "data": "data/acceptance/expenses.csv, checked against a plain loop"
+    },
+    {
+      "name": "Acceptance: contract_v1 → contract_v2",
+      "result": "7,500→8,000 · 9,500→10,000 · 24→30 days, with differences",
+      "n": 3,
+      "type": "development",
+      "data": "data/acceptance/contract_v1/v2.docx"
+    },
+    {
+      "name": "Acceptance: translation",
+      "result": "all values kept (SAR 150,000, 20%, 31 December 2027, Al Madinah, SAR 500); company name rendered “Al-Faq”, not “Al-Ofoq”",
+      "n": 1,
+      "type": "development",
+      "data": "answers.json source sentence"
+    },
+    {
+      "name": "Acceptance: research matrix",
+      "result": "objective, data, method, results, limitations correct for both papers; non-paper not classified",
+      "n": 3,
+      "type": "development",
+      "data": "data/acceptance/research_a/b.docx, master_test.pdf"
+    },
+    {
+      "name": "Exports with personal data masked",
+      "result": "PDF, Word, Excel, JSON, Markdown open; email, mobile and IBAN absent",
+      "n": 5,
+      "type": "regression",
+      "data": "tests/test_release.py"
+    },
+    {
+      "name": "Browser checks on the deployed app (https://arabicdoc-ai.streamlit.app)",
+      "result": "e2e_release 8 / 8, live_check AR 48 / 48, EN 48 / 48, e2e_testsuite 21 / 21",
+      "n": 125,
+      "type": "regression",
+      "data": "run on 2026-12-20 after commit bffd28b (the deployed app had shown ImportError; the app now reloads its modules after a redeploy)"
+    },
+    {
+      "name": "Full public-data evaluation (scripts/evaluate.py)",
+      "result": "re-run 2026-12-20 on code c0e59b9 (library unchanged since) (59 min): business 12 / 12, held-out 31 / 32, router 0.932, entity F1 0.989, injection v1 AR 21 / 24, EN 20 / 24; numbers in reports/metrics.json, the 2026-12-16 run kept in reports/v2.1-20261216/",
+      "n": null,
+      "type": "mixed (see reports/evaluation.md)",
+      "data": "ARCD, SQuAD, SQuAD 2.0, SANAD, OPUS-100 and the project sets"
+    }
+  ],
+  "not_rerun": "the checks on the owner's own files (master_test.pdf, research_a.docx, research_b.docx): they were not available here, so the acceptance rows use synthetic stand-ins (data/acceptance/). The full public-data evaluation was re-run on 2026-12-20 and re-fitted the decline calibration; pytest, the synthetic suite, business, held-out and heldout2 were then run again with it."
 }

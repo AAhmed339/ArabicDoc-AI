@@ -1,6 +1,6 @@
 # Progress log: five-project portfolio
 
-Last updated: 2026-12-16. A copy of this file is placed in every project repository.
+Last updated: 2026-12-20. A copy of this file is placed in every project repository.
 
 ## Blockers needing the owner
 
@@ -273,4 +273,7 @@ Restore point: branch `claude/backup-pre-testsuite-20261217` (9613dbe).
       tested, evaluation page release check (date + code version), 18 vs 19 documents explained.
 - [x] New independent set `data/heldout2` (first run 6/10 kept; 10/10 after fixes, not independent).
 - [x] pytest 145/145; suite 35/35; business 12/12; held-out 31/32.
-- [ ] Long public-data evaluation not re-run in this round (numbers from 2026-12-16 kept).
+- [x] Full public-data evaluation re-run 2026-12-20 (59 min, code c0e59b9); 2026-12-16 results kept in `reports/v2.1-20261216/`.
+      Calibration re-fitted; pytest 145/145, suite 35/35, business 12/12, held-out 31/32, heldout2 10/10 with it.
+- [x] Deployed app showed ImportError after the push (a running process kept the old modules); the app now reloads its
+      modules when the source files changed (bffd28b, 3460442). Live: e2e_release 8/8, live_check 48/48 AR and EN, e2e_testsuite 21/21.
