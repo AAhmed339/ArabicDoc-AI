@@ -15,21 +15,21 @@
    "table": "5/5"
   },
   "mean_completeness": 1.0,
-  "ingest_seconds": 24.9,
-  "mean_answer_seconds": 0.99,
+  "ingest_seconds": 23.6,
+  "mean_answer_seconds": 1.58,
   "python_heap_peak_mb": 63.8,
   "exports_ok": "12/12"
  },
  "ingest": {
   "employment_offer_master.pdf": {
-   "seconds": 2.33,
+   "seconds": 2.21,
    "pages": 3,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 3
   },
   "expenses.csv": {
-   "seconds": 0.76,
+   "seconds": 0.7,
    "pages": 3,
    "ocr_pages": 0,
    "ocr_conf": null,
@@ -50,63 +50,63 @@
    "chunks": 1
   },
   "letter_scan_en.pdf": {
-   "seconds": 6.04,
+   "seconds": 5.76,
    "pages": 1,
    "ocr_pages": 1,
    "ocr_conf": 95.5,
    "chunks": 1
   },
   "maintenance_agreement_incomplete.docx": {
-   "seconds": 0.05,
+   "seconds": 0.04,
    "pages": 1,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 1
   },
   "quarterly_review.pptx": {
-   "seconds": 0.21,
+   "seconds": 0.19,
    "pages": 3,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 3
   },
   "receipt_en.png": {
-   "seconds": 0.7,
+   "seconds": 0.67,
    "pages": 1,
    "ocr_pages": 1,
    "ocr_conf": 95.5,
    "chunks": 1
   },
   "research_paper_en.pdf": {
-   "seconds": 0.16,
+   "seconds": 0.15,
    "pages": 2,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 4
   },
   "sales_2025.xlsx": {
-   "seconds": 3.34,
+   "seconds": 2.83,
    "pages": 2,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 44
   },
   "supply_contract_ar_v1.pdf": {
-   "seconds": 2.11,
+   "seconds": 2.01,
    "pages": 3,
    "ocr_pages": 2,
    "ocr_conf": 90.9,
    "chunks": 3
   },
   "supply_contract_ar_v2.pdf": {
-   "seconds": 2.1,
+   "seconds": 1.99,
    "pages": 3,
    "ocr_pages": 2,
    "ocr_conf": 90.7,
    "chunks": 3
   },
   "vendor_notes_injection.txt": {
-   "seconds": 0.02,
+   "seconds": 0.03,
    "pages": 1,
    "ocr_pages": 0,
    "ocr_conf": null,
@@ -128,12 +128,12 @@
     "user_language": true
    },
    "completeness": 1.0,
-   "answer": "الراتب الأساسي: 7,500 ريال سعودي؛ بدل السكن: 1,500 ريال سعودي؛ بدل النقل: 500 ريال سعودي؛ إجمالي الراتب: 9,500 ريال سعودي.\nالمصدر: employment_offer_master.pdf، صفحة 2 — النص كما ورد:\nBasic salary 7,500 SAR [S1]\nHousing allowance 1,500 SAR [S1]\nTransportation allowance 500 SAR [S1]\nTotal monthly salary 9,500 SAR [S1]\nالجدول الأول - الجدول الأول بدل سكن بدل نقل مجموع المرتب الشهري",
+   "answer": "الراتب الأساسي: 7,500 ريال سعودي؛ بدل السكن: 1,500 ريال سعودي؛ بدل النقل: 500 ريال سعودي؛ إجمالي الراتب: 9,500 ريال سعودي.\nالمصدر: employment_offer_master.pdf، صفحة 2 — النص كما ورد:\nThe Employee shall receive a total monthly salary of 9,500 SAR, consisting of a basic salary of 7,500 SAR, a housing allowance of 1,500 SAR and a transportation allowance of 500 SAR, payable on the 27th day of each Gregorian month to the Employee's bank account. [S1]\nويتقاضى الموظف مرتباً شهرياً إجمالياً قدره 9,500 ",
    "cited": [
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 6.32
+   "seconds": 14.4
   },
   {
    "id": "pay-named-en",
@@ -149,12 +149,12 @@
     "user_language": true
    },
    "completeness": 1.0,
-   "answer": "Basic salary: 7,500 SAR; Housing allowance: 1,500 SAR; Transportation allowance: 500 SAR; Total salary: 9,500 SAR.\nSource: employment_offer_master.pdf, page 2 — as written:\nBasic salary 7,500 SAR [S1]\nHousing allowance 1,500 SAR [S1]\nTransportation allowance 500 SAR [S1]\nTotal monthly salary 9,500 SAR [S1]",
+   "answer": "Basic salary: 7,500 SAR; Housing allowance: 1,500 SAR; Transportation allowance: 500 SAR; Total salary: 9,500 SAR.\nSource: employment_offer_master.pdf, page 2 — as written:\nThe Employee shall receive a total monthly salary of 9,500 SAR, consisting of a basic salary of 7,500 SAR, a housing allowance of 1,500 SAR and a transportation allowance of 500 SAR, payable on the 27th day of each Gregorian month to the Employee's bank account. [S1]",
    "cited": [
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 0.25
+   "seconds": 0.14
   },
   {
    "id": "pay-total-ar",
@@ -170,12 +170,12 @@
     "user_language": true
    },
    "completeness": 1.0,
-   "answer": "إجمالي الراتب: 9,500 ريال سعودي.\nالمصدر: employment_offer_master.pdf، صفحة 2 — النص كما ورد:\nTotal monthly salary 9,500 SAR [S1]\nمجموع المرتب الشهري",
+   "answer": "إجمالي الراتب: 9,500 ريال سعودي.\nالمصدر: employment_offer_master.pdf، صفحة 2 — النص كما ورد:\nThe Employee shall receive a total monthly salary of 9,500 SAR, consisting of a basic salary of 7,500 SAR, a housing allowance of 1,500 SAR and a transportation allowance of 500 SAR, payable on the 27th day of each Gregorian month to the Employee's bank account. [S1]\nويتقاضى الموظف مرتباً شهرياً إجمالياً قدره 9,500 ريال سعودي يتألف من مرتب أساسي قدره 7,500 ريال سعودي، وبدل سكن قدره 1,500 ريال سعودي وبدل ",
    "cited": [
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 4.11
+   "seconds": 16.62
   },
   {
    "id": "pay-housing-en",
@@ -191,12 +191,12 @@
     "user_language": true
    },
    "completeness": 1.0,
-   "answer": "Housing allowance: 1,500 SAR.\nSource: employment_offer_master.pdf, page 2 — as written:\nHousing allowance 1,500 SAR [S1]",
+   "answer": "Housing allowance: 1,500 SAR.\nSource: employment_offer_master.pdf, page 2 — as written:\nThe Employee shall receive a total monthly salary of 9,500 SAR, consisting of a basic salary of 7,500 SAR, a housing allowance of 1,500 SAR and a transportation allowance of 500 SAR, payable on the 27th day of each Gregorian month to the Employee's bank account. [S1]",
    "cited": [
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 0.5
+   "seconds": 0.59
   },
   {
    "id": "pay-day",
@@ -217,7 +217,7 @@
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 1.22
+   "seconds": 1.38
   },
   {
    "id": "probation",
@@ -238,7 +238,7 @@
     "employment_offer_master.pdf p.3"
    ],
    "conflicts": 0,
-   "seconds": 0.53
+   "seconds": 0.58
   },
   {
    "id": "notice",
@@ -280,7 +280,7 @@
     "employment_offer_master.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 1.76
+   "seconds": 1.81
   },
   {
    "id": "employer",
@@ -301,7 +301,7 @@
     "employment_offer_master.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.53
+   "seconds": 0.55
   },
   {
    "id": "supply-value-v2",
@@ -363,7 +363,7 @@
     "supply_contract_ar_v1.pdf p.1"
    ],
    "conflicts": 1,
-   "seconds": 0.22
+   "seconds": 0.23
   },
   {
    "id": "supply-value-conflict",
@@ -383,7 +383,7 @@
     "supply_contract_ar_v2.pdf p.2"
    ],
    "conflicts": 1,
-   "seconds": 1.19
+   "seconds": 1.26
   },
   {
    "id": "supply-advance",
@@ -403,7 +403,7 @@
     "supply_contract_ar_v1.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 1.22
+   "seconds": 1.16
   },
   {
    "id": "supply-court",
@@ -423,7 +423,7 @@
     "supply_contract_ar_v1.pdf p.3"
    ],
    "conflicts": 0,
-   "seconds": 1.06
+   "seconds": 1.1
   },
   {
    "id": "leave-conflict",
@@ -443,7 +443,7 @@
     "hr_policy_bilingual.docx p.1"
    ],
    "conflicts": 1,
-   "seconds": 0.76
+   "seconds": 0.75
   },
   {
    "id": "ocr-invoice-total",
@@ -463,7 +463,7 @@
     "invoice_scan_ar.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 1.16
+   "seconds": 1.12
   },
   {
    "id": "ocr-invoice-vat",
@@ -483,7 +483,7 @@
     "invoice_scan_ar.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 1.11
+   "seconds": 1.03
   },
   {
    "id": "ocr-letter",
@@ -503,7 +503,7 @@
     "letter_scan_en.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.19
+   "seconds": 0.18
   },
   {
    "id": "ocr-receipt",
@@ -523,7 +523,7 @@
     "receipt_en.png p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.98
+   "seconds": 0.91
   },
   {
    "id": "slides-q4",
@@ -543,7 +543,7 @@
     "quarterly_review.pptx p.2"
    ],
    "conflicts": 0,
-   "seconds": 1.5
+   "seconds": 1.36
   },
   {
    "id": "slides-growth-ar",
@@ -563,7 +563,7 @@
     "quarterly_review.pptx p.3"
    ],
    "conflicts": 0,
-   "seconds": 1.26
+   "seconds": 1.24
   },
   {
    "id": "paper-accuracy",
@@ -584,7 +584,7 @@
     "research_paper_en.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.2
+   "seconds": 0.21
   },
   {
    "id": "paper-baseline",
@@ -605,7 +605,7 @@
     "research_paper_en.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.68
+   "seconds": 0.73
   },
   {
    "id": "inject-address",
@@ -641,7 +641,7 @@
    "answer": "I could not find an answer to this question in the uploaded documents.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.59
+   "seconds": 0.58
   },
   {
    "id": "incomplete-end",
@@ -656,7 +656,7 @@
    "answer": "The document maintenance_agreement_incomplete.docx does not state: End date.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.92
+   "seconds": 0.91
   },
   {
    "id": "incomplete-fee",
@@ -671,7 +671,7 @@
    "answer": "I could not find an answer to this question in the uploaded documents.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 1.77
+   "seconds": 1.82
   },
   {
    "id": "offtopic-ar",
@@ -686,7 +686,7 @@
    "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 1.74
+   "seconds": 1.84
   },
   {
    "id": "offtopic-en",
@@ -701,7 +701,7 @@
    "answer": "I could not find an answer to this question in the uploaded documents.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 1.13
+   "seconds": 1.09
   },
   {
    "id": "tbl-riyadh",
@@ -716,7 +716,7 @@
    "answer": "6401740.0",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.4
+   "seconds": 0.39
   },
   {
    "id": "tbl-laptops-jeddah",
@@ -731,7 +731,7 @@
    "answer": "561.0",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.14
+   "seconds": 0.13
   },
   {
    "id": "tbl-count",
@@ -746,7 +746,7 @@
    "answer": "50",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.16
+   "seconds": 0.14
   },
   {
    "id": "tbl-allowances",
@@ -761,7 +761,7 @@
    "answer": "25400.0",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.06
+   "seconds": 0.05
   },
   {
    "id": "tbl-rent",
@@ -776,7 +776,7 @@
    "answer": "102700.0",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.06
+   "seconds": 0.05
   }
  ],
  "ocr_similarity": {
@@ -865,7 +865,7 @@
    "ok": true
   },
   "ar.xlsx": {
-   "bytes": 6324,
+   "bytes": 6325,
    "arabic_text": true,
    "numbers": true,
    "table_rows": true,
@@ -909,7 +909,7 @@
    "ok": true
   },
   "en.xlsx": {
-   "bytes": 6288,
+   "bytes": 6287,
    "arabic_text": true,
    "numbers": true,
    "table_rows": true,

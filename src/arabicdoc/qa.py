@@ -241,9 +241,24 @@ def _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> A
     for role in sorted(have, key=_PAY_ORDER.index):
         vals = list(dict.fromkeys(_money_text(f[1].text, lang) for f in found if f[0] == role))
         lead.append(f"{PAY_LABELS[role][i]}: {' / '.join(vals)}")
+    # One sentence that states every found amount is better evidence than one table row per amount.
+    nums = {re.sub(r"[^\d]", "", f[1].text) for f in found}
+    whole = None
+    for h in usable:
+        if h.chunk.doc_id != doc or whole:
+            continue
+        for line in _wrapped_units(h.chunk.text):
+            for unit in split_sentences(line):
+                got = {re.sub(r"[^\d]", "", n) for n in re.findall(r"\d[\d,٬.]*", unit)}
+                if len(unit) > 60 and nums <= got:
+                    whole = (None, None, h, unit.strip())
+                    break
+            if whole:
+                break
+    quoted = [whole] if whole else found
     tags: dict[str, str] = {}
     citations, parts, units = [], [], set()
-    for _, _, h, unit in found:
+    for _, _, h, unit in quoted:
         key = f"{h.chunk.doc_id}:{h.chunk.page}"
         if key not in tags:
             tags[key] = f"S{len(tags) + 1}"
@@ -266,6 +281,20 @@ def _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> A
 
 
 _MONEY_FACETS = {"contract_value", "amount_due", "rent", "deposit"}
+
+
+def _wrapped_units(text: str) -> list[str]:
+    """Lines joined back into the sentences a PDF wrapped ("... a basic salary of" / "7,500 SAR, ..."); a line that
+    starts with a capital after a line that ended a phrase (a table row, a heading) starts a new unit."""
+    out: list[str] = []
+    for line in (x.strip() for x in text.split("\n")):
+        if not line:
+            continue
+        if out and not re.search(r"[.!?؟:;]$", out[-1]) and not (line[0].isupper() and not out[-1].endswith(",")):
+            out[-1] += " " + line
+        else:
+            out.append(line)
+    return out
 
 
 def _money_text(v: str, lang: str) -> str:
