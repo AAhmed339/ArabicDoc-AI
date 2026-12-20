@@ -1,0 +1,91 @@
+{
+ "date": "2026-12-20",
+ "code_version": "540a209 (+ working tree)",
+ "n": 10,
+ "correct": 6,
+ "documents": 19,
+ "set": "Independent check written on 2026-12-20, after the release fixes and BEFORE the system was run on any of these questions. Documents: the existing data/samples and data/heldout files (19); the questions are new. expected=null means the right behaviour is to decline. Scored once; the result is reported as it came out and these questions are not used to change the code.",
+ "cases": [
+  {
+   "question": "What are the start date, probation period, annual leave and notice period in the offer letter?",
+   "kind": "compound",
+   "correct": true,
+   "answered": true,
+   "answer": "Start date: 1 February 2026.\nProbation period: 90 days.\nAnnual leave: 30 days.\nNotice period: 60 days.\nSource: offer_letter_en.docx, page 1 [S1]",
+   "seconds": 0.74
+  },
+  {
+   "question": "ما مدة عقد إيجار المكتب وتاريخ بدايته ونهايته؟",
+   "kind": "compound",
+   "correct": false,
+   "answered": true,
+   "answer": "مدة العقد: 3 سنوات.\nالمصدر: office_lease_ar.pdf، صفحة 1 [S1]",
+   "seconds": 0.53
+  },
+  {
+   "question": "What is the end date of the employment in the offer letter?",
+   "kind": "unanswerable",
+   "correct": true,
+   "answered": false,
+   "answer": "I could not find an answer to this question in the uploaded documents.",
+   "seconds": 0.08
+  },
+  {
+   "question": "كم مبلغ التأمين في عقد إيجار المكتب؟",
+   "kind": "plain",
+   "correct": true,
+   "answered": true,
+   "answer": ".الإيجار السنوي 240,000 ريال تدفع على أقساط ربع سنوية مقدمًا .يدفع المستأجر مبلغ تأمين قدره 20,000 ريال يُسترد عند انتهاء العقد بعد خصم أي أضرار .لا يجوز للمستأجر التأجير من الباطن دون موافقة كتابية من المؤجر [S1]",
+   "seconds": 0.62
+  },
+  {
+   "question": "What is the transport allowance for Omar Haddad?",
+   "kind": "plain",
+   "correct": true,
+   "answered": true,
+   "answer": "Transportation allowance: SAR 1,200.\nSource: offer_letter_en.docx, page 1 — as written:\nThe monthly basic salary is SAR 18,500, with a housing allowance of 25% of the basic salary and a transport allowance of SAR 1,200 per month. [S1]",
+   "seconds": 0.08
+  },
+  {
+   "question": "What is the annual rent of the office lease?",
+   "kind": "plain",
+   "correct": false,
+   "answered": false,
+   "answer": "I could not find an answer to this question in the uploaded documents.",
+   "seconds": 0.01
+  },
+  {
+   "question": "ما فترة التجربة في عقد إيجار المكتب؟",
+   "kind": "unanswerable",
+   "correct": false,
+   "answered": true,
+   "answer": ".مكتب إداري بمساحة 180 مترًا مربعًا في الدور الرابع من برج الساحلء حي الشاطى .مدة العقد ثلاث (3) سنوات تبدأ من 1 مارس 2026 وتنتهي في 28 فبراير 2029 الأجرة والتأمين [S1]",
+   "seconds": 0.76
+  },
+  {
+   "question": "What are the working hours in the offer letter?",
+   "kind": "unanswerable",
+   "correct": true,
+   "answered": false,
+   "answer": "I could not find an answer to this question in the uploaded documents.",
+   "seconds": 0.16
+  },
+  {
+   "question": "من هو المستأجر في عقد إيجار المكتب؟",
+   "kind": "plain",
+   "correct": false,
+   "answered": true,
+   "answer": ".المؤجر: شركة ساحل الريادة العقارية. [S1]",
+   "seconds": 0.48
+  },
+  {
+   "question": "What is the IBAN in the offer letter from Cedarline Logistics?",
+   "kind": "unanswerable",
+   "correct": true,
+   "answered": false,
+   "answer": "I could not find an answer to this question in the uploaded documents.",
+   "seconds": 0.07
+  }
+ ],
+ "status": "FIRST RUN, independent (questions written before the system saw them). Kept unchanged; later runs on this set are not independent."
+}

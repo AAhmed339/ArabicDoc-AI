@@ -224,8 +224,8 @@ def page_home() -> None:
         cols = st.columns(4)
         r = m.get("retrieval", {})
         try:
-            kpi(cols[0], f"{r['arcd']['rerank']['mrr@10']:.2f}", L("دقة الاسترجاع العربي MRR@10", "Arabic retrieval MRR@10"))
-            kpi(cols[1], f"{r['squad']['rerank']['mrr@10']:.2f}", L("دقة الاسترجاع الإنجليزي MRR@10", "English retrieval MRR@10"))
+            kpi(cols[0], f"{r['arcd']['rerank']['mrr@10']:.2f}", L("ترتيب الاسترجاع العربي MRR@10 (ليس دقة إجابة)", "Arabic retrieval ranking MRR@10 (not answer accuracy)"))
+            kpi(cols[1], f"{r['squad']['rerank']['mrr@10']:.2f}", L("ترتيب الاسترجاع الإنجليزي MRR@10 (ليس دقة إجابة)", "English retrieval ranking MRR@10 (not answer accuracy)"))
             ab = m["abstention"]["ar"]
             ab = ab.get("v2", ab)  # v2 = cosine + cross-encoder model, the one the app uses
             kpi(cols[2], f"{ab['abstain_rate_on_unanswerable']:.0%}",
@@ -1253,6 +1253,19 @@ def page_eval() -> None:
     st.caption(L(f"تاريخ تشغيل التقييم: {run}. التعديلات اللاحقة لهذا التاريخ لا تنعكس في هذه الأرقام حتى يُعاد التشغيل.",
                  f"Evaluation run: {run}. Changes made after this date are not reflected in these numbers until it is re-run."))
     st.dataframe(pd.DataFrame(task_metrics(m, lang())), width="stretch", hide_index=True)
+    rc = REPORTS_DIR / "release_check.json"
+    if rc.exists():
+        chk = json.loads(rc.read_text("utf-8"))
+        st.markdown(f"#### {L('فحص الإصدار', 'Release check')} · {chk['date']} · {L('الكود', 'code')} {chk['code_version']}")
+        st.caption(L("اختبارات مركّزة شُغّلت على هذا الإصدار. «مستقل» = أسئلة كُتبت قبل أن يراها النظام ولم يُعدَّل الكود بناءً عليها؛ "
+                     "«تطوير» = استُخدمت أثناء الإصلاح فلا تقيس التعميم.",
+                     "Targeted checks run on this release. “Independent” = questions written before the system saw them and not used "
+                     "to change the code; “development” = used while fixing, so they do not measure generalisation."))
+        st.dataframe(pd.DataFrame([{L("الفحص", "check"): r["name"], L("النتيجة", "result"): r["result"], "n": r["n"],
+                                    L("النوع", "type"): r["type"], L("البيانات", "data"): r["data"]} for r in chk["rows"]]),
+                     width="stretch", hide_index=True)
+        if chk.get("not_rerun"):
+            st.warning(L("لم يُعد تشغيله على هذا الإصدار: ", "Not re-run on this release: ") + chk["not_rerun"])
     st.caption(L("جودة الاسترجاع (MRR@10، وجود المقطع الصحيح ضمن السياق) تقيس هل وُجد المقطع الصحيح؛ صحة الإجابة تقيس هل الجملة المعروضة تحتوي الإجابة. "
                  "قد يكون الاسترجاع صحيحاً والإجابة خاطئة. الدقة/الاستدعاء/F1 لقرار الإجابة تُحسب من نتائج التقييم المحفوظة: الإيجابي = سؤال له إجابة في المستندات. "
                  "لا تُعرض مقاييس EM/F1 على مستوى الكلمات لأسئلة المستندات لأن الإجابة جملة كاملة من المستند وليست مقطعاً قصيراً.",

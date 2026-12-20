@@ -177,3 +177,25 @@ def test_exports_open_and_keep_pii_masked():
         for leak in ("ahmad.test@example.com", "0551234567", "SA0380000000608010167519"):
             assert leak not in text.replace(" ", ""), (fmt, leak)
         assert "9,500" in text or "9٬500" in text, fmt  # ordinary values are kept
+
+
+def test_lease_and_party_facets():
+    units = [(".المؤجر: شركة ساحل الريادة العقارية. سجل تجاري رقم 1010654321, ومقرها جدة", 1),
+             (".المستأجر: مؤسسة قمم للاستشارات الإدارية", 1),
+             (".مكتب إداري بمساحة 180 مترًا مربعًا في الدور الرابع", 1),
+             (".مدة العقد ثلاث (3) سنوات تبدأ من 1 مارس 2026 وتنتهي في 28 فبراير 2029", 1),
+             (".الإيجار السنوي 240,000 ريال تدفع على أقساط ربع سنوية مقدمًا", 1),
+             (".يدفع المستأجر مبلغ تأمين قدره 20,000 ريال يُسترد عند انتهاء العقد", 1)]
+    q = "ما مدة عقد إيجار المكتب وتاريخ بدايته ونهايته؟"  # pronoun forms: بدايته / نهايته
+    assert question_facets(q) == ["duration", "start_date", "end_date"]
+    f = {k: v.value for k, v in find_facets(units, question_facets(q), "ar").items()}
+    assert f["start_date"] == "1 مارس 2026" and f["end_date"] == "28 فبراير 2029"
+    asked = ["party_tenant", "party_landlord", "rent", "deposit"]
+    assert question_facets("من هو المستأجر؟") == ["party_tenant"]
+    f = {k: v.value for k, v in find_facets(units, asked, "ar").items()}
+    assert f == {"party_tenant": "مؤسسة قمم للاستشارات الإدارية", "party_landlord": "شركة ساحل الريادة العقارية",
+                 "rent": "240,000 ريال", "deposit": "20,000 ريال"}
+    # An English question over the Arabic lease names its subject through the bilingual glossary.
+    assert mentions_subject("What is the annual rent of the office lease?", " ".join(u for u, _ in units))
+    # Another party's name is not this document's subject, even when one generic word ("مؤسسة") is shared.
+    assert not mentions_subject("ما قيمة الإيجار لمؤسسة نجوم الصباح؟", " ".join(u for u, _ in units))

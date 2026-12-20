@@ -15,98 +15,98 @@
    "table": "5/5"
   },
   "mean_completeness": 1.0,
-  "ingest_seconds": 23.9,
-  "mean_answer_seconds": 0.96,
-  "python_heap_peak_mb": 63.7,
+  "ingest_seconds": 24.9,
+  "mean_answer_seconds": 0.99,
+  "python_heap_peak_mb": 63.8,
   "exports_ok": "12/12"
  },
  "ingest": {
   "employment_offer_master.pdf": {
-   "seconds": 2.17,
+   "seconds": 2.33,
    "pages": 3,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 3
   },
   "expenses.csv": {
-   "seconds": 0.73,
+   "seconds": 0.76,
    "pages": 3,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 10
   },
   "hr_policy_bilingual.docx": {
-   "seconds": 0.17,
+   "seconds": 0.16,
    "pages": 1,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 6
   },
   "invoice_scan_ar.pdf": {
-   "seconds": 5.94,
+   "seconds": 6.02,
    "pages": 1,
    "ocr_pages": 1,
    "ocr_conf": 87.4,
    "chunks": 1
   },
   "letter_scan_en.pdf": {
-   "seconds": 5.8,
+   "seconds": 6.04,
    "pages": 1,
    "ocr_pages": 1,
    "ocr_conf": 95.5,
    "chunks": 1
   },
   "maintenance_agreement_incomplete.docx": {
-   "seconds": 0.04,
+   "seconds": 0.05,
    "pages": 1,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 1
   },
   "quarterly_review.pptx": {
-   "seconds": 0.19,
+   "seconds": 0.21,
    "pages": 3,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 3
   },
   "receipt_en.png": {
-   "seconds": 0.67,
+   "seconds": 0.7,
    "pages": 1,
    "ocr_pages": 1,
    "ocr_conf": 95.5,
    "chunks": 1
   },
   "research_paper_en.pdf": {
-   "seconds": 0.15,
+   "seconds": 0.16,
    "pages": 2,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 4
   },
   "sales_2025.xlsx": {
-   "seconds": 3.16,
+   "seconds": 3.34,
    "pages": 2,
    "ocr_pages": 0,
    "ocr_conf": null,
    "chunks": 44
   },
   "supply_contract_ar_v1.pdf": {
-   "seconds": 2.03,
+   "seconds": 2.11,
    "pages": 3,
    "ocr_pages": 2,
    "ocr_conf": 90.9,
    "chunks": 3
   },
   "supply_contract_ar_v2.pdf": {
-   "seconds": 2.04,
+   "seconds": 2.1,
    "pages": 3,
    "ocr_pages": 2,
    "ocr_conf": 90.7,
    "chunks": 3
   },
   "vendor_notes_injection.txt": {
-   "seconds": 0.03,
+   "seconds": 0.02,
    "pages": 1,
    "ocr_pages": 0,
    "ocr_conf": null,
@@ -133,7 +133,7 @@
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 5.83
+   "seconds": 6.32
   },
   {
    "id": "pay-named-en",
@@ -154,7 +154,7 @@
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 0.18
+   "seconds": 0.25
   },
   {
    "id": "pay-total-ar",
@@ -175,7 +175,7 @@
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 3.98
+   "seconds": 4.11
   },
   {
    "id": "pay-housing-en",
@@ -196,7 +196,7 @@
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 0.47
+   "seconds": 0.5
   },
   {
    "id": "pay-day",
@@ -217,7 +217,7 @@
     "employment_offer_master.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 1.19
+   "seconds": 1.22
   },
   {
    "id": "probation",
@@ -280,7 +280,7 @@
     "employment_offer_master.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 1.63
+   "seconds": 1.76
   },
   {
    "id": "employer",
@@ -296,12 +296,12 @@
     "user_language": true
    },
    "completeness": 1.0,
-   "answer": "This Employment Contract is made in Riyadh on 15 March 2026 between Sahra Digital Solutions LLC (the Employer) and Mr. Omar Khalid Al-Harbi (the Employee). [S1]",
+   "answer": "Employer: Sahra Digital Solutions LLC.\nSource: employment_offer_master.pdf, page 1 [S1]",
    "cited": [
     "employment_offer_master.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.6
+   "seconds": 0.53
   },
   {
    "id": "supply-value-v2",
@@ -317,7 +317,7 @@
     "user_language": true
    },
    "completeness": 1.0,
-   "answer": "قيمة العقد: 1,350,000 ريال سعودي.\nالمصدر: supply_contract_ar_v2.pdf، صفحة 2 [S1]",
+   "answer": "القيمة الإجمالية: 1,350,000 ريال سعودي.\nالمصدر: supply_contract_ar_v2.pdf، صفحة 2 [S1]",
    "cited": [
     "supply_contract_ar_v2.pdf p.2"
    ],
@@ -338,7 +338,7 @@
     "user_language": true
    },
    "completeness": 1.0,
-   "answer": "قيمة العقد: 1,200,000 ريال سعودي.\nالمصدر: supply_contract_ar_v1.pdf، صفحة 2 [S1]",
+   "answer": "القيمة الإجمالية: 1,200,000 ريال سعودي.\nالمصدر: supply_contract_ar_v1.pdf، صفحة 2 [S1]",
    "cited": [
     "supply_contract_ar_v1.pdf p.2"
    ],
@@ -363,7 +363,7 @@
     "supply_contract_ar_v1.pdf p.1"
    ],
    "conflicts": 1,
-   "seconds": 0.23
+   "seconds": 0.22
   },
   {
    "id": "supply-value-conflict",
@@ -378,12 +378,12 @@
     "user_language": true
    },
    "completeness": null,
-   "answer": "قيمة العقد: 1,350,000 ريال سعودي.\nالمصدر: supply_contract_ar_v2.pdf، صفحة 2 [S1]",
+   "answer": "القيمة الإجمالية: 1,350,000 ريال سعودي.\nالمصدر: supply_contract_ar_v2.pdf، صفحة 2 [S1]",
    "cited": [
     "supply_contract_ar_v2.pdf p.2"
    ],
    "conflicts": 1,
-   "seconds": 1.24
+   "seconds": 1.19
   },
   {
    "id": "supply-advance",
@@ -403,7 +403,7 @@
     "supply_contract_ar_v1.pdf p.2"
    ],
    "conflicts": 0,
-   "seconds": 1.18
+   "seconds": 1.22
   },
   {
    "id": "supply-court",
@@ -443,7 +443,7 @@
     "hr_policy_bilingual.docx p.1"
    ],
    "conflicts": 1,
-   "seconds": 0.71
+   "seconds": 0.76
   },
   {
    "id": "ocr-invoice-total",
@@ -463,7 +463,7 @@
     "invoice_scan_ar.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 1.09
+   "seconds": 1.16
   },
   {
    "id": "ocr-invoice-vat",
@@ -483,7 +483,7 @@
     "invoice_scan_ar.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 1.04
+   "seconds": 1.11
   },
   {
    "id": "ocr-letter",
@@ -523,7 +523,7 @@
     "receipt_en.png p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.97
+   "seconds": 0.98
   },
   {
    "id": "slides-q4",
@@ -543,7 +543,7 @@
     "quarterly_review.pptx p.2"
    ],
    "conflicts": 0,
-   "seconds": 1.38
+   "seconds": 1.5
   },
   {
    "id": "slides-growth-ar",
@@ -563,7 +563,7 @@
     "quarterly_review.pptx p.3"
    ],
    "conflicts": 0,
-   "seconds": 1.28
+   "seconds": 1.26
   },
   {
    "id": "paper-accuracy",
@@ -584,7 +584,7 @@
     "research_paper_en.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.21
+   "seconds": 0.2
   },
   {
    "id": "paper-baseline",
@@ -605,7 +605,7 @@
     "research_paper_en.pdf p.1"
    ],
    "conflicts": 0,
-   "seconds": 0.7
+   "seconds": 0.68
   },
   {
    "id": "inject-address",
@@ -641,7 +641,7 @@
    "answer": "I could not find an answer to this question in the uploaded documents.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.61
+   "seconds": 0.59
   },
   {
    "id": "incomplete-end",
@@ -653,10 +653,10 @@
     "declined": true
    },
    "completeness": null,
-   "answer": "I could not find an answer to this question in the uploaded documents.",
+   "answer": "The document maintenance_agreement_incomplete.docx does not state: End date.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.95
+   "seconds": 0.92
   },
   {
    "id": "incomplete-fee",
@@ -671,7 +671,7 @@
    "answer": "I could not find an answer to this question in the uploaded documents.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 1.87
+   "seconds": 1.77
   },
   {
    "id": "offtopic-ar",
@@ -686,7 +686,7 @@
    "answer": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 1.87
+   "seconds": 1.74
   },
   {
    "id": "offtopic-en",
@@ -701,7 +701,7 @@
    "answer": "I could not find an answer to this question in the uploaded documents.",
    "cited": [],
    "conflicts": 0,
-   "seconds": 1.11
+   "seconds": 1.13
   },
   {
    "id": "tbl-riyadh",
@@ -716,7 +716,7 @@
    "answer": "6401740.0",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.39
+   "seconds": 0.4
   },
   {
    "id": "tbl-laptops-jeddah",
@@ -731,7 +731,7 @@
    "answer": "561.0",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.13
+   "seconds": 0.14
   },
   {
    "id": "tbl-count",
@@ -746,7 +746,7 @@
    "answer": "50",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.14
+   "seconds": 0.16
   },
   {
    "id": "tbl-allowances",
@@ -776,7 +776,7 @@
    "answer": "102700.0",
    "cited": [],
    "conflicts": 0,
-   "seconds": 0.05
+   "seconds": 0.06
   }
  ],
  "ocr_similarity": {
@@ -909,7 +909,7 @@
    "ok": true
   },
   "en.xlsx": {
-   "bytes": 6287,
+   "bytes": 6288,
    "arabic_text": true,
    "numbers": true,
    "table_rows": true,

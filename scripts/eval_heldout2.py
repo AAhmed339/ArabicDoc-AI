@@ -41,7 +41,9 @@ def main() -> None:
     ref = ROOT / ".git" / head[5:] if head.startswith("ref: ") else None
     commit = (ref.read_text().strip() if ref and ref.exists() else head)[:7]
     out = {"date": time.strftime("%Y-%m-%d"), "code_version": commit + " (+ working tree)", "n": len(rows),
-           "correct": sum(r["correct"] for r in rows), "documents": len(files), "set": spec["note"], "cases": rows}
+           "correct": sum(r["correct"] for r in rows), "documents": len(files), "set": spec["note"],
+           "status": "re-run after fixes prompted by the first run (reports/heldout2_first_run.json): NOT independent",
+           "cases": rows}
     (ROOT / "reports/heldout2.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"heldout2: {out['correct']}/{out['n']}")
 

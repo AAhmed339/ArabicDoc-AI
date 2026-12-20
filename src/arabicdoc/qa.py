@@ -265,10 +265,14 @@ def _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> A
                   reranked, signals=sig)
 
 
+_MONEY_FACETS = {"contract_value", "amount_due", "rent", "deposit"}
+
+
 def _money_text(v: str, lang: str) -> str:
     """An amount as written, with the currency named in the answer's language (the number never changes)."""
     if lang == "en":
         return re.sub(r"\s*(?:ريال(?:اً|ا)?\s+سعودي(?:اً|ا)?|ريال(?:اً|ا)?|ر\.س)", " SAR", v).strip()
+    v = re.sub(r"^(?:SAR|SR|﷼)\s*([\d,٬.]+)$", r"\1 SAR", v.strip())  # "SAR 150,000" -> "150,000 ريال سعودي"
     return re.sub(r"\bSAR\b|\bSR\b|﷼", "ريال سعودي", v).strip()
 
 
@@ -277,7 +281,16 @@ def _facet_answer(question, lang, index, doc_ids, usable, hits, conf, warnings, 
     taken from the sentence that states it, with its source; the facts not stated are named. Used when the
     question asks for two or more facts, or for one term fact (probation, leave, dates ...)."""
     from .contracts import PAY_CUES, amounts_by_role, pay_facets
-    from .facets import doc_units, find_facets, label, localize, mentions_subject, question_facets
+    from .facets import (
+        doc_units,
+        find_facets,
+        is_doc_kind,
+        label,
+        localize,
+        mentions_subject,
+        question_facets,
+        subject_terms,
+    )
 
     terms = question_facets(question)
     pays = pay_facets(question)
@@ -288,17 +301,21 @@ def _facet_answer(question, lang, index, doc_ids, usable, hits, conf, warnings, 
         rank = {h.chunk.doc_id: i for i, h in reversed(list(enumerate(usable)))}
         cands.sort(key=lambda d: rank.get(d, 99))
     else:
-        # No document named: the best-matching document only. Facts from another document would answer a
-        # question about this one ("the end date of the maintenance agreement" from a supply contract).
-        cands = [usable[0].chunk.doc_id] if usable else []
+        # No document named: the best-ranked document that the question's subject points to, and only that one.
+        # Facts from another document would answer a question about this one ("the end date of the
+        # maintenance agreement" from a supply contract).
+        cands = list(dict.fromkeys(h.chunk.doc_id for h in usable))
     roles = set().union(*(r for _, r in pays)) if pays else set()
     best = None
+    subject_doc = None  # the document the question names by its subject ("عقد إيجار المكتب")
     for d in cands:
         chunks = [c for c in index.chunks if c.doc_id == d and not c.flagged]
         if not chunks:
             continue
         if not mentions_subject(question, str(d) + " " + " ".join(c.text for c in chunks)):
             continue  # the question is about something this document does not mention
+        if subject_doc is None and any(is_doc_kind(x) for x in subject_terms(question)):
+            subject_doc = (d, chunks[0].filename)
         units = doc_units(chunks)
         found = find_facets(units, terms, lang)
         money: dict[str, tuple] = {}
@@ -311,7 +328,18 @@ def _facet_answer(question, lang, index, doc_ids, usable, hits, conf, warnings, 
         if score:  # candidates are in rank order: the best-matching document that states any asked fact
             best = (score, d, chunks[0].filename, found, money)
             break
+        if not doc_ids:
+            break  # no document named: only the best-ranked document the subject points to
     if best is None:
+        if subject_doc and not pays and not set(terms) & _MONEY_FACETS:
+            # The document the question is about states none of the asked facts: say so, do not quote a
+            # sentence that is only on the same topic.
+            names = [label(c, lang) for c in terms]
+            text = (f"لا يذكر المستند {subject_doc[1]}: " + "، ".join(names) + "." if lang == "ar"
+                    else f"The document {subject_doc[1]} does not state: " + ", ".join(names) + ".")
+            return Answer(question, text, False, "abstain", conf, evidence=hits, warnings=warnings, retrieval_query=rq,
+                          reranked=reranked, signals={"facets": True, "asked": terms, "missing": terms,
+                                                      "complete": False, "not_stated_in": subject_doc[1]})
         return None
     _, doc, fname, found, money = best
     i = 0 if lang == "ar" else 1
@@ -340,7 +368,8 @@ def _facet_answer(question, lang, index, doc_ids, usable, hits, conf, warnings, 
             if not fv:
                 missing.append(label(code, lang))
                 continue
-            lines.append((f"{label(code, lang)}: {localize(fv.value, lang)}.", tag(fv.page, fv.sentence)))
+            val = _money_text(fv.value, lang) if code in _MONEY_FACETS else localize(fv.value, lang)
+            lines.append((f"{label(code, lang)}: {val}.", tag(fv.page, fv.sentence)))
         else:
             rs = dict(pays)[code]
             have = [r for r in _PAY_ORDER if r in rs and r in money]
