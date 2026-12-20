@@ -50,21 +50,21 @@ A FastAPI service exposes the same functions (see [API](#api)).
 
 ## Results
 
-All numbers come from `scripts/evaluate.py` (seed 42, CPU, 2 ONNX threads; full run of 2026-12-16, 66 min) and are in
+All numbers come from `scripts/evaluate.py` (seed 42, CPU, 2 ONNX threads; full run of 2026-12-20 on code c0e59b9, 59 min; the 2026-12-16 results are kept in reports/v2.1-20261216/) and are in
 [reports/evaluation.md](reports/evaluation.md). The v1 column is the release-1 configuration run on the
 same questions in the same script.
 
 | Metric | v1 | v2.1 | Test set |
 |---|---|---|---|
 | Arabic retrieval MRR@10, with cross-encoder | 0.793 | **0.851** | ARCD, first 300 questions |
-| English retrieval MRR@10, with cross-encoder | 0.888 | **0.949** | SQuAD v1.1, first 300 questions |
+| English retrieval MRR@10, with cross-encoder | 0.888 | **0.942** (0.949 on 2026-12-16) | SQuAD v1.1, first 300 questions |
 | Arabic answer contains the gold span | 0.685 | **0.770** | ARCD, 200 questions |
-| English answer contains the gold span | 0.835 | **0.895** | SQuAD, 200 questions |
+| English answer contains the gold span | 0.835 | **0.900** (0.895 on 2026-12-16) | SQuAD, 200 questions |
 | Declines off-topic questions, AR / EN | 0.760 / 0.973 | **0.853 / 1.000** | held-out half, 75 + 75 per language (balanced policy) |
 | Declines when the answer paragraph is missing, AR / EN | 0.493 / 0.480 | **0.760 / 0.747** | hard negatives, test half (strict policy) |
 | Declines SQuAD 2.0 unanswerable questions | 0.433 | **0.500** | 150 + 150, articles not used for calibration (strict) |
 | Answered and correct, answerable, AR / EN | 0.600 / 0.787 | 0.640 / 0.733 | strict policy; balanced: 0.680 / 0.800 |
-| Median answer time, SQuAD | 0.13 s | 1.12 s | CPU, index built |
+| Median answer time, SQuAD | 0.13 s | 0.96 s (1.12 s on 2026-12-16) | CPU, index built; times vary between runs |
 | Topic classification macro-F1 | 0.923 | 0.916 | SANAD, 7 classes, 700 articles |
 | OCR character error, scanned Arabic PDF | 0.142 | 0.116 | lower is better |
 
@@ -76,7 +76,7 @@ New in v2, measured on the sets described in the report:
 
 | Feature | Result | Set |
 |---|---|---|
-| Held-out business questions | **28 / 32** (first, independent run) | 5 new documents and 32 questions written before the run; its errors then led to general fixes (29/32 in the run of 2026-12-16, not independent) |
+| Held-out business questions | **28 / 32** (first, independent run) | 5 new documents and 32 questions written before the run; its errors then led to general fixes (29/32 on 2026-12-16 and 31/32 on 2026-12-20, not independent) |
 | Identifier questions (VAT, IBAN, CR, e-mail, phone) | 6 / 7, both absent identifiers declined | part of the held-out set |
 | Two-step questions naming a party | 8 / 8 | part of the held-out set |
 | End-to-end business questions | 12 / 12 (11/12 on 2026-12-15) | 14 sample documents |
@@ -143,8 +143,8 @@ salary paid" declined (the 27th is written as an ordinal), and one contract-valu
 written for this round and the fixes were made after seeing its failures, so 31/35 is not an independent score;
 the held-out set (29/32) and the business set (12/12) were re-run after the fixes and did not change.
 
-Memory, measured in a fresh process (run of 2026-12-16): 483 MB after loading the embedder, 615 MB with the reranker,
-798 MB after ingesting the 14 samples, 957 MB with a translation model. Details in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+Memory, measured in a fresh process (run of 2026-12-20): 483 MB after loading the embedder, 615 MB with the reranker,
+789 MB after ingesting the 14 samples, 955 MB with a translation model. Details in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 <!-- gallery:start -->
 ## Screenshots

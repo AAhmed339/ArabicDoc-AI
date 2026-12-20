@@ -3,14 +3,14 @@
     "threshold": 0.829,
     "dense_weight": 0.6,
     "abstain_model": {
-      "w_cosine": 0.45130965255317773,
-      "w_rerank": 0.6166517475990461,
-      "bias": -0.1376253732001741,
-      "threshold": 0.406
+      "w_cosine": 0.4481768078086439,
+      "w_rerank": 0.6160572435788219,
+      "bias": -0.13985384657136388,
+      "threshold": 0.405
     },
     "abstain_model_v21": {
-      "bias": -5.447241650017391,
-      "threshold": 0.414,
+      "bias": -4.816629208611533,
+      "threshold": 0.443,
       "features": [
         "cosine",
         "passage",
@@ -18,10 +18,10 @@
         "unknown_name"
       ],
       "target": "correct",
-      "w_cosine": 5.520361673303641,
-      "w_rerank": 0.0085112434696512,
-      "w_sentence": 0.4287344277401745,
-      "w_unknown_name": 0.40017582166060317
+      "w_cosine": 4.78066959214528,
+      "w_rerank": 0.002093311711981035,
+      "w_sentence": 0.4393238415461307,
+      "w_unknown_name": -4.276566825155725
     }
   },
   "hashing-char-ngrams": {

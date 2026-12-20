@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import os
 import re
 import sys
 import time
@@ -22,19 +23,34 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
+def _process_start() -> float | None:
+    """Start time of this process (Linux /proc), or None where it cannot be read."""
+    try:
+        ticks = int(Path("/proc/self/stat").read_text().rsplit(")", 1)[1].split()[19])
+        boot = next(float(x.split()[1]) for x in Path("/proc/stat").read_text().splitlines() if x.startswith("btime"))
+        return boot + ticks / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError, StopIteration):
+        return None
+
+
 def _drop_stale_modules() -> None:
     """A redeploy replaces the code under a running process that still holds the old
     `ui`, `i18n` and `arabicdoc` modules, so the new script's imports fail. When the
-    source files differ from those this process loaded, drop the cached modules and
-    resources so they load again from disk. A process started before this check
-    existed has no record, so it reloads once."""
+    source files changed since this process loaded them, drop the cached modules and
+    resources so they load again from disk. On the first run there is no record yet:
+    then only files written after the process started count as changed."""
     files = sorted((ROOT / "src" / "arabicdoc").rglob("*.py")) + [
         ROOT / "app" / "ui.py", ROOT / "app" / "i18n.py"]
     stamp = tuple((str(f), f.stat().st_mtime_ns) for f in files if f.exists())
-    if getattr(sys, "_arabicdoc_code_stamp", None) == stamp:
+    prev = getattr(sys, "_arabicdoc_code_stamp", None)
+    if prev == stamp:
         return
-    if hasattr(sys, "_arabicdoc_code_stamp") or any(
-            n in sys.modules for n in ("ui", "i18n", "arabicdoc")):
+    if prev is None:
+        start = _process_start()
+        stale = start is not None and any(m / 1e9 > start + 1 for _, m in stamp)
+    else:
+        stale = True
+    if stale and any(n in sys.modules for n in ("ui", "i18n", "arabicdoc")):
         for name in list(sys.modules):
             if name in ("ui", "i18n", "arabicdoc") or name.startswith("arabicdoc."):
                 del sys.modules[name]
