@@ -261,3 +261,16 @@ Restore point: branch `claude/backup-pre-testsuite-20261217` (9613dbe).
 - [x] Live 14-section check: 48/48 AR, 48/48 EN. 50 screenshots and the demo video (128 s) regenerated.
 - [x] Eval harness: `_ScopeTokens` made iterable (the cross-script name check walks the tokens).
 - [x] FINAL-IMPROVEMENT-REPORT.md section 17.
+
+## 2026-12-20 — Final quality release
+
+- [x] Restore point `claude/backup-pre-release-20261220` (52e45e4).
+- [x] Synthetic stand-ins for the user's files: `scripts/build_acceptance.py` -> `data/acceptance/` (the user's own files were not available).
+- [x] P0 chat (direct compound facts with sources, not-stated answers, subject check, strict unknown names), translation
+      value protection, research matrix, injection rules + formula-injection guard.
+- [x] P1 contracts, extraction (roles, merge by role/page), compound tables (multi-op, grand total, labels), summaries.
+- [x] P2 compare differences, knowledge map (per-document amounts, AR/EN names, confirmed party links), exports with masking
+      tested, evaluation page release check (date + code version), 18 vs 19 documents explained.
+- [x] New independent set `data/heldout2` (first run 6/10 kept; 10/10 after fixes, not independent).
+- [x] pytest 145/145; suite 35/35; business 12/12; held-out 31/32.
+- [ ] Long public-data evaluation not re-run in this round (numbers from 2026-12-16 kept).
