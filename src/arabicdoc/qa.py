@@ -17,7 +17,7 @@ import numpy as np
 from . import llm
 from .config import REPORTS_DIR, Settings, get_settings
 from .index import Hit, HybridIndex
-from .text import detect_language, split_sentences
+from .text import detect_language, normalize_arabic, split_sentences
 
 NOT_FOUND = {
     "ar": "لم أجد إجابة لهذا السؤال في المستندات المرفوعة.",
@@ -239,7 +239,7 @@ def _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> A
     i = 0 if lang == "ar" else 1
     lead = []
     for role in sorted(have, key=_PAY_ORDER.index):
-        vals = list(dict.fromkeys(f[1].text for f in found if f[0] == role))
+        vals = list(dict.fromkeys(_money_text(f[1].text, lang) for f in found if f[0] == role))
         lead.append(f"{PAY_LABELS[role][i]}: {' / '.join(vals)}")
     tags: dict[str, str] = {}
     citations, parts, units = [], [], set()
@@ -251,6 +251,9 @@ def _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> A
         if unit not in units:
             units.add(unit)
             parts.append(f"{unit} [{tags[key]}]")
+    src = "، ".join(f"{c.filename}، صفحة {c.page}" for c in citations) if lang == "ar" else \
+        ", ".join(f"{c.filename}, page {c.page}" for c in citations)
+    parts.insert(0, ("المصدر: " if lang == "ar" else "Source: ") + src + (" — النص كما ورد:" if lang == "ar" else " — as written:"))
     head = ("؛ ".join(lead) if lang == "ar" else "; ".join(lead)) + "."
     if missing:
         names = ("، ".join(FACET_LABELS[m][0] for m in missing) if lang == "ar"
@@ -260,6 +263,110 @@ def _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked) -> A
            "asked": [n for n, _ in facets], "missing": missing, "complete": not missing}
     return Answer(question, head + "\n" + "\n".join(parts), True, "field", conf, citations, hits, warnings, rq,
                   reranked, signals=sig)
+
+
+def _money_text(v: str, lang: str) -> str:
+    """An amount as written, with the currency named in the answer's language (the number never changes)."""
+    if lang == "en":
+        return re.sub(r"\s*(?:ريال(?:اً|ا)?\s+سعودي(?:اً|ا)?|ريال(?:اً|ا)?|ر\.س)", " SAR", v).strip()
+    return re.sub(r"\bSAR\b|\bSR\b|﷼", "ريال سعودي", v).strip()
+
+
+def _facet_answer(question, lang, index, doc_ids, usable, hits, conf, warnings, rq, reranked) -> Answer | None:
+    """One line per asked contract fact (duration, dates, probation, leave, notice, hours, pay), each value
+    taken from the sentence that states it, with its source; the facts not stated are named. Used when the
+    question asks for two or more facts, or for one term fact (probation, leave, dates ...)."""
+    from .contracts import PAY_CUES, amounts_by_role, pay_facets
+    from .facets import doc_units, find_facets, label, localize, mentions_subject, question_facets
+
+    terms = question_facets(question)
+    pays = pay_facets(question)
+    if not terms or len(terms) + len(pays) < 1:
+        return None
+    if doc_ids:
+        cands = list(dict.fromkeys(d for d in (doc_ids if isinstance(doc_ids, list | tuple) else sorted(doc_ids))))
+        rank = {h.chunk.doc_id: i for i, h in reversed(list(enumerate(usable)))}
+        cands.sort(key=lambda d: rank.get(d, 99))
+    else:
+        # No document named: the best-matching document only. Facts from another document would answer a
+        # question about this one ("the end date of the maintenance agreement" from a supply contract).
+        cands = [usable[0].chunk.doc_id] if usable else []
+    roles = set().union(*(r for _, r in pays)) if pays else set()
+    best = None
+    for d in cands:
+        chunks = [c for c in index.chunks if c.doc_id == d and not c.flagged]
+        if not chunks:
+            continue
+        if not mentions_subject(question, str(d) + " " + " ".join(c.text for c in chunks)):
+            continue  # the question is about something this document does not mention
+        units = doc_units(chunks)
+        found = find_facets(units, terms, lang)
+        money: dict[str, tuple] = {}
+        for sent, page in units:
+            s_ar = bool(re.search(r"[\u0600-\u06ff]", sent))
+            for role, e in amounts_by_role(sent, page):
+                if role in roles and (role not in money or (money[role][3] != lang and (s_ar == (lang == "ar")))):
+                    money[role] = (e.text, sent.strip(), page, "ar" if s_ar else "en")
+        score = len(found) + len(money)
+        if score:  # candidates are in rank order: the best-matching document that states any asked fact
+            best = (score, d, chunks[0].filename, found, money)
+            break
+    if best is None:
+        return None
+    _, doc, fname, found, money = best
+    i = 0 if lang == "ar" else 1
+    # Answer order = the order the question names the facts.
+    pos = {}
+    for code in terms:
+        from .facets import _FACETS
+        rx = next(q for c, q, *_ in _FACETS if c == code)
+        m = rx.search(question)
+        pos[("t", code)] = m.start() if m else 999
+    for name, _ in pays:
+        cue = next((rx for r, rx in PAY_CUES if r == name), None)
+        m = cue.search(question) if cue else re.search(r"بدلات|allowances|راتب|salary", question, re.I)
+        pos[("p", name)] = m.start() if m else 999
+    lines, missing, cites, tags = [], [], [], {}
+
+    def tag(page: int, sent: str) -> str:
+        if page not in tags:
+            tags[page] = f"S{len(tags) + 1}"
+            cites.append(Citation(tags[page], doc, fname, page, sent, conf))
+        return tags[page]
+
+    for kind, code in sorted(pos, key=pos.get):
+        if kind == "t":
+            fv = found.get(code)
+            if not fv:
+                missing.append(label(code, lang))
+                continue
+            lines.append((f"{label(code, lang)}: {localize(fv.value, lang)}.", tag(fv.page, fv.sentence)))
+        else:
+            rs = dict(pays)[code]
+            have = [r for r in _PAY_ORDER if r in rs and r in money]
+            if code == "salary" and "basic_salary" in have and "total_salary" in have and "salary" in have:
+                have.remove("salary")
+            if not have:
+                missing.append(FACET_LABELS[code][i])
+            for r in have:
+                v, sent, page, _ = money[r]
+                lines.append((f"{PAY_LABELS[r][i]}: {_money_text(v, lang)}.", tag(page, sent)))
+    if not lines:
+        return None
+    pages = sorted(tags)
+    one = len(pages) == 1
+    text = "\n".join(t if one else f"{t} [{g}]" for t, g in lines)
+    if missing:
+        text += ("\nلا يذكر المستند: " + "، ".join(missing) + "." if lang == "ar"
+                 else "\nNot stated in the document: " + ", ".join(missing) + ".")
+    pg = ", ".join(map(str, pages))
+    text += (f"\nالمصدر: {fname}، {'صفحة' if one else 'الصفحات'} {pg}" if lang == "ar"
+             else f"\nSource: {fname}, {'page' if one else 'pages'} {pg}")
+    if one:
+        text += " [S1]"
+    sig = {"field": "facets:" + ",".join(c for _, c in pos), "cosine": round(conf, 4), "values": len(lines),
+           "asked": [c for _, c in pos], "missing": missing, "complete": not missing, "facets": True}
+    return Answer(question, text, True, "field", conf, cites, hits, warnings, rq, reranked, signals=sig)
 
 
 # A duration written in words: "two years", "سنة واحدة", "سنتين".
@@ -378,6 +485,9 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
         return _field_answer(question, lang, ftype, usable, hits, conf, warnings, rq, reranked, unknown, thr)
     # Pay questions (basic salary, allowances, total salary, contract value): an amount whose own label
     # matches, so a monthly salary is never given as a contract value and vice versa.
+    if not unknown and (fa := _facet_answer(question, lang, index, doc_ids, usable, hits, conf, warnings, rq,
+                                             reranked)):
+        return fa
     if not unknown and (pay := _pay_answer(question, lang, usable, hits, conf, warnings, rq, reranked)):
         return pay
     if not unknown and (term := _term_answer(question, lang, usable, hits, conf, warnings, rq, reranked)):
@@ -449,6 +559,12 @@ def answer_question(index: HybridIndex, question: str, settings: Settings | None
     signals = {"cosine": round(conf, 4), "passage": None if top is None else round(float(top), 3),
                "sentence": None if raw is None else round(float(raw[order[0]]), 3),
                "type_missing": float(bool(atype) and not has_type(best_sent, atype)), "unknown_name": float(bool(unknown))}
+    # Strict mode: a question that names a party, product or place found nowhere in the documents in scope is not
+    # answered from a sentence that is only on the same topic ("the penalty in the order from X" when X is absent).
+    if unknown and settings.answer_policy == "strict" and not follow_up and \
+            not any(normalize_arabic(u.lower()) in normalize_arabic(best_sent.lower()) for u in unknown):
+        signals["unknown_name_decline"] = 1.0
+        return decline(**signals)
     if sent_model is not None and not follow_up and raw is not None:
         p = answer_probability(sent_model, conf, top, sentence=float(raw[order[0]]),
                                type_missing=signals["type_missing"], unknown_name=signals["unknown_name"])

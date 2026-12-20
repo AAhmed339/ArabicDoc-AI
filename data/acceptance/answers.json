@@ -1,0 +1,105 @@
+{
+ "note": "Expected values written by the owner on 2026-12-20 for their own test files; these files are synthetic stand-ins.",
+ "chat_terms_en": {
+  "file": "master_test.pdf",
+  "question": "In master_test.pdf, what are the contract duration, start date, end date, probation period, annual leave and notice period?",
+  "expect": {
+   "Contract duration": "12 months",
+   "Start date": "1 January 2027",
+   "End date": "31 December 2027",
+   "Probation period": "90 days",
+   "Annual leave": "24",
+   "Notice period": "30 days"
+  },
+  "page": 1,
+  "forbid": [
+   "7,500",
+   "9,500",
+   "salary"
+  ]
+ },
+ "chat_bank_missing": {
+  "file": "master_test.pdf",
+  "question": "What is the bank account number in master_test.pdf?"
+ },
+ "contract": {
+  "file": "master_test.pdf",
+  "expect": {
+   "basic_salary": "7,500",
+   "housing": "1,500",
+   "transport": "500",
+   "total_salary": "9,500",
+   "duration": "12",
+   "annual_leave": "24",
+   "probation": "90",
+   "notice": "30",
+   "hours": "8"
+  }
+ },
+ "compare": {
+  "a": "contract_v1.docx",
+  "b": "contract_v2.docx",
+  "expect": [
+   [
+    "7,500",
+    "8,000"
+   ],
+   [
+    "9,500",
+    "10,000"
+   ],
+   [
+    "24",
+    "30"
+   ]
+  ]
+ },
+ "table": {
+  "file": "expenses.csv",
+  "by_city": {
+   "الرياض": 20000,
+   "المدينة المنورة": 12000,
+   "جدة": 11000,
+   "الدمام": 4000
+  },
+  "total": 47000,
+  "riyadh": {
+   "sum": 20000,
+   "count": 4,
+   "avg": 5000
+  }
+ },
+ "translation": {
+  "source": "تلتزم شركة الأفق بتسليم المشروع في المدينة المنورة بتاريخ 31/12/2027، بقيمة إجمالية قدرها 150,000 ريال سعودي، ودفعة مقدمة بنسبة 20%. وفي حال التأخير تطبق غرامة قدرها 500 ريال عن كل يوم تأخير.",
+  "must_keep": [
+   "150,000",
+   "20%",
+   "500",
+   "2027",
+   "December",
+   "SAR"
+  ],
+  "city_any": [
+   "Madinah",
+   "Medina"
+  ]
+ },
+ "research": {
+  "research_a.docx": {
+   "objective": "hybrid",
+   "data": "1,200",
+   "method": "reciprocal rank fusion",
+   "results": "0.91",
+   "limitations": "synthetic",
+   "references": 3
+  },
+  "research_b.docx": {
+   "objective": "التعرف الضوئي",
+   "data": "850",
+   "method": "Tesseract",
+   "results": "94.2%",
+   "limitations": "اصطناعية",
+   "references": 2
+  }
+ }
+}

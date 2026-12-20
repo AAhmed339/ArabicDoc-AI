@@ -1,0 +1,15 @@
+{
+  "note": "Independent check written on 2026-12-20, after the release fixes and BEFORE the system was run on any of these questions. Documents: the existing data/samples and data/heldout files (19); the questions are new. expected=null means the right behaviour is to decline. Scored once; the result is reported as it came out and these questions are not used to change the code.",
+  "questions": [
+    {"q": "What are the start date, probation period, annual leave and notice period in the offer letter?", "kind": "compound", "expected": [["1 February 2026"], ["90 days"], ["30 days", "30 paid days"], ["60 days"]]},
+    {"q": "ما مدة عقد إيجار المكتب وتاريخ بدايته ونهايته؟", "kind": "compound", "expected": [["3", "ثلاث"], ["1 مارس 2026"], ["28 فبراير 2029"]]},
+    {"q": "What is the end date of the employment in the offer letter?", "kind": "unanswerable", "expected": null},
+    {"q": "كم مبلغ التأمين في عقد إيجار المكتب؟", "kind": "plain", "expected": [["20,000", "20000"]]},
+    {"q": "What is the transport allowance for Omar Haddad?", "kind": "plain", "expected": [["1,200", "1200"]]},
+    {"q": "What is the annual rent of the office lease?", "kind": "plain", "expected": [["240,000", "240000"]]},
+    {"q": "ما فترة التجربة في عقد إيجار المكتب؟", "kind": "unanswerable", "expected": null},
+    {"q": "What are the working hours in the offer letter?", "kind": "unanswerable", "expected": null},
+    {"q": "من هو المستأجر في عقد إيجار المكتب؟", "kind": "plain", "expected": [["قمم"]]},
+    {"q": "What is the IBAN in the offer letter from Cedarline Logistics?", "kind": "unanswerable", "expected": null}
+  ]
+}

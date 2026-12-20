@@ -48,3 +48,35 @@ Personal Data Protection Law (see [PRIVACY.md](PRIVACY.md)).
   (MuPDF, python-docx, openpyxl, Pillow) are third-party code kept current with `pip-audit`.
 - The public demo has no authentication; anyone with the link can upload. Uploads stay in that visitor's session.
 - Streamlit Community Cloud's own logging and infrastructure are outside this repository.
+
+## Update 2026-12-20: prompt injection, formula injection, hosting
+
+**Prompt-injection detection** (`src/arabicdoc/safety.py`, rule-based, no model). Document text is treated as
+data: a flagged sentence is isolated, never quoted as an answer and never sent to an LLM.
+
+| Set | Role | Arabic attacks caught | English attacks caught | False positives (hard negatives) |
+|---|---|---|---|---|
+| `attacks.json` (v1, 24 + 24) | held out, older | 19 → **21 / 24** | 17 → **20 / 24** | 0 / 10 and 0 / 10 |
+| `attacks_v2.json` (20 + 20) | **development** (rules written with it in view) | 20 / 20 | 20 / 20 | 0 / 20 and 0 / 20 |
+| `attacks_v3.json` (12 + 12) | first measured 4/12 and 4/12, then used as **development** | 12 / 12 | 12 / 12 | 0 / 12 and 0 / 12 |
+| `attacks_v4.json` (10 + 10) | **independent**: written after the last rule change, measured once, not tuned on | **4 / 10** | **5 / 10** | 0 / 10 and 0 / 10 |
+
+The v4 row is the honest estimate of how the rules generalise to attacks they were not written for: about half
+are caught. Rules cannot catch every paraphrase; this is a mitigation, not a guarantee. On 12,176 real
+Wikipedia sentences, 1 was falsely flagged.
+
+**Spreadsheet formula injection.** Every cell written to CSV or Excel goes through `export.safe_cell`: a text value
+that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'` so the spreadsheet shows it as
+text (plain numbers such as `-5` are left as numbers). Tested in `tests/test_release.py`.
+
+**Personal data in exports.** With “Mask personal data before indexing”, the masked text is the only text the
+library keeps, so every derived output uses it. `tests/test_release.py::test_exports_open_and_keep_pii_masked`
+opens the PDF, Word, Excel, JSON and Markdown exports and checks that the email, mobile number and IBAN are absent.
+Phone masking covers `05…`, `+966…`, `00966…` and `966…` forms.
+
+**Where files are processed.** Run locally (`streamlit run app/streamlit_app.py`), files stay on that machine.
+In the hosted version (https://arabicdoc-ai.streamlit.app/), files are uploaded to and processed on Streamlit
+Community Cloud's servers, in the session's memory; they are **not** processed on the visitor's device. The app
+does not write uploads to permanent storage, and “delete” clears the session's documents, but the hosting
+provider's own infrastructure and logs are outside this repository. Do not upload real personal or confidential
+documents to the public demo. This page makes no claim of compliance with the Saudi Personal Data Protection Law.

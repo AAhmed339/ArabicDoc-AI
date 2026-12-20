@@ -30,6 +30,7 @@ from ui import (  # noqa: E402
     bidi_esc,
     cite_html,
     css,
+    date_label,
     duration_label,
     esc,
     fmt_num,
@@ -37,6 +38,7 @@ from ui import (  # noqa: E402
     kpi,
     lang,
     md_table,
+    nowrap,
     page_header,
     pill,
 )
@@ -525,7 +527,7 @@ def routed_text(res) -> str:
         if a.error:
             return L("لم أتمكن من فهم السؤال كعملية على الجدول.", "I could not read this as a table operation.")
         if isinstance(a.value, pd.DataFrame):
-            val = md_table(a.value)
+            val = md_table(a.display(lang()))
         else:
             val = f"**{fmt_num(a.value)}**"
         src = next((t.detail.split(":", 1)[0] for t in res.trace if t.name == "table engine"), "")
@@ -574,7 +576,7 @@ def page_brief() -> None:
     briefs = []
     for did in doc_ids:
         with st.spinner(L("جارٍ التلخيص...", "Summarising...")):
-            b = lib().brief(did, level)
+            b = lib().brief(did, level, lang())
         briefs.append(b)
         st.markdown(f"### {esc(b.filename)}")
         cols = st.columns(5)
@@ -640,17 +642,18 @@ def page_extract() -> None:
     types = st.multiselect(L("الأنواع", "Types"), TYPES, default=sorted({e.type for e in ents}),
                            format_func={t: f"{TYPE_AR.get(t, t)} ({t})" if lang() == "ar" else t for t in TYPES}.get,
                            key=f"types-{did}-{lang()}")
-    from arabicdoc.extract import verification
+    from arabicdoc.extract import merge_key, verification
 
     vlab = {"checksum": L("✓ رقم تحقق", "✓ checksum"), "format": L("صيغة صحيحة", "valid format"),
             "cue": L("كلمة دالة", "context cue"), "heuristic": L("تقديري — راجعه", "heuristic — review")}
     merge = st.toggle(L("دمج القيم المكررة", "Merge duplicate values"), value=True,
-                      help=L("القيمة نفسها من النوع نفسه تظهر مرة واحدة مع كل صفحاتها.", "The same value of the same type is shown once with all its pages."))
+                      help=L("تُدمج القيمة المكررة فقط إذا كان لها الدور نفسه في سياقها (مثل: الراتب الأساسي بالعربية والإنجليزية) أو كانت في الصفحة نفسها؛ تساوي القيمة وحده لا يكفي.",
+                             "A repeated value merges only when its context gives it the same role (e.g. the basic salary in Arabic and English) or it is on the same page; an equal value alone is not enough."))
     rows, seen = [], {}
     for e in ents:
         if e.type not in types:
             continue
-        key = (e.type, e.value)
+        key = merge_key(e)
         if merge and key in seen:
             r = seen[key]
             r["count"] += 1
@@ -708,16 +711,25 @@ def page_contract() -> None:
     with st.spinner("..."):
         r = lib().contract(did)
     pay = {c["role"]: c for c in reversed(r.compensation)}  # first stated amount of each role
+
+    def amount_as_written(c: dict) -> str:
+        """The amount as the contract writes it, in the UI language when the contract states it in both."""
+        from arabicdoc.qa import _money_text
+
+        texts = c.get("texts") or [c["text"]]
+        same = [t for t in texts if bool(re.search(r"[\u0600-\u06ff]", t)) == (lang() == "ar")]
+        return same[0] if same else _money_text(texts[0], lang())
     cols = st.columns(4)
     if r.total_value or "basic_salary" not in pay:
         kpi(cols[0], r.total_value or "—", L("قيمة العقد", "Contract value"))
     else:  # an employment contract: the monthly salary is not a contract value
-        kpi(cols[0], pay["basic_salary"]["value"], L("الراتب الأساسي الشهري", "Basic monthly salary"))
+        kpi(cols[0], amount_as_written(pay["basic_salary"]), L("الراتب الأساسي الشهري", "Basic monthly salary"))
     kpi(cols[1], duration_label(r.duration), L("المدة", "Term"))
     end = r.end or "—"
-    kpi(cols[2], f"{r.start or '—'} → {end}", L("البداية والنهاية", "Start → end")
-        + (L(" (النهاية محسوبة)", " (end computed)") if r.end_computed else ""))
-    kpi(cols[3], sum(f.severity == "high" for f in r.flags), L("تنبيهات عالية الخطورة", "High-severity flags"))
+    arrow = " ← " if lang() == "ar" else " → "
+    kpi(cols[2], nowrap(date_label(r.start, lang())) + arrow + nowrap(date_label(r.end, lang())),
+        L("البداية والنهاية", "Start → end") + (L(" (النهاية محسوبة)", " (end computed)") if r.end_computed else ""), html=True)
+    kpi(cols[3], sum(f.severity == "high" and f.category == "risk" for f in r.flags), L("تنبيهات عالية الخطورة", "High-severity flags"))
     if r.end_computed:
         st.caption(L("تاريخ الانتهاء غير مكتوب في العقد؛ حُسب من تاريخ البداية + المدة (ناقص يوم). راجعه.",
                      "The end date is not written in the contract; it was computed as start + term (minus one day). Check it."))
@@ -739,24 +751,32 @@ def page_contract() -> None:
                   "contract_value": L("قيمة العقد", "contract value"), "penalty": L("غرامة", "penalty"),
                   "payment": L("دفعة", "payment"), "other": L("مبلغ آخر", "other amount")}
         if r.compensation:
-            st.dataframe(pd.DataFrame([{L("النوع", "type"): role_l.get(c["role"], c["role"]), L("المبلغ", "amount"): c["value"],
+            st.dataframe(pd.DataFrame([{L("النوع", "type"): role_l.get(c["role"], c["role"]), L("المبلغ", "amount"): amount_as_written(c),
                                         L("صفحة", "page"): c["page"]} for c in r.compensation]), width="stretch", hide_index=True)
         term_l = {"probation": L("فترة التجربة", "Probation"), "annual_leave": L("الإجازة السنوية", "Annual leave"),
                   "working_hours": L("ساعات العمل", "Working hours"), "notice": L("الإشعار", "Notice"), "renewal": L("التجديد", "Renewal"),
                   "termination": L("الإنهاء", "Termination"), "non_compete": L("عدم المنافسة", "Non-compete"),
                   "confidentiality": L("السرية", "Confidentiality")}
+        from arabicdoc.facets import localize
+
         for t in r.terms:
-            st.markdown(f"<div class='card'><b>{esc(term_l.get(t['term'], t['term']))}</b> · {L('صفحة', 'page')} {t['page']}"
+            val = f": {nowrap(localize(t['value'], lang()))}" if t.get("value") else ""
+            st.markdown(f"<div class='card'><b>{esc(term_l.get(t['term'], t['term']))}</b>{val} · {L('صفحة', 'page')} {t['page']}"
                         f"<div dir='auto'>{esc(t['text'])}</div></div>", unsafe_allow_html=True)
-        missing = [term_l[k] for k in ("probation", "annual_leave", "working_hours") if r.kind == "employment" and k not in {t["term"] for t in r.terms}]
+        missing = [term_l[k] for k in ("probation", "annual_leave", "working_hours", "notice")
+                   if r.kind == "employment" and k not in {t["term"] for t in r.terms}]
         if missing:
-            st.info(L("لم يُعثر على: ", "Not found: ") + "، ".join(missing))
+            st.info(L("لا يذكر العقد: ", "The contract does not state: ") + "، ".join(missing))
     with t1:
         if not r.flags:
             st.info(L("لم تُرصد بنود من قائمة التنبيهات المحددة. هذا لا يعني أن العقد خالٍ من المخاطر؛ القائمة محدودة وتعتمد على صياغة النص.",
                       "No clauses from the fixed flag list were found. This does not mean the contract has no risks; the list is limited and depends on wording."))
         order = {"high": 0, "medium": 1, "info": 2}
-        for f in sorted(r.flags, key=lambda x: order.get(x.severity, 3)):
+        gaps = [f for f in r.flags if f.category == "missing"]
+        if gaps:  # a usual clause that is not there is not a risky clause: listed apart
+            st.markdown(f"**{L('بنود معتادة غير موجودة في العقد', 'Usual clauses not found in the contract')}:** "
+                        + "، ".join(esc((f.title_ar if lang() == "ar" else f.title_en).split(": ", 1)[-1]) for f in gaps))
+        for f in sorted((f for f in r.flags if f.category == "risk"), key=lambda x: order.get(x.severity, 3)):
             sev = {"high": L("عالية", "high"), "medium": L("متوسطة", "medium"), "info": L("معلومة", "info")}[f.severity]
             title = f.title_ar if lang() == "ar" else f.title_en
             src = (f"{L('صفحة', 'page')} {f.page}" if f.page else L("غير موجود في العقد", "not found in the contract")) + (f" · {f.clause}" if f.clause else "")
@@ -818,7 +838,7 @@ def page_compare() -> None:
         st.warning(L("اختر مستندين مختلفين.", "Choose two different documents."))
         return
     cmp = lib().compare(a, b)
-    from arabicdoc.compare import RELATED_MIN
+    from arabicdoc.compare import RELATED_MIN, value_delta
 
     c = cmp.counts
     if not cmp.changes:
@@ -839,7 +859,13 @@ def page_compare() -> None:
     if vc:
         st.markdown(f"#### {L('القيم التي تغيّرت', 'Values that changed')}")
         st.dataframe(pd.DataFrame([{L("النوع", "type"): v["type"], L("قبل", "before"): v["old"], L("بعد", "after"): v["new"],
+                                    L("الفرق", "difference"): value_delta(v["old"], v["new"]) or "—",
                                     L("السياق", "context"): ch.new[:120]} for ch, v in vc]), width="stretch", hide_index=True)
+    if c["modified"]:
+        st.caption(L("«معدل» يعد الجمل أو البنود التي تغيّر نصها؛ «تغيّر قيم» يعد المبالغ والمدد والتواريخ التي تغيّرت داخلها. "
+                     "قد يغيّر سطر واحد أكثر من قيمة، وقد يتغيّر سطر دون أن تتغير أي قيمة.",
+                     "“Modified” counts sentences or clauses whose text changed; “value changes” counts the amounts, durations and "
+                     "dates that changed inside them. One line can change several values, and a line can change with no value change."))
     from arabicdoc.compare import side_by_side_html
 
     st.markdown(f"#### {L('التغييرات جنباً إلى جنب', 'Changes side by side')}")
@@ -847,7 +873,8 @@ def page_compare() -> None:
     rep = Report(L("مقارنة", "Comparison") + f": {names[a]} ↔ {names[b]}", lang(), {**c, "similarity": f"{cmp.relatedness:.0%}"})
     rep.add(L("ملخص التغييرات", "Change summary"), summ)
     rep.add(L("التغييرات", "Changes"), table=[["kind", "old", "new", "values"]] + [
-        [ch.kind, ch.old, ch.new, "; ".join(f"{v['type']}: {v['old']} → {v['new']}" for v in ch.value_changes)]
+        [ch.kind, ch.old, ch.new, "; ".join(f"{v['type']}: {v['old']} → {v['new']}"
+                                            + (f" ({d})" if (d := value_delta(v["old"], v["new"])) else "") for v in ch.value_changes)]
         for ch in cmp.changes])
     export_buttons(rep, f"cmp-{a}-{b}")
 
@@ -907,13 +934,15 @@ def page_data() -> None:
         st.warning(msg)
         return
     st.markdown(f"**{L('الخطة', 'Plan')}:** {esc(ans.plan.describe(lang()))}")
+    shown = ans.display(lang())
     if isinstance(ans.value, pd.DataFrame):
-        st.dataframe(ans.value, width="stretch", hide_index=True)
+        st.dataframe(shown, width="stretch", hide_index=True)
         if ans.chart and len(ans.value.columns) >= 2:
             import plotly.express as px
 
-            x, y = ans.value.columns[0], ans.value.columns[-1]
-            fig = (px.line if ans.chart == "line" else px.bar)(ans.value, x=x, y=y, color_discrete_sequence=[EMERALD])
+            body = shown.iloc[:len(ans.value)]  # without the grand-total row
+            x, y = body.columns[0], body.columns[1]
+            fig = (px.line if ans.chart == "line" else px.bar)(body, x=x, y=y, color_discrete_sequence=[EMERALD])
             fig.update_layout(height=340, margin={"l": 10, "r": 10, "t": 10, "b": 10}, paper_bgcolor="rgba(0,0,0,0)",
                               plot_bgcolor="rgba(0,0,0,0)", separators=".,", yaxis_tickformat=",",
                               font={"family": "Inter, IBM Plex Sans Arabic, sans-serif"})
@@ -934,7 +963,8 @@ def page_data() -> None:
         st.code(ans.pandas_code, language="python")
     rep = Report(L("تحليل جدول", "Table analysis") + f" — {names[did]}", lang(), {"question": q, "sheet": used, "plan": ans.plan.describe(lang()),
                                                                                     "verified": ans.verified})
-    rep.add(L("النتيجة", "Result"), table=frame_table(ans.value) if isinstance(ans.value, pd.DataFrame) else [["value"], [ans.value]])
+    rep.add(L("النتيجة", "Result"), table=frame_table(shown) if isinstance(ans.value, pd.DataFrame)
+            else [[L("النتيجة", "Result")], [ans.value]])
     rep.add("SQL", [ans.sql])
     export_buttons(rep, "data", ("xlsx", "pdf", "json"))
 
@@ -1046,7 +1076,7 @@ def page_graph() -> None:
 
 
 def page_research() -> None:
-    from arabicdoc.research import ASPECT_AR, comparison_matrix, paper_map
+    from arabicdoc.research import ASPECT_AR, comparison_matrix, is_research_paper, paper_map
 
     page_header("🎓", L("مساعد البحث", "Research assistant"),
                 L("خريطة أقسام الورقة وقائمة المراجع، ومصفوفة مقارنة بين الأوراق: لكل جانب الجملة الأقرب مع صفحتها.",
@@ -1075,21 +1105,34 @@ def page_research() -> None:
     if mx and mx[0] == ids:
         m = mx[1]
         rows = []
+        missing = L("غير مذكور", "Not stated")
         for aspect, per in m.items():
             row = {L("الجانب", "aspect"): ASPECT_AR[aspect] if lang() == "ar" else aspect}
-            for fname, (sent, page, _score) in per.items():
-                row[fname] = f"{sent} (p.{page})"
+            for fname, cell in per.items():
+                row[fname] = f"{cell[0]} ({L('ص', 'p.')}{cell[1]})" if cell else missing
             rows.append(row)
+        row = {L("الجانب", "aspect"): L("المراجع", "references")}
+        for did in ids:
+            n = len(paper_map(lib().docs[did]).references)
+            row[names[did]] = f"{n} {L('مرجع', 'references')}" if n else missing
+        rows.append(row)
+        others = [names[d] for d in ids if not is_research_paper(lib().docs[d])]
+        if others:
+            st.info(L("ليست ورقة بحثية (لا أقسام بحثية قياسية)، فلم تُصنّف علمياً: ", "Not a research paper (no standard paper sections), so it is not given a scientific reading: ")
+                    + "، ".join(others))
         tbl = pd.DataFrame(rows).astype(str).replace({"None": "-", "nan": "-"})
         if lang() == "ar":
             tbl = tbl.rename(columns={"metric": "المقياس", "v1": "الإصدار 1", "v2": "الإصدار 2", "test set": "مجموعة الاختبار"})
         st.dataframe(tbl, width="stretch", hide_index=True)
-        st.caption(L("كل خلية اقتباس للتحقق، وليست حكماً آلياً على الورقة. الخلية الفارغة (-) تعني أنه لم تُعثر على جملة مناسبة، لا أن الورقة تفتقر لهذا الجانب.",
-                     "Each cell is a quote to check, not an automatic judgement. An empty cell (-) means no suitable sentence was found, not that the paper lacks this aspect."))
+        st.caption(L("كل خلية اقتباس للتحقق، وليست حكماً آلياً على الورقة. «غير مذكور» تعني أنه لا يوجد قسم أو جملة تذكر هذا الجانب في الورقة.",
+                     "Each cell is a quote to check, not an automatic judgement. 'Not stated' means no section or sentence of the paper names this aspect."))
         with st.expander(L("عرض النص الكامل لكل خلية", "Full text of every cell")):
             for aspect, per in m.items():
                 st.markdown(f"**{esc(ASPECT_AR[aspect] if lang() == 'ar' else aspect)}**")
-                for fname, (sent, page, _score) in per.items():
+                for fname, cell in per.items():
+                    if not cell:
+                        continue
+                    sent, page = cell[0], cell[1]
                     st.markdown(f"<div class='cite'><span class='src'>{esc(fname)} · {L('صفحة', 'page')} {page}</span>"
                                 f"<div dir='auto'>{esc(sent)}</div></div>", unsafe_allow_html=True)
         rep = Report(L("مصفوفة مقارنة الأوراق", "Paper comparison matrix"), lang())
@@ -1115,7 +1158,7 @@ def page_reports() -> None:
     rep = Report(L("تقرير مستند", "Document report") + f" — {names[did]}", lang(),
                  {L("الملف", "file"): names[did], L("الصفحات", "pages"): rp.pages, L("اللغة", "language"): rp.language})
     if "brief" in parts:
-        b = lib().brief(did, "executive")
+        b = lib().brief(did, "executive", lang())
         for k, lab in [("summary", L("أبرز النقاط", "Key points")), ("decision", L("القرارات", "Decisions")),
                        ("risk", L("المخاطر", "Risks")), ("action", L("الإجراءات", "Actions"))]:
             if b.section(k):

@@ -219,3 +219,16 @@ def side_by_side_html(cmp: Comparison, lang: str = "en", limit: int = 400) -> st
                     f"<td dir='auto'><span class='pg'>{pb}</span> {n}{vals}</td></tr>")
     return ("<table class='cmp'><thead><tr><th></th><th>" + html.escape(cmp.a_name) + "</th><th>"
             + html.escape(cmp.b_name) + "</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>")
+
+
+def value_delta(old: str, new: str) -> str:
+    """Signed difference of two normalised values with the same unit ("7,500.00 SAR" -> "8,000.00 SAR"
+    gives "+500 SAR"; "24 days" -> "30 days" gives "+6 days"); "" when the units differ or are not numeric."""
+    rx = re.compile(r"^\s*([-+]?[\d,]*\.?\d+)\s*(.*?)\s*$")
+    a, b = rx.match(str(old)), rx.match(str(new))
+    if not a or not b or a.group(2).lower() != b.group(2).lower() or re.match(r"[-/\d.:]", a.group(2)):
+        return ""
+    d = float(b.group(1).replace(",", "")) - float(a.group(1).replace(",", ""))
+    txt = f"{d:+,.2f}".rstrip("0").rstrip(".")
+    pct = f" ({d / float(a.group(1).replace(',', '')):+.1%})" if float(a.group(1).replace(",", "")) else ""
+    return f"{txt} {a.group(2)}".strip() + pct

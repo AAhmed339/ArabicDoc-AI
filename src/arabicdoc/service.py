@@ -217,10 +217,11 @@ class DocumentLibrary:
             self._cache[key] = fn()
         return self._cache[key]
 
-    def brief(self, doc_id: str, level: str = "detailed"):
+    def brief(self, doc_id: str, level: str = "detailed", lang: str | None = None):
         from .brief import build_brief
 
-        return self._cached(("brief", doc_id, level), lambda: build_brief(self._doc(doc_id), self.embedder, level))
+        return self._cached(("brief", doc_id, level, lang),
+                            lambda: build_brief(self._doc(doc_id), self.embedder, level, lang))
 
     def entities(self, doc_id: str) -> list:
         if doc_id not in self._entities:

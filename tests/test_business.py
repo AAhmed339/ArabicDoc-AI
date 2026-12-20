@@ -1,5 +1,7 @@
+
 """Contracts, comparison, briefs, tables and the agent on the synthetic business samples."""
 
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -261,7 +263,8 @@ def test_versions_with_the_same_start_date_but_different_terms_conflict(lib):
     lib.add_file("contract_v2.docx", (S / "contract_v2.docx").read_bytes())
     res = agent.run(lib, "ما مدة العقد مع شركة رواسي؟", use_llm=False)
     assert res.answer.answered
-    stated = {"12", "18"} - {res.answer.text.split("(")[1].split(")")[0]}
+    said = re.search(r"\b(12|18)\b", res.answer.text).group(1)  # the duration the answer states
+    stated = {"12", "18"} - {said}
     # The CI hashing embedder scores these two sentences 0.78 (the real E5 model: 0.96, above the 0.8
     # threshold), so the conflict check is called directly with a lower similarity bar.
     found = agent._conflicts_for(res.answer.citations[0], res.answer, lib.embedder, 0.5)

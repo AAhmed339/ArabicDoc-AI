@@ -154,7 +154,7 @@ def test_plain_duration_values_conflict(lib):
     """Annual leave of 30 days in a contract and 21 days in a policy was not flagged."""
     from arabicdoc.agent import _values
 
-    assert ("DURATION", "30 day") in _values("The Employee is entitled to 30 days of paid annual leave per year.")
+    assert ("DURATION", "30 days") in _values("The Employee is entitled to 30 days of paid annual leave per year.")
     lib.add_file("policy.txt", b"Employees are entitled to 21 days of annual leave per year.")
     lib.add_file("contract.txt", b"The Employee is entitled to 30 days of paid annual leave per year.")
     a = lib.ask("How many days of annual leave does the employee get?")

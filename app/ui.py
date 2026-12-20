@@ -187,9 +187,30 @@ def page_header(icon: str, title: str, sub: str = "") -> None:
                 unsafe_allow_html=True)
 
 
-def kpi(col, value, label: str) -> None:
-    col.markdown(f"<div class='kpi'><div class='v' dir='auto'>{esc(value)}</div><div class='l'>{esc(label)}</div></div>",
+def kpi(col, value, label: str, html: bool = False) -> None:
+    """A metric card. html=True: value is already safe HTML (e.g. dates kept on one line)."""
+    v = value if html else esc(value)
+    col.markdown(f"<div class='kpi'><div class='v' dir='auto'>{v}</div><div class='l'>{esc(label)}</div></div>",
                  unsafe_allow_html=True)
+
+
+def date_label(iso: str | None, lang: str) -> str:
+    """'2027-01-01' -> '1 يناير 2027' / '1 January 2027'; other text unchanged."""
+    import datetime as _dt
+
+    from arabicdoc.facets import _MONTHS_AR, _MONTHS_EN
+
+    if not iso:
+        return "—"
+    try:
+        d = _dt.date.fromisoformat(iso[:10])
+    except ValueError:
+        return iso
+    return f"{d.day} {(_MONTHS_AR if lang == 'ar' else _MONTHS_EN)[d.month - 1]} {d.year}"
+
+
+def nowrap(text: str) -> str:
+    return f"<span style='white-space:nowrap'>{esc(text)}</span>"
 
 
 _UNITS_AR = {"day": ("يوم", "يوماً"), "week": ("أسبوع", "أسابيع"), "month": ("شهر", "شهراً"),

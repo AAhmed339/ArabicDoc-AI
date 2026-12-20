@@ -90,6 +90,34 @@ _GROUP_RX = re.compile(r"\b(?:by|per|for each|across|grouped by)\s+(.+?)(?:\?|$|
 _TOP_RX = re.compile(r"\b(?:top|first|bottom)\s+(\d+)|(?:أعلى|اعلى|أكبر|اكبر|أكثر|اكثر|أقل|اقل|أفضل|افضل)\s+(\d+)", re.I)
 
 
+# Column header for each operation's result: (Arabic, English).
+OP_LABELS = {"sum": ("الإجمالي", "Total"), "mean": ("المتوسط", "Average"), "median": ("الوسيط", "Median"),
+             "max": ("الأعلى", "Maximum"), "min": ("الأدنى", "Minimum"), "count": ("العدد", "Count"),
+             "nunique": ("عدد القيم المختلفة", "Distinct values"), "trend": ("الإجمالي", "Total")}
+# Requests no single table operation answers; named back to the user instead of silently ignored.
+_UNSUPPORTED = [
+    ("percentage share", r"\b(?:percent(?:age)?|share|proportion)\b|نسبة|النسبة|حصة"),
+    ("growth / change rate", r"\b(?:growth|increase rate|change rate)\b|نمو|معدل التغير"),
+    ("forecast", r"\b(?:forecast|predict(?:ion)?|projection)\b|توقع|تنبؤ"),
+    ("standard deviation / variance", r"\b(?:std|standard deviation|variance)\b|الانحراف المعياري|التباين"),
+    ("correlation", r"\bcorrelat\w*|ارتباط|علاقة بين"),
+]
+_GRAND_RX = re.compile(r"\b(?:grand total|overall|in total|altogether|and the total|and total|total of all)\b"
+                       r"|الإجمالي العام|الاجمالي العام|المجموع الكلي|الإجمالي الكلي|الاجمالي الكلي|و\s*الإجمالي|و\s*الاجمالي|و\s*المجموع", re.I)
+
+
+def _op_positions(q: str) -> list[tuple[int, str]]:
+    """(position, op) of every operation word in the question; Arabic و/ب/ل prefixes allowed."""
+    qn = _norm(q)
+    found: dict[str, int] = {}
+    for name, words in OPS:
+        for w in words:
+            m = re.search(rf"(?<!\w)(?:و|ب|ل|ف)?{re.escape(_norm(w))}(?!\w)", qn)
+            if m and (name not in found or m.start() < found[name]):
+                found[name] = m.start()
+    return sorted((p, n) for n, p in found.items())
+
+
 @dataclass
 class Plan:
     op: str
@@ -100,10 +128,16 @@ class Plan:
     ascending: bool = False
     date_col: str | None = None
     assumed_measure: bool = False  # the column was not named in the question (only one numeric column)
+    ops: list[str] = field(default_factory=list)  # every operation asked, in question order ("total, count and average")
+    grand_total: bool = False  # a grouped total/count also asked for its overall total
+    unsupported: list[str] = field(default_factory=list)  # parts of the question no table operation covers
 
     def describe(self, lang: str = "en") -> str:
+        ops = self.ops if len(self.ops) > 1 else [self.op]
         if lang == "ar":
-            parts = [f"العملية: {self.op}"]
+            parts = ["العمليات: " + "، ".join(OP_LABELS[o][0] for o in ops) if len(ops) > 1 else f"العملية: {self.op}"]
+            if self.grand_total:
+                parts.append("مع الإجمالي العام")
             if self.measure:
                 parts.append(f"العمود: {self.measure}" + (" (مفترض، لم يُذكر في السؤال)" if self.assumed_measure else ""))
             if self.group:
@@ -113,7 +147,9 @@ class Plan:
             if self.top:
                 parts.append(f"أعلى {self.top}")
             return " · ".join(parts)
-        parts = [f"operation: {self.op}"]
+        parts = ["operations: " + ", ".join(OP_LABELS[o][1].lower() for o in ops) if len(ops) > 1 else f"operation: {self.op}"]
+        if self.grand_total:
+            parts.append("with the grand total")
         if self.measure:
             parts.append(f"column: {self.measure}" + (" (assumed, not named in the question)" if self.assumed_measure else ""))
         if self.group:
@@ -178,6 +214,16 @@ def parse_question(q: str, df: pd.DataFrame) -> Plan:
             op = name
             break
     plan = Plan(op or "sum")
+    pos = [n for _, n in _op_positions(q) if n != "trend"]
+    if len(pos) > 1:
+        # "كم" (how much / how many) is a count only when no other operation is asked.
+        if "count" in pos and not re.search(r"(?<!\w)(?:و)?عدد|count|how many|number of", qn + " " + raw):
+            pos.remove("count")
+        # "most"/"أكثر" in "the most expensive" ranks; it is not a max column when other ops are asked.
+        if len(pos) > 1:
+            plan.ops = pos
+            plan.op = pos[0]
+    plan.unsupported = [name for name, rx in _UNSUPPORTED if re.search(rx, q, re.I)]
     m = _TOP_RX.search(q)
     if m:
         plan.top = int(m.group(1) or m.group(2))
@@ -209,6 +255,13 @@ def parse_question(q: str, df: pd.DataFrame) -> Plan:
         plan.group = _match_column(qn, [c for c in cat_cols if c not in dict(plan.filters)]) or cat_cols[0]
     if plan.op == "nunique" and not plan.measure:
         plan.measure = _match_column(qn, cols)
+    if plan.ops and plan.top:
+        plan.ops = []  # "top 5 by total" ranks by one operation
+    if plan.group and any(o in ("sum", "count") for o in (plan.ops or [plan.op])) and _GRAND_RX.search(q):
+        plan.grand_total = True
+    if plan.ops and not plan.measure and num_cols:
+        plan.measure = num_cols[0] if len(num_cols) == 1 else None
+        plan.assumed_measure = plan.measure is not None
     return plan
 
 
@@ -223,6 +276,28 @@ class DataAnswer:
     chart: str | None = None  # bar | line | None
     error: str | None = None
     issues: list[str] = field(default_factory=list)  # plan-validation warnings (see validate)
+    total: dict | None = None  # grand total per operation column, when asked (plan.grand_total)
+
+    def display(self, lang: str = "en"):
+        """The result with readable headers: "value" (or each op column) becomes the operation's label
+        in ``lang``, with the measure column named; a grand-total row is appended when asked."""
+        v = self.value
+        if not isinstance(v, pd.DataFrame):
+            return v
+        i = 0 if lang == "ar" else 1
+        m = self.plan.measure
+        def lab(op: str) -> str:
+            base = OP_LABELS.get(op, (op, op))[i]
+            return f"{base} ({m})" if m and op not in ("count",) else base
+        ren = {"value": lab(self.plan.op)} | {o: lab(o) for o in self.plan.ops if o in v.columns}
+        if "month" in v.columns:
+            ren["month"] = "الشهر" if lang == "ar" else "Month"
+        out = v.rename(columns=ren)
+        if self.total and self.plan.group:
+            row = {self.plan.group: "الإجمالي العام" if lang == "ar" else "Grand total"}
+            row |= {ren.get(k, k): val for k, val in self.total.items()}
+            out = pd.concat([out, pd.DataFrame([row])], ignore_index=True)
+        return out
 
 
 def _qi(c: str) -> str:
@@ -342,6 +417,8 @@ def answer(q: str, df: pd.DataFrame) -> DataAnswer:
         return DataAnswer(plan, None, "", "", False, error="measure")
     if plan.op == "trend" and not plan.date_col:
         return DataAnswer(plan, None, "", "", False, error="no_date")
+    if plan.ops:
+        return _multi(plan, q, df)
     value, code = _pandas(plan, df)
     sql = to_sql(plan)
     try:
@@ -353,7 +430,60 @@ def answer(q: str, df: pd.DataFrame) -> DataAnswer:
     except Exception as exc:  # report, never hide
         return DataAnswer(plan, value, sql, code, False, error=f"sql: {exc}")
     chart = "line" if plan.op == "trend" else ("bar" if isinstance(value, pd.DataFrame) else None)
-    return DataAnswer(plan, value, sql, code, verified, chart, issues=validate(plan, q, df))
+    total = _grand_total(plan, df, [plan.op]) if plan.grand_total else None
+    return DataAnswer(plan, value, sql, code, verified, chart, issues=validate(plan, q, df), total=total)
+
+
+def _grand_total(plan: Plan, df: pd.DataFrame, ops: list[str]) -> dict:
+    """Overall total (sum) or row count (count) of the filtered rows, for each grouped sum/count column."""
+    d = df
+    for c, v in plan.filters:
+        d = d[d[c].astype(str) == v]
+    key = "value" if not plan.ops else None
+    out = {}
+    for o in ops:
+        if o == "sum" and plan.measure:
+            out[key or o] = float(d[plan.measure].sum())
+        elif o == "count":
+            out[key or o] = int(len(d))
+    return out
+
+
+def _multi(plan: Plan, q: str, df: pd.DataFrame) -> DataAnswer:
+    """Several operations over the same rows ("Riyadh total, count and average"): each op runs as its own
+    plan through pandas and DuckDB; the answer is verified only if every op agrees."""
+    from dataclasses import replace
+
+    cols, sqls, codes, ok = {}, [], [], True
+    needs = ("sum", "mean", "median", "max", "min", "nunique")
+    ops = [o for o in plan.ops if not (o in needs and not plan.measure)]
+    if not ops:
+        return DataAnswer(plan, None, "", "", False, error="measure")
+    for o in ops:
+        p = replace(plan, op=o, ops=[], measure=None if o == "count" else plan.measure)
+        v, code = _pandas(p, df)
+        sql = to_sql(p)
+        try:
+            dres = run_sql(sql, df)
+            ok &= _same(v, dres if p.group else dres["value"].iloc[0])
+        except Exception as exc:  # report, never hide
+            return DataAnswer(plan, None, sql, code, False, error=f"sql: {exc}")
+        cols[o] = v
+        sqls.append(sql)
+        codes.append(code)
+    if plan.group:
+        first = cols[ops[0]][[plan.group]]
+        value = first.copy()
+        for o in ops:
+            value[o] = value[plan.group].map(dict(zip(cols[o][plan.group], cols[o]["value"], strict=False)))
+    else:
+        value = pd.DataFrame([{o: cols[o] for o in ops}])
+    issues = validate(plan, q, df)
+    if len(ops) < len(plan.ops):
+        issues.append("operations " + ", ".join(o for o in plan.ops if o not in ops) + " need a numeric column; none was named")
+    total = _grand_total(plan, df, ops) if plan.grand_total else None
+    return DataAnswer(plan, value, ";\n".join(sqls), "\n# --\n".join(codes), ok, "bar" if plan.group else None,
+                      issues=issues, total=total)
 
 
 def _stem(w: str) -> str:
@@ -440,6 +570,8 @@ def validate(plan: Plan, q: str, df: pd.DataFrame) -> list[str]:
             issues.append(f"value '{vals[0]}' of column '{c}' is named in the question but not applied as a filter")
     if plan.assumed_measure:
         issues.append(f"column '{plan.measure}' was assumed (the question names no numeric column)")
+    for u in plan.unsupported:
+        issues.append(f"this part of the question was not executed (no table operation for it): {u}")
     return issues
 
 

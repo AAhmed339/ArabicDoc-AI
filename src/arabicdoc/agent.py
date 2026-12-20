@@ -131,8 +131,11 @@ def find_conflicts(answer, embedder, min_sim: float = 0.8) -> list[dict]:
         return []
     out: list[dict] = []
     by_tag = {c.tag: c for c in answer.citations}
-    # Every quoted sentence of the answer (several can share one page tag), with its citation.
-    for quote, tag in re.findall(r"([^\n]+?)\s*\[(S\d+)\]", answer.text):
+    # Every quoted sentence of the answer (several can share one page tag), with its citation. A structured
+    # answer (one line per asked fact) keeps its source sentences in the citations, not in the text.
+    pairs = ([(c.quote, c.tag) for c in answer.citations] if answer.signals.get("facets")
+             else re.findall(r"([^\n]+?)\s*\[(S\d+)\]", answer.text))
+    for quote, tag in pairs:
         if tag in by_tag:
             out += _conflicts_for(dataclasses.replace(by_tag[tag], quote=quote.strip()), answer, embedder, min_sim)
     uniq = {(c["other"], c["cited"]): c for c in out}
@@ -152,7 +155,8 @@ def _values(text: str, types=_VALUE_TYPES) -> set[tuple[str, str]]:
 
         for m in _DUR.finditer(ascii_digits(text)):
             unit = ("day", "week", "month", "year")[next(i for i in range(4) if m.group(i + 2))]
-            vals.add(("DURATION", f"{int(m.group(1))} {unit}"))
+            n = int(m.group(1))
+            vals.add(("DURATION", f"{n} {unit}{'s' if n != 1 else ''}"))  # the extractor's format
     return vals
 
 
@@ -246,7 +250,7 @@ def run(lib, question: str, doc_ids: list[str] | None = None, history: list[str]
             # One shared cell value ("أجهزة" in "أمر شراء الأجهزة") is weak evidence when text documents are
             # also in scope: then a column name or two cell values are needed.
             text_docs = [d for d in docs if not (d.frames or d.tables)]
-            need = 2 if text_docs else 1
+            need = 3 if text_docs else 1  # column name = 3, each named cell value = 2
             tab = [d for d in tab if max((relevance(question, f, n) for n, f in lib.frames(d.doc_id).items()), default=0) >= need]
             # A pay question ("الراتب والبدلات") that a text document answers with labelled amounts goes to
             # document QA unless it names a table column: a category "بدلات" in an expense sheet is not

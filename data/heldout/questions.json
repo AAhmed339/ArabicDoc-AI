@@ -1,5 +1,5 @@
 {
- "note": "Written before the system was first run on data/heldout; evaluated over the 13 samples plus these 5 (18 documents). expected=null means the right behaviour is to decline. First (independent) run: 28/32. That run exposed general faults that were then fixed (order-number cue, table routing, and later the number and cross-script checks), so later results on this set are NOT independent. Disclosure: 'trading' was added to the generic company words after the questions were written.",
+ "note": "Written before the system was first run on data/heldout; evaluated over data/samples plus these 5. When this note was first written data/samples held 13 documents (18 in all); employment_contract_ar.docx was added on 2026-12-16, so every run since then uses 14 + 5 = 19 documents. expected=null means the right behaviour is to decline. First (independent) run: 28/32. That run exposed general faults that were then fixed (order-number cue, table routing, and later the number and cross-script checks), so later results on this set are NOT independent. Disclosure: 'trading' was added to the generic company words after the questions were written.",
  "questions": [
   {
    "q": "ما الرقم الضريبي لشركة نخيل الشرق؟",

@@ -373,7 +373,8 @@ def eval_business_qa(log) -> dict:
     acc = float(np.mean([r["correct"] for r in rows]))
     log(f"  business QA: {sum(r['correct'] for r in rows)}/{len(rows)}")
     return {"n": len(rows), "accuracy": round(acc, 3), "cases": rows,
-            "set": "hand-written questions over the 13 sample documents (3 should be declined, 1 is a follow-up)"}
+            "set": f"hand-written questions over the {len(lib.docs)} sample documents in data/samples "
+                   "(3 should be declined, 1 is a follow-up)"}
 
 
 # ---------------------------------------------------------------- resources (fresh process)
@@ -608,7 +609,7 @@ def score_squad2(sq, v1_thr: float, v2_model: dict | None, v21: dict, norm_answe
 
 # ---------------------------------------------------------------- held-out business set
 def eval_heldout(log) -> dict:
-    """Questions in data/heldout/questions.json over the 13 samples plus the 5 held-out documents.
+    """Questions in data/heldout/questions.json over data/samples (14 since 2026-12-16) plus the 5 held-out documents.
     Written before the system was run on them; reported once, as measured."""
     from arabicdoc import agent
     from arabicdoc.service import DocumentLibrary
@@ -647,6 +648,6 @@ def eval_heldout(log) -> dict:
            "answerable_correct": round(float(np.mean([r["correct"] for r in should])), 3),
            "declines_correct": round(float(np.mean([r["correct"] for r in rows if r["expected"] == "(decline)"])), 3),
            "by_kind": {k: f"{sum(v)}/{len(v)}" for k, v in by_kind.items()}, "cases": rows,
-           "set": spec["note"]}
+           "set": spec["note"] + f" [Library at run time: {len(files)} documents.]"}
     log(f"  held-out QA: {sum(r['correct'] for r in rows)}/{len(rows)}  {out['by_kind']}")
     return out

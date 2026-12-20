@@ -163,7 +163,7 @@ def _num(s: str) -> float:
 # ------------------------------------------------------------------ identifiers
 _RX_EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
 _RX_URL = re.compile(r"\bhttps?://[^\s<>\"')\]]+|\bwww\.[^\s<>\"')\]]+", re.I)
-_RX_PHONE = re.compile(r"(?<![\d+])(?:(?:\+|00)966[\s-]?|0)(?:5\d|1[1-7])(?:[\s-]?\d){7}(?!\d)|(?<![\d])9200(?:[\s-]?\d){5}(?!\d)|(?<![\d+])\+(?!966)\d{1,3}[\s-]?\(?\d{1,4}\)?(?:[\s-]?\d{2,4}){2,4}(?!\d)")
+_RX_PHONE = re.compile(r"(?<![\d+])(?:(?:\+|00)?966[\s-]?|0)(?:5\d|1[1-7])(?:[\s-]?\d){7}(?!\d)|(?<![\d])9200(?:[\s-]?\d){5}(?!\d)|(?<![\d+])\+(?!966)\d{1,3}[\s-]?\(?\d{1,4}\)?(?:[\s-]?\d{2,4}){2,4}(?!\d)")
 _RX_IBAN = re.compile(r"\b([A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,4})?)\b")
 # OCR often reads the country code of an IBAN wrongly ("$A44..." for "SA44..."). Such candidates are
 # corrected and kept only if the corrected value passes the mod-97 check.
@@ -220,6 +220,7 @@ _AR_NUMBER_WORDS = {"واحد": 1, "واحدة": 1, "اثنين": 2, "اثنان
                     "تسعين": 90}
 _RX_DUR = [
     ("dur_ar", re.compile(r"(?:لمدة|مدة|مدته|مدتها|خلال|غضون|بعد|قبل|ومدته|ومدتها)\s*(?:(?:هذا\s+)?(?:العقد|الاتفاقية|الضمان)\s*(?:هي\s*)?)?(?:\(\s*)?(\d+|" + _alt(_AR_NUMBER_WORDS) + r")?\s*(?:\)\s*)?(" + _alt(_UNITS_AR) + r")(?![ء-ي])")),
+    ("dur_en2", re.compile(r"\b(?:is|are|to|giving(?:\s+the\s+other\s+party)?)\s+\(?(\d+)\)?\s*(?:paid\s+|calendar\s+|working\s+|business\s+)?(days?|weeks?|months?|years?)\b", re.I)),  # noqa: E501
     ("dur_en", re.compile(r"\b(?:for\s+a\s+(?:period|term)\s+of|period\s+of|term\s+of|(?:term|duration|period)\s*:|within|after|before|for)\s*(?:\w+\s+)?\(?(\d+)\)?\s*(?:calendar\s+|working\s+|business\s+)?(days?|weeks?|months?|years?)\b", re.I)),
 ]
 
@@ -330,7 +331,7 @@ def extract_entities(text: str, page: int = 1) -> list[Entity]:
     for rule, rx in _RX_ORG_EN:
         for m in rx.finditer(t):
             add("ORG", m.start(1), m.end(1), m.group(1).strip(" ,"), rule)
-    for m in re.finditer(r"(?<![ء-ي])(" + _alt(_TITLES_AR) + r")[ \t]*/?[ \t]*((?:" + _AR_WORD + r"[ \t]*){1,5})", t):
+    for m in re.finditer(r"(?<![ء-ي])(?:[وب](?=ال))?(" + _alt(_TITLES_AR) + r")[ \t]*/?[ \t]*((?:" + _AR_WORD + r"[ \t]*){1,5})", t):
         words = _trim_name(m.group(2).split(), _NAME_STOP, 4)
         if len(words) >= 2 or (words and m.group(1) in {"د.", "م.", "أ."}):
             name = " ".join(words)
@@ -338,7 +339,7 @@ def extract_entities(text: str, page: int = 1) -> list[Entity]:
             e = t.find(words[-1], m.start(2)) + len(words[-1])
             add("PERSON", s, e, name, "person_ar_title")
     for m in _RX_PERSON_EN.finditer(t):
-        name = m.group(1).strip()
+        name = " ".join(m.group(1).split())  # a name broken over two lines is one name
         if name.split()[0] not in {"The", "This"}:
             add("PERSON", m.start(), m.start(1) + len(name), name, "person_en_title")
     for m in _RX_LOC.finditer(t):
@@ -346,6 +347,8 @@ def extract_entities(text: str, page: int = 1) -> list[Entity]:
     for rule, rx in _RX_DUR:
         for m in rx.finditer(t):
             n_raw, unit = m.group(1), m.group(2)
+            if rule == "dur_en2" and any(f.type == "DURATION" and f.start <= m.start(1) < f.end for f in found):
+                continue
             if rule == "dur_ar":
                 u = _UNITS_AR[unit]
                 n = 2 if u.endswith("2") else (int(n_raw) if n_raw and n_raw.isdigit() else _AR_NUMBER_WORDS.get(n_raw or "", 1))
@@ -394,3 +397,43 @@ def summarise(ents: list[Entity]) -> dict[str, list[tuple[str, int, list[int]]]]
         pages.add(e.page)
         d[e.value] = (n + 1, pages)
     return {t: sorted(((v, n, sorted(p)) for v, (n, p) in d.items()), key=lambda x: -x[1]) for t, d in agg.items()}
+
+
+# Bilingual cues that say what an amount, duration or rate is for; two values are the same entity only
+# when they share the cue (or, with no cue, stand on the same page). Equal values alone prove nothing.
+_ROLE_CUES = [
+    ("basic", r"basic|أساسي|اساسي"), ("housing", r"housing|سكن"), ("transport", r"transport|نقل|مواصلات"),
+    ("total", r"\btotal|إجمالي|اجمالي|مجموع"), ("probation", r"probation|تجرب"),
+    ("leave", r"leave|vacation|إجاز|اجاز"), ("notice", r"notice|إشعار|اشعار|إخطار"),
+    ("duration", r"duration|term of|مدة (?:هذا )?ال(?:عقد|اتفاقي)"), ("advance", r"advance|مقدم"),
+    ("penalty", r"penalt|delay|غرام|تأخير"), ("vat", r"\bvat\b|ضريب"),
+]
+
+
+def entity_role(e: Entity) -> str | None:
+    """The cue closest before the value in its context, or None."""
+    ctx = e.context or ""
+    txt = " ".join((e.text or "").split())
+    target = min(e.start, 60)  # where the value starts in its context window (see _ctx)
+    hits = [m.start() for m in re.finditer(re.escape(txt), ctx)] if txt else []
+    i = min(hits, key=lambda h: abs(h - target)) if hits else -1
+    d = re.search(r"\d", txt)
+    before = (ctx[:i + (d.start() if d else 0)] if i >= 0 else ctx)[-60:].lower()
+    best, pos = None, -1
+    for role, rx in _ROLE_CUES:
+        for m in re.finditer(rx, before, re.I):
+            if m.start() > pos:
+                best, pos = role, m.start()
+    if best is None and i >= 0:  # "24 paid days of annual leave", "30 days written notice"
+        after = ctx[i + len(txt):i + len(txt) + 30].lower()
+        first = [(m.start(), role) for role, rx in _ROLE_CUES if (m := re.search(rx, after, re.I))]
+        best = min(first)[1] if first else None
+    return best
+
+
+def merge_key(e: Entity) -> tuple:
+    """Key under which duplicates (e.g. the Arabic and English sentence of a bilingual contract) merge."""
+    if e.type in ("MONEY", "DURATION", "PERCENT", "DATE"):
+        r = entity_role(e)
+        return (e.type, e.value, r) if r else (e.type, e.value, None, e.page)
+    return (e.type, e.value)

@@ -79,8 +79,8 @@ New in v2, measured on the sets described in the report:
 | Held-out business questions | **28 / 32** (first, independent run) | 5 new documents and 32 questions written before the run; its errors then led to general fixes (29/32 in the run of 2026-12-16, not independent) |
 | Identifier questions (VAT, IBAN, CR, e-mail, phone) | 6 / 7, both absent identifiers declined | part of the held-out set |
 | Two-step questions naming a party | 8 / 8 | part of the held-out set |
-| End-to-end business questions | 12 / 12 (11/12 on 2026-12-15) | 13 sample documents |
-| Entity extraction | F1 0.989 | 108 template texts with distractor numbers |
+| End-to-end business questions | 12 / 12 (11/12 on 2026-12-15) | 14 sample documents |
+| Entity extraction | F1 0.989 | 108 template texts with distractor numbers (a template set: not an estimate of general accuracy on real documents) |
 | Clause comparison | added 0.975 · removed 0.925 · modified 0.825 | 40 contract variants with planted edits |
 | Translation ar→en / en→ar | BLEU 48.9 / 28.2 · chrF 67.6 / 54.8 | OPUS-100 test, 200 pairs |
 | Table questions | 14 / 14 exact, pandas and DuckDB agree | hand-written, gold from pandas |
@@ -278,6 +278,14 @@ outside service except the one-time model download. See [docs/PRIVACY.md](docs/P
 - Cross-lingual questions depend on the multilingual embedder; when retrieval misses the one document that
   states the asked pay amounts, that document is asked directly. The CI tests use a hashing embedder.
 - The free tier has limited memory, so uploads are capped (20 MB and 300 pages per file, 15 documents per session).
+- Hosted version: files are processed on Streamlit Community Cloud's servers (in session memory), not on the
+  visitor's device. Run it locally to keep files on your own machine. Use synthetic or non-sensitive files in the demo.
+- Prompt-injection detection is rule-based: on an independent set written after the last rule change it caught
+  4/10 Arabic and 5/10 English attacks, with no false positives ([docs/SECURITY.md](docs/SECURITY.md)).
+- Translation keeps numbers, dates, percentages, amounts (SAR) and Saudi city names exactly, but the local Marian
+  model can still misspell transliterated company names (e.g. "الأفق" came out as "Al-Faq", not "Al-Ofoq").
+- Direct fact answers (contract duration, dates, probation, leave, notice, hours, pay, contract value, amount due,
+  salary day) come from patterns over the cited sentence; other questions get an extractive quote.
 
 ## Project structure
 

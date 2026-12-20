@@ -67,6 +67,7 @@ class Flag:
     evidence: str
     page: int | None
     clause: str = ""
+    category: str = "risk"  # risk: a clause that is there and may be unfavourable | missing: a usual clause not found
 
 
 @dataclass
@@ -143,12 +144,45 @@ def _has(sent_norm: str, cues: list[str]) -> bool:
     return any(c in low for c in cues)
 
 
+_PARTY_TERMS = re.compile(
+    r"(?:ال|لل)طرف\s+(?:الأول|الاول|الثاني|الثالث)|(?:أي|اي)\s+من\s+الطرفين|الطرفان|الطرفين"
+    r"|\b(?:either|each|both)\s+part(?:y|ies)\b|\bthe\s+parties\b"
+    r"|\bthe\s+(?:Supplier|Contractor|Vendor|Provider|Consultant|Client|Customer|Buyer|Purchaser|Owner|Employer|Employee|Company|Lessor|Lessee|Landlord|Tenant)\b"
+    r"|\b(?:Party\s+[AB12]|First\s+Party|Second\s+Party)\b"
+    r"|المقاول|المورد|المورّد|المستشار|المالك|العميل|صاحب\s+العمل|الموظف|العامل|المشتري|البائع|المؤجر|المستأجر|الشركة", re.I)
+_EN_VERB = re.compile(r"\b(?:shall|must|will|agrees?|undertakes?|is\s+(?:entitled|subject|responsible|required|obliged)|may|has\s+the\s+right)\b", re.I)
+_AR_VERB = re.compile(r"(?:^|\s)(?:يلتزم|تلتزم|يتعهد|تتعهد|يحق|تحق|يستحق|تستحق|يجوز|يخضع|تخضع|يتقاضى|يدفع|تدفع|على)\s")
+
+
+def _party_label(m: str) -> str:
+    t = m.strip()
+    if re.match(r"(?:أي|اي)\s+من\s+الطرفين|الطرفان|الطرفين", t):
+        return "الطرفان"
+    if re.match(r"(?:either|each|both)\s+part|the\s+parties", t, re.I):
+        return "Both parties"
+    t = re.sub(r"^(?:لل|ال)طرف", "الطرف", t)
+    return re.sub(r"^the\s+", "", t, flags=re.I).strip().title() if t.isascii() else t
+
+
 def _party(sent: str) -> str:
-    for rx, label in PARTY_PATTERNS:
-        m = rx.search(sent)
-        if m:
-            return label or m.group(m.lastindex or 0).strip()
-    return ""
+    """The party a sentence obliges or entitles: the subject of its obligation verb, not merely the first
+    party named ("The Employee shall comply with the Employer's policies" -> Employee)."""
+    ments = [(m.start(), m.group()) for m in _PARTY_TERMS.finditer(sent)]
+    if not ments:
+        return ""
+    if re.search(r"[\u0600-\u06ff]", sent):
+        v = _AR_VERB.search(sent)
+        if v:
+            after = [x for x in ments if x[0] >= v.end() - 1]
+            if after:
+                return _party_label(after[0][1])
+        return _party_label(ments[0][1])
+    v = _EN_VERB.search(sent)
+    if v:
+        before = [x for x in ments if x[0] < v.start()]
+        if before:
+            return _party_label(before[-1][1])
+    return _party_label(ments[0][1])
 
 
 # ------------------------------------------------------------------ flags
@@ -199,7 +233,9 @@ def analyse_contract(doc) -> ContractReport:
             sent_ents = extract_entities(sent, c.page)
             vals = [e.text for e in sent_ents if e.type in ("MONEY", "DATE", "DURATION", "PERCENT")]
             party = _party(sent)
-            if _has(sn, PROHIBITION):
+            if re.search(r"\b(?:shall|will)\s+(?:receive|be\s+paid)\b|\bis\s+entitled\b|يتقاضى|يستحق", sent, re.I):
+                findings.append(Finding("right", sent, c.page, c.heading, party, vals))
+            elif _has(sn, PROHIBITION):
                 findings.append(Finding("prohibition", sent, c.page, c.heading, party, vals))
             elif _has(sn, OBLIGATION):
                 findings.append(Finding("obligation", sent, c.page, c.heading, party, vals))
@@ -229,7 +265,8 @@ def analyse_contract(doc) -> ContractReport:
     if re.search(r"عقد|اتفاقي|contract|agreement", full, re.I):
         for code, t_ar, t_en, rx in EXPECTED:
             if not rx.search(full):
-                flags.append(Flag(code, "medium", f"لا يوجد بند واضح: {t_ar}", f"No clear clause: {t_en}", "", None))
+                flags.append(Flag(code, "medium", f"لا يوجد بند واضح: {t_ar}", f"No clear clause: {t_en}", "", None,
+                                  category="missing"))
     penalty = next((f for f in flags if f.code == "penalty"), None)
     if penalty and not re.search(r"بحد\s+أقصى|حد\s+أعلى|لا\s+تتجاوز|لا\s+يتجاوز|cap(?:ped)?\b|maximum|not\s+exceed", full, re.I):
         flags.append(Flag("uncapped_penalty", "high", "غرامات دون حد أقصى", "Penalties with no stated cap",
@@ -245,7 +282,8 @@ def analyse_contract(doc) -> ContractReport:
     total, contradictions = _value_and_contradictions(doc, ents, clauses, roles)
     contradictions += _pay_checks(roles)
     if not start and not end and not duration:
-        flags.append(Flag("no_term", "medium", "لا توجد مدة أو تواريخ واضحة للعقد", "No clear term or dates", "", None))
+        flags.append(Flag("no_term", "medium", "لا توجد مدة أو تواريخ واضحة للعقد", "No clear term or dates", "", None,
+                          category="missing"))
     if start and end and end < start:
         contradictions.append({"item": "term", "values": [start, end], "pages": [],
                                "note_en": "End date is before start date", "note_ar": "تاريخ الانتهاء يسبق تاريخ البداية"})
@@ -254,8 +292,59 @@ def analyse_contract(doc) -> ContractReport:
         contradictions.append({"item": "duration", "values": sorted(durations), "pages": sorted({e.page for e in ents if e.value in durations}),
                                "note_en": "The contract term is stated with different durations",
                                "note_ar": "مدة العقد مذكورة بقيم مختلفة"})
-    return ContractReport(parties, start, end, duration, total, clauses, findings, flags, contradictions, ents,
-                          party_roles(doc), roles, end_computed, key_terms(doc), kind)
+    return ContractReport(parties, start, end, duration, total, clauses, _one_language(findings), flags, contradictions,
+                          ents, party_roles(doc), _unique_roles(roles), end_computed, key_terms(doc), kind)
+
+
+def _nums(text: str) -> tuple:
+    return tuple(sorted(re.sub(r"[,٬]", "", n) for n in re.findall(r"\d[\d,٬.]*", ascii_digits(text))))
+
+
+def _one_language(findings: list[Finding]) -> list[Finding]:
+    """A bilingual contract states each clause twice (Arabic and English): keep the first statement of a
+    finding when the other one has the same kind, party side, page and numbers. Findings without numbers are
+    kept (two different obligations can both have no numbers)."""
+    out, seen = [], set()
+    for f in findings:
+        key = (f.kind, f.page, _nums(f.text))
+        if key[2] and key in seen:
+            continue
+        prev = out[-1] if out else None
+        # The translation right after its clause: same kind and page, the same party, other language.
+        if (prev and not key[2] and prev.kind == f.kind and prev.page == f.page and not _nums(prev.text)
+                and _same_party(prev.party, f.party) and _is_ar(prev.text) != _is_ar(f.text)):
+            continue
+        seen.add(key)
+        out.append(f)
+    return out
+
+
+_PARTY_EQ = [{"employer", "صاحب العمل", "الشركة", "company"}, {"employee", "الموظف", "العامل"},
+             {"both parties", "الطرفان"}, {"first party", "الطرف الأول"}, {"second party", "الطرف الثاني"},
+             {"supplier", "المورد", "المورّد"}, {"contractor", "المقاول"}, {"client", "العميل"},
+             {"lessor", "landlord", "المؤجر"}, {"lessee", "tenant", "المستأجر"}]
+
+
+def _same_party(a: str, b: str) -> bool:
+    a, b = a.lower().strip(), b.lower().strip()
+    return a == b or any(a in g and b in g for g in _PARTY_EQ)
+
+
+def _is_ar(t: str) -> bool:
+    return bool(re.search(r"[\u0600-\u06ff]", t))
+
+
+def _unique_roles(roles: list[dict]) -> list[dict]:
+    """One entry per (role, amount): the Arabic and English statements of the same salary are one item;
+    the other wordings are kept in "texts"."""
+    out: dict[tuple, dict] = {}
+    for r in roles:
+        k = (r["role"], r["value"])
+        if k in out:
+            out[k].setdefault("texts", [out[k]["text"]]).append(r["text"])
+        else:
+            out[k] = dict(r)
+    return list(out.values())
 
 
 def _amount(v: str) -> float | None:
@@ -315,9 +404,17 @@ def party_roles(doc) -> list[dict]:
         m = rx.search(head)
         if m and n not in found:
             found[n] = {"position": n, "role": role, "name": _clean_party(m.group(1))}
-    for m in re.finditer(r"between\s+(.{3,80}?)\s*(?:\([^)]{0,30}\)\s*)?(?:,\s*)?and\s+(.{3,80}?)\s*(?:\(|[,.;\n])", head, re.I):
-        for n, g in ((1, 1), (2, 2)):
-            found.setdefault(n, {"position": n, "role": "", "name": _clean_party(m.group(g))})
+    flat = re.sub(r"\s*\n\s*", " ", head)  # a name can wrap onto the next line of a PDF
+    for m in re.finditer(r"between\s+(.{3,80}?)\s*(?:\(\s*(?:the\s+)?[\"“]?([^)\"”]{2,30})[\"”]?\s*\)\s*)?(?:,\s*)?and\s+(.{3,80}?)"
+                         r"\s*(?:\(\s*(?:the\s+)?[\"“]?([^)\"”]{2,30})[\"”]?\s*\)|[,.;])", flat, re.I):
+        for n, g, r in ((1, 1, 2), (2, 3, 4)):
+            found.setdefault(n, {"position": n, "role": (m.group(r) or "").strip(), "name": _clean_party(m.group(g))})
+        break
+    for m in re.finditer(r"بين\s+(.{3,80}?)\s*\(([^)]{2,30})\)\s*و\s*(.{3,80}?)\s*\(([^)]{2,30})\)", flat):
+        for n, g, r in ((1, 1, 2), (2, 3, 4)):
+            if n in found and not found[n]["role"]:
+                found[n]["role"] = m.group(r).strip()
+            found.setdefault(n, {"position": n, "role": m.group(r).strip(), "name": _clean_party(m.group(g))})
         break
     return [found[k] for k in sorted(found) if len(found[k]["name"]) > 2]
 
@@ -475,6 +572,16 @@ TERMS = [  # employment / service terms worth showing on their own line
 ]
 
 
+def _term_value(code: str, line: str) -> str | None:
+    """The value a term line states (90 days, 24 paid days, 8 hours per day ...), as written."""
+    from .facets import _FACETS, _value
+
+    spec = {c: (kind, srx) for c, _, srx, kind, _ in _FACETS}
+    if code not in spec:
+        return None
+    return _value(code, *spec[code], line)
+
+
 def key_terms(doc) -> list[dict]:
     """First sentence stating each term, with its page (shown as quoted, not interpreted)."""
     out, seen = [], set()
@@ -487,7 +594,10 @@ def key_terms(doc) -> list[dict]:
                 line = next((ln for ln in sent.split("\n") if rx.search(ln) and len(ln.split()) >= 5 and not CLAUSE_RX.match(ln.strip())), None)
                 if line:
                     seen.add(code)
-                    out.append({"term": code, "text": line.strip(), "page": p.number})
+                    out.append({"term": code, "text": line.strip(), "page": p.number, "value": _term_value(code, line)})
+    # "terminate ... by giving 30 days notice" is the notice term; do not show it twice as termination.
+    notice = {r["text"] for r in out if r["term"] == "notice"}
+    out = [r for r in out if not (r["term"] == "termination" and r["text"] in notice)]
     order = [c for c, _ in TERMS]
     return sorted(out, key=lambda r: order.index(r["term"]))
 

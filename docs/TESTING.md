@@ -46,7 +46,7 @@ ruff check .
   `data/heldout/questions.json` holds 32 questions: identifier look-ups, identifiers that are not in the
   documents, two-step questions that name a party, plain questions, questions on the right topic whose answer
   is absent, off-topic questions and follow-ups. Both were written before the system was run on them and were
-  not used to change it. They are asked over the 13 samples plus the 5 new files, and the result is reported
+  not used to change it. They are asked over the samples (13 until 2026-12-16, 14 since) plus the 5 new files, and the result is reported
   as measured.
 - **SQuAD 2.0** (external benchmark) unanswerable questions, on articles never used for calibration.
 - **Hard negatives** built from ARCD and SQuAD: the question's own paragraph is removed from the index.

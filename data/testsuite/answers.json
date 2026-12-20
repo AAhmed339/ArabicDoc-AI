@@ -169,10 +169,13 @@
    "q": "ما مدة عقد التوريد مع مؤسسة المدار؟",
    "expect_any": [
     "(12)",
-    "(18)"
+    "(18)",
+    "12 شهراً",
+    "18 شهراً"
    ],
    "conflict": true,
-   "lang": "ar"
+   "lang": "ar",
+   "note": "2026-12-20: the answer now states the value as '12 شهراً' (one line per fact) instead of quoting '(12) شهراً'; both forms accepted."
   },
   {
    "id": "supply-value-conflict",

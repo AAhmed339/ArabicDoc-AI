@@ -79,6 +79,128 @@ def release_all() -> None:
     _cache.clear()
 
 
+# ---------------------------------------------------------------- protected values
+# Dates, amounts with their currency, percentages and known place names are taken out of a sentence before
+# translation and written back in the target language by rule, so the model cannot reorder a date, merge a year
+# into an amount or rename a city. The masked translation is accepted only if every placeholder comes back
+# exactly once; otherwise the plain translation is used and number checks flag it (fix_numbers, number_mismatches).
+_MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+              "November", "December"]
+_MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]  # noqa: E501
+_AR_MONTH_ALT = {"ابريل": 3, "اغسطس": 7, "اكتوبر": 9}
+CITIES = {  # Saudi cities: Arabic -> the usual English spelling
+    "المدينة المنورة": "Al Madinah", "مكة المكرمة": "Makkah", "الرياض": "Riyadh", "جدة": "Jeddah", "الدمام": "Dammam",
+    "الخبر": "Al Khobar", "الظهران": "Dhahran", "الطائف": "Taif", "تبوك": "Tabuk", "أبها": "Abha", "بريدة": "Buraidah",
+    "حائل": "Hail", "جازان": "Jazan", "نجران": "Najran", "الأحساء": "Al Ahsa", "ينبع": "Yanbu", "الجبيل": "Jubail",
+    "القصيم": "Al Qassim", "خميس مشيط": "Khamis Mushait", "مكة": "Makkah", "المدينة": None,
+}
+_CUR_AR = r"ريال(?:اً|ا)?\s+سعودي(?:اً|ا)?|ريال(?:اً|ا)?|ر\.س\.?|﷼"
+_CUR = {"ar": _CUR_AR, "en": r"SAR|SR|Saudi\s+Riyals?|riyals?"}
+_NUMV = r"\d[\d,٬.]*\d|\d"
+_SPANS = [
+    ("money", re.compile(rf"(?P<n>{_NUMV})\s*(?:{_CUR_AR})|(?:SAR|SR)\s*(?P<n2>{_NUMV})|(?P<n3>{_NUMV})\s*(?:SAR|SR|Saudi\s+Riyals?|riyals?)\b", re.I)),  # noqa: E501
+    ("date", re.compile(r"\b(?P<d>\d{1,2})/(?P<m>\d{1,2})/(?P<y>\d{4})\b"
+                        rf"|(?P<d2>\d{{1,2}})\s+(?P<mn>{'|'.join(_MONTHS_AR + list(_AR_MONTH_ALT) + _MONTHS_EN)})\s+(?P<y2>\d{{4}})", re.I)),  # noqa: E501
+    ("pct", re.compile(rf"(?P<n>{_NUMV})\s*[%٪]|(?P<n2>{_NUMV})\s+(?:في\s+المائة|بالمائة|بالمئة|percent)\b", re.I)),
+    ("city", re.compile("|".join(sorted((re.escape(c) for c, e in CITIES.items() if e), key=len, reverse=True)))),
+]
+
+
+def _render(kind: str, m: re.Match, target: str) -> str:
+    g = m.groupdict()
+    if kind == "money":
+        n = g.get("n") or g.get("n2") or g.get("n3")
+        return f"SAR {n}" if target == "en" else f"{n} ريال سعودي"
+    if kind == "pct":
+        return f"{g.get('n') or g.get('n2')}%"
+    if kind == "city":
+        return CITIES[m.group()] if target == "en" else m.group()
+    if g.get("d"):
+        d, mo, y = int(g["d"]), int(g["m"]), g["y"]
+        if not 1 <= mo <= 12:
+            return m.group()
+    else:
+        d, y, name = int(g["d2"]), g["y2"], g["mn"]
+        mo = (_MONTHS_AR.index(name) + 1 if name in _MONTHS_AR else _AR_MONTH_ALT[name] + 1 if name in _AR_MONTH_ALT
+              else [x.lower() for x in _MONTHS_EN].index(name.lower()) + 1)
+    return f"{d} {_MONTHS_EN[mo - 1]} {y}" if target == "en" else f"{d} {_MONTHS_AR[mo - 1]} {y}"
+
+
+def protect(sentence: str, target: str) -> tuple[str, list[str]]:
+    """Replace protected spans with @@0@@, @@1@@, ... and return their target-language renderings."""
+    vals: list[str] = []
+    out = sentence
+    for kind, rx in _SPANS:
+        def sub(m: re.Match, kind=kind) -> str:
+            vals.append(_render(kind, m, target))
+            return f"@@{len(vals) - 1}@@"
+        out = rx.sub(sub, out)
+    return out, vals
+
+
+_STYLES = [("ENT{}", r"\bE?N[Tt]0*{}\b"), ("X{}", r"\bX{}\b")]
+_LETTERS = "ABCDEFGHJKLMNPQRSTUVWYZ"
+
+
+def _restore(tr: str, vals: list[str], style: int) -> str | None:
+    for i, v in enumerate(vals):
+        key = str(i + 1) if style == 0 else _LETTERS[i % len(_LETTERS)]
+        rx = re.compile(_STYLES[style][1].format(re.escape(key)), re.I)
+        if len(rx.findall(tr)) != 1:
+            return None
+        tr = rx.sub(lambda _m, v=v: v, tr)
+    return tr
+
+
+def glossary(tr: str, target: str) -> str:
+    """Saudi business terms the models translate loosely."""
+    if target == "en":
+        for a, b in [(r"\bprobationary period\b", "probation period"), (r"\btest period\b", "probation period"),
+                     (r"\btrial period\b", "probation period"), (r"\bhousing allowance\b", "housing allowance"),
+                     (r"\btransport allowance\b", "transportation allowance"),
+                     (r"\b(?:rials?|riyals?)\b(?! \d)", "SAR"), (r"\bMedina\b", "Al Madinah")]:
+            tr = re.sub(a, b, tr, flags=re.I)
+        cities = "|".join(re.escape(e) for e in CITIES.values() if e)
+        tr = re.sub(rf"\b(?:on|at) (?=(?:{cities})\b)", "in ", tr)
+    else:
+        for a, b in [(r"فترة الاختبار|فترة تجريبية|الفترة التجريبية", "فترة التجربة"), (r"علاوة السكن|بدل الإسكان", "بدل السكن"),  # noqa: E501
+                     (r"علاوة النقل|بدل المواصلات", "بدل النقل")]:
+            tr = re.sub(a, b, tr)
+        # "آذار/مارس" (Levantine/Gulf pair) -> the Gulf name; "10 في المائة" -> "10%".
+        tr = re.sub(rf"[\u0600-\u06ff]+(?:\s[\u0600-\u06ff]+)?/({'|'.join(_MONTHS_AR)})", r"\1", tr)
+        tr = re.sub(r"(\d[\d,.]*)\s*(?:في\s+المائة|في\s+المئة|بالمائة|بالمئة)", r"\1%", tr)
+    return tr
+
+
+def translate_sentences(sents: list[str], source: str, target: str) -> list[str]:
+    """Translate with protected values; see protect()."""
+    model = translator(source, target)
+    masked = [protect(s, target) for s in sents]
+    out: list[str | None] = [None] * len(sents)
+    for style, (fmt, _) in enumerate(_STYLES):
+        todo = [i for i in range(len(sents)) if out[i] is None]
+        if not todo:
+            break
+        texts = []
+        for i in todo:
+            m, vals = masked[i]
+            if not vals:
+                texts.append(m)
+                continue
+            for j in range(len(vals)):
+                key = str(j + 1) if style == 0 else _LETTERS[j % len(_LETTERS)]
+                m = m.replace(f"@@{j}@@", fmt.format(key))
+            texts.append(m)
+        for i, t in zip(todo, model.translate(texts)):
+            vals = masked[i][1]
+            out[i] = t if not vals else _restore(t, vals, style)
+    plain = [i for i, t in enumerate(out) if t is None]
+    if plain:
+        for i, t in zip(plain, model.translate([sents[i] for i in plain])):
+            out[i] = fix_numbers(sents[i], t)
+    return [glossary(t or "", target) for t in out]
+
+
 def translate_text(text: str, target: str, source: str | None = None) -> list[tuple[str, str]]:
     """Translate text sentence by sentence. Returns (source sentence, translation) pairs so the
     original is always shown next to the translation. Sentences already in the target language are kept."""
@@ -87,10 +209,10 @@ def translate_text(text: str, target: str, source: str | None = None) -> list[tu
         return [(s, s) for s in split_sentences(text)]
     sents = [s for line in text.split("\n") for s in split_sentences(line) if s.strip()][:MAX_SENTENCES]
     todo = [i for i, s in enumerate(sents) if detect_language(s) not in (target,)]
-    tr = translator(source, target).translate([sents[i] for i in todo]) if todo else []
+    tr = translate_sentences([sents[i] for i in todo], source, target) if todo else []
     out = [(s, s) for s in sents]
     for i, t in zip(todo, tr):
-        out[i] = (sents[i], fix_numbers(sents[i], t))
+        out[i] = (sents[i], t)
     return out
 
 

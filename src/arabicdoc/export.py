@@ -15,6 +15,7 @@ import csv
 import html
 import io
 import json
+import re
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 
@@ -91,9 +92,22 @@ def to_markdown(rep: Report) -> str:
     return "\n".join(out)
 
 
+_NUMBER = re.compile(r"^[-+]?\d[\d,]*(?:\.\d+)?%?$")
+
+
+def safe_cell(v):
+    """Neutralise spreadsheet formula injection: a text cell that starts with = + - @ (or a tab/CR before
+    one) is written with a leading apostrophe, so Excel/LibreOffice show it as text. Plain numbers stay numbers."""
+    if isinstance(v, str):
+        t = v.lstrip(" \t\r\n")
+        if (t[:1] in ("=", "+", "-", "@") or v[:1] in ("\t", "\r")) and not _NUMBER.match(t):
+            return "'" + v
+    return v
+
+
 def to_csv(rows: list[list]) -> bytes:
     buf = io.StringIO()
-    csv.writer(buf).writerows(rows)
+    csv.writer(buf).writerows([[safe_cell(v) for v in r] for r in rows])
     return ("﻿" + buf.getvalue()).encode("utf-8")  # BOM so Excel opens Arabic correctly
 
 
@@ -106,16 +120,16 @@ def to_xlsx(rep: Report) -> bytes:
     ws = wb.active
     ws.title = "Summary" if not rep.rtl else "الملخص"
     ws.sheet_view.rightToLeft = rep.rtl
-    ws.append([rep.title])
+    ws.append([safe_cell(rep.title)])
     ws["A1"].font = Font(bold=True, size=14)
     for k, v in rep.meta.items():
-        ws.append([k, str(v)])
+        ws.append([safe_cell(str(k)), safe_cell(str(v))])
     for s in rep.sections:
         ws.append([])
-        ws.append([s.heading])
+        ws.append([safe_cell(s.heading)])
         ws.cell(ws.max_row, 1).font = Font(bold=True)
         for p in s.paragraphs + s.bullets:
-            ws.append([p])
+            ws.append([safe_cell(p)])
     ws.column_dimensions["A"].width = 90
     for c in ws["A"]:
         c.alignment = Alignment(wrap_text=True, horizontal="right" if rep.rtl else "left", vertical="top")
@@ -143,7 +157,7 @@ def to_xlsx(rep: Report) -> bytes:
 
 def _cell(v):
     if isinstance(v, str):
-        if v[:1] in "=+-@":  # neutralise spreadsheet formula injection
+        if safe_cell(v) is not v:  # neutralise spreadsheet formula injection
             return "'" + v
         try:
             return float(v) if v.replace(".", "", 1).isdigit() else v

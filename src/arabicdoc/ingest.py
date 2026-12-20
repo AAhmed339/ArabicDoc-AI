@@ -210,12 +210,98 @@ def ocr_number_doubts(page: Page, quote: str) -> list[str]:
     return [n for n in dict.fromkeys(_numbers(quote)) if n.rstrip(".") not in have]
 
 
+def repair_ocr_percent(ocr: str, layer: str) -> str:
+    """Tesseract often reads the "%" glyph of an Arabic "20%" (drawn "%20") as digits ("9020", "%020").
+    When the damaged text layer of the same page holds "N" and a "%" sign, an OCR number that is
+    "N" behind a one- or two-digit prefix of 9/0/6 and is not itself in the layer becomes "N%"."""
+    if "%" not in layer and "٪" not in layer:
+        return ocr
+    have = set(_numbers(layer))
+    lost = [len(re.findall("[%٪]", layer)) - len(re.findall("[%٪]", ocr))]  # signs OCR turned into digits
+
+    def fix(m: re.Match) -> str:
+        tok = m.group(0)
+        mm = re.fullmatch(r"([960]{1,2}|%)(\d{1,3})", tok)
+        if lost[0] <= 0 or tok in have or not mm or mm.group(2) not in have:
+            return tok
+        lost[0] -= 1
+        return mm.group(2) + "%"
+
+    return re.sub(r"(?<![\d,.])%?\d{2,5}(?![\d,.%])", fix, ocr)
+
+
+def _visual_order(text: str) -> bool:
+    """True if presentation-form Arabic is stored right-to-left as drawn (reversed words).
+
+    In logical order a word never starts with a final or medial letter form; in a reversed (visual-order)
+    layer most multi-letter words do. Logical-order presentation forms only need NFKC (see fold_presentation).
+    """
+    import unicodedata
+
+    starts = bad = 0
+    for w in re.findall(r"[ﭐ-﷿ﹰ-﻿]{2,}", text):
+        name = unicodedata.name(w[0], "")
+        starts += 1
+        bad += "FINAL FORM" in name or "MEDIAL FORM" in name
+    return starts >= 10 and bad / starts > 0.3
+
+
+def fold_presentation(text: str) -> str:
+    """Map Arabic presentation forms (logical order) to the base letters; other text is unchanged."""
+    import unicodedata
+
+    text = _PRESENTATION.sub(lambda m: unicodedata.normalize("NFKC", m.group()), text)
+    text = re.sub(r"[ﬀ-ﬆ]", lambda m: unicodedata.normalize("NFKC", m.group()), text)  # fi/fl ligatures
+    # Brackets are stored as drawn in right-to-left runs: ")صاحب العمل(" -> "(صاحب العمل)".
+    return re.sub(r"\)([^()\n]*[\u0600-\u06ff][^()\n]*)\(", r"(\1)", text)
+
+
+_BIDI_SPLIT = re.compile(
+    r"(?<=\d)[ \t]*\n[ \t]*(?=(?:يوم|أيام|ايام|شهر|أشهر|اشهر|شهور|سن[ةو]|سنوات|عام|أعوام|أسبوع|أسابيع|ساع|دقيق|ريال|درهم|دولار|"  # noqa: E501
+    r"يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|٪|%|ر\.س)"
+    r"|[.،,؛:)](?:\s*$|\s*\n))", re.M)
+
+
+def layer_text(page) -> str:
+    """Text of a PDF page with the pieces of one visual line joined. A right-to-left line that mixes numbers is
+    stored as several "lines" on the same baseline (one per direction run); get_text("text") puts each on its
+    own line, which cuts sentences at every number."""
+    try:
+        blocks = page.get_text("dict")["blocks"]
+    except Exception:  # noqa: BLE001 - fall back to plain text
+        return page.get_text("text")
+    out = []
+    for b in blocks:
+        if b.get("type", 0) != 0:
+            continue
+        rows: list[list] = []
+        for ln in b.get("lines", []):
+            t = "".join(sp.get("text", "") for sp in ln.get("spans", [])).strip()
+            if not t:
+                continue
+            y0, y1 = ln["bbox"][1], ln["bbox"][3]
+            if rows and abs((rows[-1][0] + rows[-1][1]) / 2 - (y0 + y1) / 2) < 0.35 * max(1.0, y1 - y0):
+                rows[-1][2].append(t)
+            else:
+                rows.append([y0, y1, [t]])
+        out.extend(" ".join(r[2]) for r in rows)
+        out.append("")
+    return "\n".join(out)
+
+
+def rejoin_bidi_splits(text: str) -> str:
+    """A PDF text layer often breaks an Arabic line where a number run ends ("مدتها 90\nيوماً"): join a
+    number to the unit, month or punctuation that starts the next line. Rows of an Arabic table that end with
+    a number and start the next row with a label are left alone."""
+    return _BIDI_SPLIT.sub(" ", text).replace(" .", ".").replace(" ،", "،")
+
+
 def text_layer_problem(text: str) -> str | None:
     """Return a reason if an Arabic text layer looks broken (so the page should be OCR'd), else None."""
     n_ar = len(_ARABIC.findall(text))
     if n_ar < 30:
         return None
-    if len(_PRESENTATION.findall(text)) / n_ar > 0.2:
+    if len(_PRESENTATION.findall(text)) / n_ar > 0.2 and _visual_order(text):
         return "presentation-form glyphs (visual-order text layer)"
     if len(_GARBAGE.findall(text)) / n_ar > 0.02:
         return "unmapped glyphs in text layer"
@@ -367,9 +453,13 @@ def _read_pdf(data: bytes, settings: Settings, warnings: list[str], tables: list
     missing_ocr = broken_layer = low_conf = 0
     for i, page in enumerate(pdf, start=1):
         # No sort=True: sorting by x-position reverses the word order of right-to-left lines.
-        text = clean_text(page.get_text("text"))
+        text = clean_text(layer_text(page))
+        if _PRESENTATION.search(text) and not _visual_order(text):
+            text = fold_presentation(text)
+        text = rejoin_bidi_splits(text)
         used_ocr, conf, heads, layer_nums = False, None, [], None
         problem = text_layer_problem(text)
+        layer = text
         if len(text) < settings.ocr_min_chars or problem:
             if problem:
                 broken_layer += 1
@@ -377,7 +467,7 @@ def _read_pdf(data: bytes, settings: Settings, warnings: list[str], tables: list
             if ocr_ok:
                 pix = page.get_pixmap(dpi=300)
                 raw, conf, _ = ocr_image(pix.tobytes("png"), settings.ocr_langs, detect_language(text))
-                text = clean_text(raw)
+                text = repair_ocr_percent(clean_text(raw), layer) if problem else clean_text(raw)
                 used_ocr = True
                 low_conf += conf is not None and conf < LOW_OCR_CONF
             else:

@@ -19,6 +19,8 @@ from .safety import scan_text
 from .text import by_line, normalize_arabic, page_units
 
 SECTION_NAMES = {
+    "objective": ["objective", "objectives", "aim", "aims", "research objectives", "research question", "research questions",
+                  "هدف البحث", "أهداف البحث", "هدف الدراسة", "أهداف الدراسة", "الأهداف", "الهدف", "أسئلة البحث", "مشكلة البحث"],
     "abstract": ["abstract", "summary", "الملخص", "ملخص", "المستخلص", "مستخلص"],
     "introduction": ["introduction", "background", "المقدمة", "مقدمة", "الخلفية"],
     "related_work": ["related work", "literature review", "الدراسات السابقة", "الأدبيات", "مراجعة الأدبيات"],
@@ -94,7 +96,7 @@ def paper_map(doc: Document) -> PaperMap:
 
 # Sections where each aspect is normally written; used to narrow the search when a paper has them.
 ASPECT_SECTIONS = {
-    "objective": ("abstract", "introduction"),
+    "objective": ("objective", "introduction", "abstract"),
     "data": ("data", "method"),
     "method": ("method",),
     "results": ("results", "abstract", "discussion"),
@@ -122,12 +124,29 @@ def _sectioned_sentences(d: Document) -> list[tuple[str, int, str | None]]:
     return out
 
 
+# A sentence that cites other work ("[2]", "Karpukhin et al.", "(2020)") describes that work, not this paper.
+_CITES = re.compile(r"\[\d+(?:\s*[,–-]\s*\d+)*\]|\bet\s+al\.|\(\s*(?:19|20)\d{2}[a-z]?\s*\)|\b(?:following|as in)\b", re.I)
+PAPER_KINDS = {"abstract", "objective", "introduction", "method", "data", "results", "discussion", "limitations",
+               "conclusion", "references"}
+
+
+def is_research_paper(d: Document) -> bool:
+    """At least three standard paper sections (abstract, method, results, references, ...)."""
+    return len({k for k, _, _ in paper_map(d).sections} & PAPER_KINDS) >= 3
+
+
 def comparison_matrix(docs: list[Document], embedder, aspects: list[str] | None = None) -> dict:
-    """Return {aspect: {filename: (sentence, page, score)}}."""
+    """Return {aspect: {filename: (sentence, page, score) or None}}. None = the paper does not state it (no
+    sentence in the aspect's sections, and none elsewhere with the aspect's cue words); a document that is not
+    a research paper gets None everywhere rather than a forced scientific reading."""
     aspects = aspects or list(ASPECTS)
     qv = embedder.embed_queries([ASPECTS[a][0] for a in aspects])
     out: dict[str, dict[str, tuple[str, int, float]]] = {a: {} for a in aspects}
     for d in docs:
+        if not is_research_paper(d):
+            for a in aspects:
+                out[a][d.filename] = None
+            continue
         sents = [(s.replace("\n", " "), pg, k) for s, pg, k in _sectioned_sentences(d)
                  if 40 <= len(s) <= 500 and not scan_text(s).flagged and k != "references"][:600]
         if not sents:
@@ -135,12 +154,20 @@ def comparison_matrix(docs: list[Document], embedder, aspects: list[str] | None 
         V = embedder.embed_passages([s for s, _, _ in sents])
         sim = V @ qv.T  # (sentences, aspects)
         kinds = np.array([k or "" for _, _, k in sents])
+        cites = np.array([0.06 * bool(_CITES.search(s)) for s, _, _ in sents])
         for j, a in enumerate(aspects):
             cues = ASPECTS[a][1]
-            score = sim[:, j] + np.array([0.03 * any(c in s.lower() or c in s for c in cues) for s, _, _ in sents])
-            pref = np.isin(kinds, ASPECT_SECTIONS.get(a, ()))
-            if pref.any():
+            has_cue = np.array([any(c in s.lower() or c in s for c in cues) for s, _, _ in sents])
+            score = sim[:, j] + 0.03 * has_cue - cites
+            # The aspect's own section first, then its fallbacks in order ("results" before "abstract").
+            pref = next((np.asarray(kinds == k) for k in ASPECT_SECTIONS.get(a, ()) if (kinds == k).any()), None)
+            if pref is not None:
                 score = np.where(pref, score, -np.inf)
+            else:
+                score = np.where(has_cue, score, -np.inf)  # no section for it: only a sentence that names it
+            if not np.isfinite(score).any():
+                out[a][d.filename] = None
+                continue
             i = int(np.argmax(score))
             out[a][d.filename] = (sents[i][0], sents[i][1], round(float(sim[i, j]), 3))
     return out

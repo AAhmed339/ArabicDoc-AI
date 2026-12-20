@@ -33,8 +33,8 @@ CUES: dict[str, tuple[list[str], list[str]]] = {
                         "proposed"]),
     "risk": (["خطر", "مخاطر", "المخاطر", "تاخير", "تاخر", "غرامه", "غرامات", "عجز", "تهديد", "مشكله", "مشكلات", "قصور",
               "خلل", "انخفاض", "تجاوز الميزانيه", "مخالفه", "ثغره"],
-             ["risk", "delay", "penalty", "shortfall", "threat", "breach", "deficit", "issue", "concern", "failure",
-              "overrun", "vulnerability", "decline"]),
+             ["risk", "delay", "penalty", "shortfall", "threat", "breach", "deficit", "issues with", "an issue",
+              "concern", "failure", "overrun", "vulnerability", "decline"]),
     "action": (["سيتم", "يتعين", "يجب على", "مطلوب", "المطلوب", "المسؤول", "الموعد النهائي", "في موعد اقصاه", "خلال",
                 "يلتزم", "تلتزم", "على ان يتم", "تكليف", "كلف"],
                ["will ", "must ", "action item", "deadline", "is responsible", "due by", "by the end of", "assigned to",
@@ -101,12 +101,46 @@ def _match(sent: str, kind: str) -> str:
     return ""
 
 
-def _sentences(doc: Document) -> list[tuple[str, int]]:
-    return [(s, p.number) for p in doc.pages for s in page_units(p.text, by_line(doc, p))
-            if 25 <= len(s) <= 600 and " | " not in s and not scan_text(s).flagged]
+_AR_CH = re.compile(r"[\u0600-\u06ff]")
+_DIGITS = re.compile(r"\d[\d,٬.]*")
 
 
-def build_brief(doc: Document, embedder, level: str = "detailed") -> Brief:
+def _script(t: str) -> str:
+    ar = len(_AR_CH.findall(t))
+    lat = len(re.findall(r"[A-Za-z]", t))
+    return "ar" if ar > lat else "en"
+
+
+def translation_twins(units: list[tuple[str, int]]) -> set[int]:
+    """Indexes of sentences that repeat the sentence next to them in the other language (a bilingual
+    contract or policy writes each clause twice). A pair needs the same page and the same numbers; with no
+    numbers, the document must alternate languages sentence by sentence. The second of a pair is returned."""
+    nums = [sorted(re.sub(r"[,٬]", "", n).rstrip(".") for n in _DIGITS.findall(t)) for t, _ in units]
+    sc = [_script(t) for t, _ in units]
+    switches = sum(sc[i] != sc[i + 1] for i in range(len(units) - 1))
+    alternating = len(units) > 3 and switches >= 0.6 * (len(units) - 1)
+    out, i = set(), 0
+    while i < len(units) - 1:
+        if sc[i] != sc[i + 1] and units[i][1] == units[i + 1][1] and (nums[i] == nums[i + 1] and (nums[i] or alternating)):
+            out.add(i + 1)
+            i += 2
+        else:
+            i += 1
+    return out
+
+
+def _sentences(doc: Document, lang: str | None = None) -> list[tuple[str, int]]:
+    units = [(s, p.number) for p in doc.pages for s in page_units(p.text, by_line(doc, p))]
+    twins = translation_twins(units)
+    drop = set()
+    for j in twins:  # keep the sentence in the reader's language when there is one, else the first
+        keep_second = lang is not None and _script(units[j][0]) == lang and _script(units[j - 1][0]) != lang
+        drop.add(j - 1 if keep_second else j)
+    return [(s, pg) for k, (s, pg) in enumerate(units)
+            if k not in drop and 25 <= len(s) <= 600 and " | " not in s and not scan_text(s).flagged]
+
+
+def build_brief(doc: Document, embedder, level: str = "detailed", lang: str | None = None) -> Brief:
     n = LEVELS.get(level, 8)
     brief = Brief(doc.doc_id, doc.filename, level)
     candidates = summarize(doc, embedder, n_sentences=2 * n, ranked=True)  # extra lines for de-duplication
@@ -115,7 +149,9 @@ def build_brief(doc: Document, embedder, level: str = "detailed") -> Brief:
     per_kind = {"quick": 2, "detailed": 6, "executive": 4}.get(level, 6)
     counts = dict.fromkeys(kinds, 0)
     seen: set[str] = set()
-    for sent, page in _sentences(doc):
+    kept = _sentences(doc, lang)
+    keep_keys = {" ".join(normalize_arabic(t).split()) for t, _ in kept}
+    for sent, page in kept:
         for kind in kinds:  # a sentence goes to the first matching kind only
             if counts[kind] >= per_kind:
                 continue
@@ -140,7 +176,7 @@ def build_brief(doc: Document, embedder, level: str = "detailed") -> Brief:
     summary, used = [], set()
     for line in candidates:
         k = _k(line.text)
-        if k not in taken and k not in used:
+        if k not in taken and k not in used and (k in keep_keys or len(line.text) < 25 or len(line.text) > 600):
             summary.append(BriefItem("summary", line.text, line.page))
             used.add(k)
     order = {(p.number, u): k for k, (p, u) in enumerate((p, u) for p in doc.pages for u in page_units(p.text, by_line(doc, p)))}
